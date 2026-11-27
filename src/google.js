@@ -163,4 +163,23 @@ async function repliesFrom(addresses) {
   return Object.keys(found);
 }
 
-module.exports = { signIn, signOut, session, bridge, sendEmail, repliesFrom };
+// Find bounce notices (mailer-daemon) in the last 90 days that mention any of these addresses.
+async function bouncesFor(addresses) {
+  const want = addresses.map((a) => a.toLowerCase());
+  const found = {};
+  let pageToken = '';
+  for (let page = 0; page < 5; page++) {
+    const q = 'newer_than:90d from:(mailer-daemon OR postmaster)';
+    const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=${encodeURIComponent(q)}${pageToken ? '&pageToken=' + pageToken : ''}`);
+    for (const m of r.messages || []) {
+      const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=X-Failed-Recipients&metadataHeaders=Subject`);
+      const text = ((msg.snippet || '') + ' ' + (msg.payload.headers || []).map((h) => h.value).join(' ')).toLowerCase();
+      want.forEach((a) => { if (text.includes(a)) found[a] = true; });
+    }
+    if (!r.nextPageToken) break;
+    pageToken = r.nextPageToken;
+  }
+  return Object.keys(found);
+}
+
+module.exports = { signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor };

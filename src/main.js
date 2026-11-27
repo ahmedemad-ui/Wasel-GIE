@@ -73,6 +73,7 @@ handle('mail:send', async ({ to, subject, html, attachment }) => {
   return r;
 });
 handle('mail:replies', (addresses) => google.repliesFrom(addresses));
+handle('mail:bounces', (addresses) => google.bouncesFor(addresses));
 handle('file:pick', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
