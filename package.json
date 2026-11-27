@@ -1,7 +1,7 @@
 {
   "name": "wasel-gie",
   "productName": "Wasel GIE",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Outreach app for GIE projects in Egypt and the UAE",
   "main": "src/main.js",
   "author": "GIE",
@@ -41,7 +41,7 @@
       "target": [
         "nsis"
       ],
-      "artifactName": "Wasel-GIE-Setup-${version}.${ext}"
+      "artifactName": "Wasel-GIE-Setup.${ext}"
     },
     "nsis": {
       "oneClick": true,
@@ -63,7 +63,7 @@
         }
       ],
       "category": "public.app-category.business",
-      "artifactName": "Wasel-GIE-${version}-mac.${ext}"
+      "artifactName": "Wasel-GIE-mac.${ext}"
     }
   }
 }
