@@ -4,7 +4,7 @@ const fs = require('fs');
 const google = require('./google');
 
 // Data bridge: Apps Script web app inside the owner's data sheet. Teammates never get access to the sheet itself.
-const DEFAULT_BRIDGE_URL = '';
+const DEFAULT_BRIDGE_URL = 'https://script.google.com/macros/s/AKfycbzLa-fIJkt7XB9Cj3cLw3cfLTWsnw-1BGVU2PI6uuxbNUMHQ-uCypXm2qv8MnYmFjdo/exec';
 const DAILY_LIMIT = 40;
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
