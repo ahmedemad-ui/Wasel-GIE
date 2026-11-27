@@ -232,3 +232,5 @@ details summary{list-style:none}details summary::before{content:'▸ ';}details[
 .pntile{animation-name:pntile;animation-iteration-count:infinite;animation-timing-function:ease}
 @keyframes pntile{0%,12%{transform:translate(-50%,-50%) scale(1.12)}16%,100%{transform:translate(-50%,-50%) scale(1)}}
 .pntile .pnname{transition:color .3s}
+.phead-mark.scene{width:262px;height:138px;right:548px;top:auto;bottom:0;transform:none;color:inherit;opacity:.9;animation:none}
+.phead-mark.scene .astro{animation:floaty 6s ease-in-out infinite}

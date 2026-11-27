@@ -1,5 +1,20 @@
 /* Wasel GIE – renderer */
 const W = window.wasel;
+const SCENES = { nasa: `<svg viewBox="0 0 320 170" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<g stroke="rgba(255,255,255,.16)" stroke-width="1"><circle cx="40" cy="22" r="1.2" fill="rgba(255,255,255,.5)"/><circle cx="120" cy="12" r="1" fill="rgba(255,255,255,.5)"/><circle cx="292" cy="30" r="1.2" fill="rgba(255,255,255,.5)"/><circle cx="210" cy="16" r="1" fill="rgba(255,255,255,.5)"/><path d="M262 58l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="rgba(255,255,255,.35)" stroke="none"/><path d="M70 64l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" fill="rgba(255,255,255,.3)" stroke="none"/></g>
+<ellipse class="orbit" cx="170" cy="78" rx="128" ry="40" transform="rotate(-14 170 78)" stroke="#E4F01A" stroke-opacity=".55" stroke-width="1.1"/>
+<ellipse cx="186" cy="92" rx="88" ry="26" transform="rotate(18 186 92)" stroke="#E4F01A" stroke-opacity=".35" stroke-width="1" stroke-dasharray="3 4"/>
+<circle cx="58" cy="44" r="11" fill="rgba(70,120,255,.55)"/><ellipse cx="58" cy="44" rx="18" ry="5" transform="rotate(-18 58 44)" stroke="rgba(160,190,255,.7)" stroke-width="1"/>
+<circle cx="270" cy="96" r="13" stroke="#E4F01A" stroke-opacity=".6" stroke-width="1"/><path d="M259 92c6 2 12-3 22 1M258 99c8 2 14-2 24 1" stroke="#E4F01A" stroke-opacity=".45" stroke-width=".8"/>
+<circle cx="214" cy="64" r="2.6" fill="#E4F01A"/><circle cx="108" cy="96" r="2.2" fill="#E4F01A"/>
+<g class="astro" transform="translate(118 36) rotate(-18)" stroke="rgba(150,180,255,.9)" stroke-width="1.3"><circle cx="10" cy="6" r="6"/><path d="M6 6h8"/><rect x="2" y="12" width="16" height="15" rx="4"/><path d="M18 15l7-5M2 15l-6 6M6 27l-3 9M14 27l3 9"/><rect x="17" y="12" width="5" height="11" rx="2"/></g>
+<g stroke="rgba(110,150,255,.85)" stroke-width="1.2">
+<path d="M196 160V60l2-12 2 12v100M191 160V82h14v78M186 160v-48h24v48"/>
+<path d="M60 160V96c22 8 34 30 30 64" /><path d="M60 104h-8M60 160h-6"/><path d="M66 118c10 4 16 14 16 28" stroke-opacity=".5"/>
+<path d="M232 160v-20a14 14 0 0 1 28 0v20M228 160v-30M264 160v-30M246 126v-6"/>
+<path d="M120 160v-34h12v34M138 160v-46h10v46M156 160v-26h12v26M276 160v-22h14v22"/>
+<path d="M20 160h290"/></g>
+</svg>` };
 const A = window.ART;
 const $app = document.getElementById('app');
 
@@ -12,7 +27,7 @@ const PROJECTS = [
   { id: 'aiiot', name: 'Egypt AI & IoT', tab: 'Egypt AI & IoT', c: 'EG', logo: 'assets/logos/aiiot.png', hint: 'Hands-on competition where teams ship connected, AI-powered prototypes.', highlight: "Egypt's path to the Arab AI & IoT Challenge, held with IEEE across 12+ countries", stats: [["10th", "edition"], ["750+", "projects registered"], ["27", "countries in the network"]] },
   { id: 'fanni', name: 'Fanni Mobtaker', tab: 'فني مبتكر', c: 'EG', logo: 'assets/logos/fanni.jpg', hint: 'Technical and vocational students turn practical skills into working inventions.', highlight: "Delivered with the support of the Ministry of Education and Technical Education", stats: [["6th", "edition"], ["2020", "running since"]] },
   { id: 'safe', name: 'Safe AI Cup', tab: 'Safe AI Cup', c: 'AE', logo: 'assets/logos/safe.png', hint: 'Students build AI that is useful and responsible, judged on safety as much as performance.', highlight: "Delivered alongside the UAE Cyber Security Council", stats: [["1st", "edition, 2026"], ["UAE", "schools and universities"]] },
-  { id: 'nasa', name: 'NASA Space Apps UAE', tab: 'NASA Space Apps UAE', c: 'AE', hint: "The UAE edition of NASA's global hackathon, solving challenges with open space data.", highlight: "The UAE and Oman edition of NASA's global hackathon", stats: [["7", "local hackathons"], ["2", "countries"]] },
+  { id: 'nasa', name: 'NASA Space Apps UAE', tab: 'NASA Space Apps UAE', c: 'AE', logo: 'assets/logos/nasa.png', hint: "The UAE edition of NASA's global hackathon, solving challenges with open space data.", highlight: "The UAE and Oman edition of NASA's global hackathon", stats: [["7", "local hackathons"], ["2", "countries"]] },
   { id: 'hack', name: 'UAE Hackathon', tab: 'UAE Hackathon', c: 'AE', logo: 'assets/logos/hack.jpg', hint: 'A fast-paced hackathon where teams prototype solutions to national challenges.', highlight: "A national hackathon built on the UAE's open government data", stats: [["9th", "edition"], ["18,000+", "participants since 2018"]] },
   { id: 'spwa', name: 'SeaPerch West Asia', tab: 'SeaPerch West Asia', c: 'AE', logo: 'assets/logos/spwa.png', hint: 'The underwater robotics program for schools across West Asia, ending in a live pool final.', highlight: "An official qualifier for the International SeaPerch Challenge in the USA", stats: [["6th", "edition"], ["USA", "international final"]] },
 ];
@@ -392,7 +407,7 @@ ${S.sel.size ? `<div class="selbar"><span class="mono" style="font-weight:600">$
 <main style="flex:1;min-height:0;padding:22px 28px;display:flex;flex-direction:column;gap:16px">
 <div class="phead">
 <div class="phead-pattern"></div>
-<div class="phead-mark">${A.emblems[p.id] ? `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${A.emblems[p.id].replace(/class="acc"/g, '')}</svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">${A.icons[p.id]}</svg>`}</div>
+<div class="phead-mark${SCENES[p.id] ? ' scene' : ''}">${SCENES[p.id] ? SCENES[p.id] : A.emblems[p.id] ? `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${A.emblems[p.id].replace(/class="acc"/g, '')}</svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">${A.icons[p.id]}</svg>`}</div>
 <div class="phead-logo">${logo(p, 72)}</div>
 <div style="flex:1;min-width:0;position:relative"><div class="mono" style="display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:1.5px;color:rgba(255,255,255,.7)">${flag(p.c, 18, 12)} ${REGION[p.c].name.toUpperCase()} <span class="pchip">${ic('layers', 12, 'currentColor')} PROJECT</span></div><h1 class="sg" style="margin:8px 0 4px;font-size:30px;letter-spacing:-.7px;color:#fff">${esc(p.name)}</h1><p style="margin:0;font-size:13.5px;color:rgba(255,255,255,.72);max-width:560px">${esc(p.hint)}</p></div>
 <div class="pstats">
