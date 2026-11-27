@@ -4,7 +4,7 @@ const fs = require('fs');
 const google = require('./google');
 
 // Shared data sheet (Google Sheet on the GIE Drive). Can be changed in Settings.
-const DEFAULT_SHEET_ID = '';
+const DEFAULT_SHEET_ID = '1fMAL05DVlhPPMPCWl9OVTnTaySYclbS1Pn842nD_4BI';
 const DAILY_LIMIT = 40;
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
