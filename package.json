@@ -1,7 +1,7 @@
 {
   "name": "wasel-gie",
   "productName": "Wasel GIE",
-  "version": "0.1.24",
+  "version": "0.1.25",
   "description": "Wasel GIE – outreach app for GIE projects. Developed by Ahmed Emad.",
   "main": "src/main.js",
   "author": {
@@ -32,12 +32,20 @@
       "buildResources": "build",
       "output": "dist"
     },
-    "publish": {
-      "provider": "github",
-      "owner": "ahmedemad-ui",
-      "repo": "Wasel-GIE",
-      "releaseType": "release"
-    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ahmedemad-ui",
+        "repo": "Wasel-GIE-downloads",
+        "releaseType": "release"
+      },
+      {
+        "provider": "github",
+        "owner": "ahmedemad-ui",
+        "repo": "Wasel-GIE",
+        "releaseType": "release"
+      }
+    ],
     "win": {
       "target": [
         "nsis"

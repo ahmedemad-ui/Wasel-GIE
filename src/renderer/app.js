@@ -214,6 +214,8 @@ function statusBlock(c, k) {
   if (k === 'لسه متبعتلوش') return h.length && !/TEST ROW/.test(String(c.note)) ? `Already emailed by ${h[h.length - 1].who} on ${fmtDate(h[h.length - 1].date)} — can't be undone` : '';
   return h.length ? '' : 'Send the email from Wasel first';
 }
+// Sends plus manual status marks, in order, for the Contact history panel.
+function timeline(c) { return [...String(c.note).matchAll(/(Sent|Follow-up|Marked [A-Za-z]+(?: [a-z]+)?) by (\S+?) on (\d{4}-\d{2}-\d{2})/g)].map((m) => ({ type: m[1], by: m[2], who: m[2] === S.user?.email ? 'You' : shortName(m[2]), date: new Date(m[3]) })); }
 const lastTouch = (c) => { const h = history(c); return h.length ? h[h.length - 1] : null; };
 const followUps = (c) => (String(c.note).match(/Follow-up by/g) || []).length;
 const followUpDue = (c) => { const d = sentDate(c); return d && daysAgo(d) >= FOLLOW_UP_DAYS; };
@@ -451,7 +453,7 @@ ${x.via ? row('Found with', esc(x.via) + (x.grade ? ' · ' + esc(x.grade) : ''))
 ${/linkedin\.com/.test(x.source) ? row('Role proof', 'LinkedIn ✓') : ''}
 ${x.date ? row('Next re-check', fmtDate(new Date(x.date.getTime() + 30 * 864e5))) : ''}
 </div>
-${(() => { const h = history(x); return h.length ? `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('mail', 13)}Contact history</span>${h.map((t) => `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span style="width:8px;height:8px;border-radius:50%;background:${t.type === 'Sent' ? '#2E58A6' : '#C28A1E'}"></span><span style="flex:1"><b>${esc(t.who)}</b> ${t.type === 'Sent' ? 'sent the first email' : 'sent a follow-up'}</span><span class="mono" style="font-size:11px;color:#6B7477">${fmtDate(t.date)}</span></div>`).join('')}</div>` : `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#1F6B3A;background:#EEF7F1;border-radius:10px;padding:9px 12px">${ic('info', 14, '#1F6B3A')}Nobody on the team has emailed this person yet.</div>`; })()}
+${(() => { const h = timeline(x); return h.length ? `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('mail', 13)}Contact history</span>${h.map((t) => `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span style="width:8px;height:8px;border-radius:50%;background:${t.type === 'Sent' ? '#2E58A6' : t.type === 'Follow-up' ? '#C28A1E' : '#8A9396'}"></span><span style="flex:1"><b>${esc(t.who)}</b> ${t.type === 'Sent' ? 'sent the first email' : t.type === 'Follow-up' ? 'sent a follow-up' : 'marked it ' + esc(t.type.replace('Marked ', ''))}</span><span class="mono" style="font-size:11px;color:#6B7477">${fmtDate(t.date)}</span></div>`).join('')}</div>` : `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#1F6B3A;background:#EEF7F1;border-radius:10px;padding:9px 12px">${ic('info', 14, '#1F6B3A')}Nobody on the team has emailed this person yet.</div>`; })()}
 ${due ? `<div style="display:flex;align-items:center;gap:10px;background:#FBF3E2;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#7A4B00">${ic('clock', 16, '#A86A00')}<span style="flex:1">No reply for ${Math.round(daysAgo(sentDate(x)))} days${followUps(x) ? ` · ${followUps(x)} follow-up${followUps(x) > 1 ? 's' : ''} sent` : ''}</span><button class="btn btn-s" style="height:30px;font-size:12px;padding:0 10px" data-action="followup" data-email="${esc(x.email)}">Follow up</button></div>` : ''}
 ${others.length ? `<div style="display:flex;align-items:center;gap:10px;background:#F3F7FD;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#1F3F7A">${ic('layers', 16, '#2E58A6')}<span style="flex:1">Lead in ${others.length + 1} projects</span><button class="btn btn-s" style="height:30px;font-size:12px;padding:0 10px" data-action="groupoffer" data-email="${esc(x.email)}" data-pids="${[x.p.id, ...others.map((p) => p.id)].join(',')}">Group offer</button></div>` : ''}
 ${x.why ? `<details><summary class="label" style="font-size:10px;cursor:pointer">Why them</summary><div dir="auto" style="font-size:12.5px;color:#4B5457;line-height:1.5;margin-top:6px">${esc(x.why)}</div></details>` : ''}
@@ -549,9 +551,9 @@ const FIELDS = [['first', 'First name', 'person'], ['full', 'Full name', 'person
 const FIELD_LABEL = Object.fromEntries(FIELDS.map(([k, l]) => [k, l]));
 const chip = (k) => `<span class="tok" data-tok="${k}" contenteditable="false" title="Filled in automatically for each person">${FIELD_LABEL[k]}</span>`;
 const DEFAULT_SUBJECT = `Partnering with GIE on {PROJECT}`;
-const DEFAULT_BODY = `<p>Dear ${chip('first')},</p><p>I'm reaching out from Global Innovation &amp; Entrepreneurship (GIE) about <b>{PROJECT}</b>.</p><p>{HINT}</p><p>Given ${chip('company')}'s work, we believe there's a strong fit for a partnership, and I've attached our partner pack with the options.</p><p>Would you be open to a short call next week?</p><p>Best regards,<br>${chip('me')}<br>GIE</p>`;
+const DEFAULT_BODY = `<p>Dear ${chip('first')},</p><p>I'm reaching out from Global Innovation &amp; Entrepreneurship (GIE) about <b>{PROJECT}</b>.</p><p>{HINT}</p><p>Given ${chip('company')}'s work, we believe there's a strong fit for a partnership, and I've attached our partner pack with the options.</p><p>Would you be open to a short call next week?</p><p>Best regards,</p>`;
 const FU_SUBJECT = `Following up: GIE x {PROJECT}`;
-const FU_BODY = `<p>Hi ${chip('first')},</p><p>Just following up on my note about <b>{PROJECT}</b>. I know inboxes get busy, so I wanted to bring it back to the top.</p><p>We'd love to have ${chip('company')} on board, and I'm happy to share more details or adjust the partnership to fit your plans.</p><p>Would a quick 15-minute call this week or next work for you?</p><p>Best regards,<br>${chip('me')}<br>GIE</p>`;
+const FU_BODY = `<p>Hi ${chip('first')},</p><p>Just following up on my note about <b>{PROJECT}</b>. I know inboxes get busy, so I wanted to bring it back to the top.</p><p>We'd love to have ${chip('company')} on board, and I'm happy to share more details or adjust the partnership to fit your plans.</p><p>Would a quick 15-minute call this week or next work for you?</p><p>Best regards,</p>`;
 const joinNames = (ns) => (ns.length < 2 ? ns[0] || '' : ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1]);
 const projText = (pids) => { const ps = pids.map((id) => PROJECTS.find((p) => p.id === id)); return { name: esc(joinNames(ps.map((p) => p.name))), hint: ps.length === 1 ? esc(ps[0].hint) : ps.map((p) => `• <b>${esc(p.name)}</b>: ${esc(p.hint)}`).join('<br>') }; };
 // Older plain-text templates ([First name], {{first_name}}) become rich text with chips.
@@ -584,11 +586,13 @@ function merge(html, x, plain) {
 const SIG_TITLES = ['Project Manager', 'Project Coordinator', 'Partnerships Manager', 'Program Manager', 'Managing Director'];
 function sigHtml() {
   if (S.gsig) return S.gsig;
-  const st = S.settings || {}; if (!st.sigTitle) return '';
+  const st = S.settings || {};
+  if (!st.sigTitle) return S.user?.name ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#1E2426"><b>${esc(S.user.name)}</b><br><span style="color:#0E7C9B;font-weight:bold">Global Innovation &amp; Entrepreneurship (GIE)</span></div>` : '';
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#1E2426"><b>${esc(S.user?.name || '')}</b><br><span style="color:#4B5457">${esc(st.sigTitle)}</span><br><span style="color:#0E7C9B;font-weight:bold">Global Innovation &amp; Entrepreneurship (GIE)</span><br>${st.sigPhone ? esc(st.sigPhone) + ' · ' : ''}<a href="mailto:${esc(S.user?.email || '')}" style="color:#0E7C9B">${esc(S.user?.email || '')}</a> · <a href="https://gie.xyz" style="color:#0E7C9B">gie.xyz</a></div>`;
 }
 const withSig = (inner) => { const g = sigHtml(); return g ? `${inner}<br><div>--</div>${g}` : inner; };
 const emailHtml = (inner) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1E2426">${inner}</div>`;
+const stripSignoff = (h) => String(h).replace(/(Best regards,)\s*<br>\s*<span class="tok"[^>]*data-tok="me"[^>]*>[^<]*<\/span>\s*(<br>\s*GIE\s*)?(?=<\/p>)/i, '$1');
 function openCompose(emails, pids, followup) {
   const p = PROJECTS.find((x) => x.id === S.pid);
   let to = contactsOf(p).filter((x) => emails.includes(x.email));
@@ -598,9 +602,19 @@ function openCompose(emails, pids, followup) {
     if (done.length) { to = to.filter((x) => x.status === 'لسه متبعتلوش'); const t = lastTouch(done[0]); toast(`${done.length} skipped: already contacted${t ? ` (e.g. by ${t.who} on ${fmtDate(t.date)})` : ''}. Use Follow up for them.`, 6000); }
   }
   if (!to.length) return;
+  if (followup) {
+    const mine = (S.user?.email || '').toLowerCase();
+    const theirs = to.map((x) => ({ x, t: lastTouch(x) })).filter((o) => o.t && o.t.by.toLowerCase() !== mine);
+    if (theirs.length) {
+      const o = theirs[0]; const d = Math.max(0, Math.round(daysAgo(o.t.date)));
+      const msg = theirs.length === 1 ? `${o.t.who} emailed ${o.x.name || o.x.org} ${d ? d + ' day' + (d > 1 ? 's' : '') + ' ago' : 'today'}. Send a follow-up anyway?` : `${theirs.length} of these people were emailed by teammates (e.g. ${o.t.who} → ${o.x.name || o.x.org}). Send follow-ups anyway?`;
+      if (!confirm(msg)) return;
+    }
+  }
   const ids = pids && pids.length ? pids : [p.id];
   const tplS = followup ? (S.settings.fuSubjectR || subjectRich(FU_SUBJECT)) : (S.settings.subjectR || subjectRich(S.settings.subject ? S.settings.subject.replace(/{{project}}/g, '{PROJECT}') : DEFAULT_SUBJECT));
-  const tplB = followup ? (S.settings.fuBodyR || FU_BODY) : (S.settings.bodyR || toRich(S.settings.body) || DEFAULT_BODY);
+  // The signature carries the name now: drop an old "name / GIE" sign-off from saved templates.
+  const tplB = stripSignoff(followup ? (S.settings.fuBodyR || FU_BODY) : (S.settings.bodyR || toRich(S.settings.body) || DEFAULT_BODY));
   S.compose = { followup: !!followup, pids: ids, to, subject: fillProject(tplS, ids), body: fillProject(tplB, ids), attachment: null, sending: false, done: 0 };
   render();
 }
@@ -853,7 +867,7 @@ $app.addEventListener('click', async (e) => {
 W.onUpdateReady((v) => { S.update = v; render(); });
 if (W.onManualUpdate) W.onManualUpdate((v) => { S.manualUpdate = v; render(); });
 
-setTimeout(() => { S.splash = false; render(); }, 1800);
+setTimeout(() => { S.splash = false; render(); }, 3800);
 (async function start() {
   try { S.settings = await W.getSettings(); S.settingsLoaded = true; } catch {}
   try { S.user = await W.session(); } catch { S.user = null; }

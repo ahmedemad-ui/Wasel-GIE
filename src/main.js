@@ -41,7 +41,7 @@ function createWindow() {
 // version and show a "Download" button that opens the new installer in the browser.
 async function checkMacUpdate() {
   try {
-    const r = await fetch('https://api.github.com/repos/ahmedemad-ui/Wasel-GIE/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+    const r = await fetch('https://api.github.com/repos/ahmedemad-ui/Wasel-GIE-downloads/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
     if (!r.ok) return;
     const rel = await r.json();
     const latest = String(rel.tag_name || '').replace(/^v/, '');
