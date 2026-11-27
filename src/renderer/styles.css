@@ -63,3 +63,5 @@ textarea.input{height:auto;padding:12px;line-height:1.6;resize:none}
 @keyframes bar{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}
 .bar{width:40%;height:100%;background:#2E58A6;animation:bar 1.4s ease-in-out infinite}
 details summary{list-style:none}details summary::before{content:'▸ ';}details[open] summary::before{content:'▾ ';}
+
+.gold{background:linear-gradient(90deg,#F3D58A 0%,#E0A940 45%,#B9832A 100%);-webkit-background-clip:text;background-clip:text;color:transparent}

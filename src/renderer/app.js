@@ -164,23 +164,30 @@ ${S.update ? `<button class="btn btn-d" style="height:32px;font-size:13px;backgr
 
 // ---------- views ----------
 function vLogin() {
-  const caps = CAPTIONS.map((c) => `<div class="cap sg" style="font-size:52px;line-height:1.08;font-weight:700;letter-spacing:-1.4px;max-width:560px">${esc(c)}</div>`).join('');
+  const caps = CAPTIONS.map((c) => `<div class="cap sg" style="font-size:50px;line-height:1.08;font-weight:700;letter-spacing:-1.4px;max-width:560px">${esc(c)}</div>`).join('');
+  const google = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3a11.5 11.5 0 0 0 10.2 6.3z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 6.9 9 4.8 12 4.8z"/></svg>';
   return `<div style="flex:1;display:flex;overflow:hidden;background:#fff">
-<section style="width:52%;background:#151B1D;color:#fff;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:56px 64px">
+<section style="width:54%;background:#151B1D;color:#fff;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:52px 60px">
 <svg width="100%" height="100%" style="position:absolute;inset:0;opacity:.5" aria-hidden="true"><defs><pattern id="d" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#2C3639"/></pattern></defs><rect width="100%" height="100%" fill="url(#d)"/>
-<path class="trace" d="M60 640 H300 V520 H520 V380 H700" stroke="#2E58A6" stroke-width="1.5" fill="none"/><path class="trace" d="M60 700 H220 V600 H460 V470 H700" stroke="#E0A940" stroke-width="1.2" fill="none"/></svg>
-<div style="position:relative;display:flex;align-items:center;gap:12px"><span style="width:40px;height:40px;border-radius:10px;background:#232C2F;display:flex;align-items:center;justify-content:center">${MARK}</span><span class="sg" style="font-size:24px;font-weight:700">Wasel</span><span class="mono" style="margin-left:8px;font-size:11px;color:#7E898C;border:1px solid #2C3639;border-radius:6px;padding:3px 8px">by GIE</span></div>
-<div style="position:relative;height:180px">${caps}</div>
-<div style="position:relative;display:flex;gap:40px"><div><div class="mono" style="font-size:26px;font-weight:600;color:#E0A940">10</div><div class="label" style="color:#7E898C">Projects</div></div><div><div class="mono" style="font-size:26px;font-weight:600;color:#8FB3EA">2</div><div class="label" style="color:#7E898C">Countries</div></div><div><div class="mono" style="font-size:26px;font-weight:600">100%</div><div class="label" style="color:#7E898C">Verified sponsors</div></div></div>
+<path class="trace" d="M0 610 H300 V500 H540 V360 H900" stroke="#2E58A6" stroke-width="1.5" fill="none"/><path class="trace" d="M0 680 H220 V580 H470 V450 H900" stroke="#E0A940" stroke-width="1.2" fill="none"/></svg>
+<div class="art" style="position:absolute;right:-30px;bottom:120px;width:520px;height:190px;opacity:.28">${A.artEG}</div>
+<div style="position:relative;display:flex;align-items:center;gap:12px"><span style="width:42px;height:42px;border-radius:11px;background:#232C2F;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px #2C3639">${MARK}</span><span class="sg" style="font-size:25px;font-weight:700">Wasel</span><span class="mono" style="margin-left:6px;font-size:11px;color:#7E898C;border:1px solid #2C3639;border-radius:6px;padding:3px 8px">by GIE</span></div>
+<div style="position:relative;display:flex;flex-direction:column;gap:26px">
+<div style="position:relative;height:170px">${caps}</div>
+<div style="display:flex;gap:38px"><div><div class="mono" style="font-size:26px;font-weight:600;color:#E0A940">10</div><div class="label" style="color:#7E898C">Projects</div></div><div><div class="mono" style="font-size:26px;font-weight:600;color:#8FB3EA">2</div><div class="label" style="color:#7E898C">Countries</div></div><div><div class="mono" style="font-size:26px;font-weight:600">100%</div><div class="label" style="color:#7E898C">Verified sponsors</div></div></div></div>
+<div style="position:relative;display:flex;align-items:center;gap:16px">
+<span style="width:46px;height:2px;background:linear-gradient(90deg,#E0A940,transparent)"></span>
+<div style="display:flex;flex-direction:column;gap:3px"><span class="mono" style="font-size:10.5px;letter-spacing:2.5px;color:#7E898C">DEVELOPED BY</span><span class="sg gold" style="font-size:24px;font-weight:700;letter-spacing:.3px">Ahmed Emad</span></div></div>
 </section>
-<section style="flex:1;display:flex;align-items:center;justify-content:center"><div style="width:380px;display:flex;flex-direction:column;gap:28px">
-<img src="assets/gie.png" alt="Global Innovation & Entrepreneurship" style="width:240px">
-<div><h1 class="sg" style="margin:0 0 8px;font-size:30px">Welcome back</h1><p style="margin:0;font-size:15px;color:#4B5457;line-height:1.55">Sign in with your GIE Google account. A browser tab will open to confirm.</p></div>
-<button class="btn btn-s" style="height:52px;font-size:15px;border-radius:12px" data-action="signin" ${S.loading ? 'disabled' : ''}>
-<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3a11.5 11.5 0 0 0 10.2 6.3z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 6.9 9 4.8 12 4.8z"/></svg>
-${S.loading ? 'Waiting for Google…' : 'Continue with Google'}</button>
-<div style="font-size:13px;color:#6B7477">Only <span class="mono" style="color:#1E2426">@gie.xyz</span> accounts</div>
-<div class="mono" style="font-size:11px;color:#9AA3A6;letter-spacing:.5px;border-top:1px solid #EEF0F0;padding-top:18px">${CREDIT}</div>
+<section class="grid-bg" style="flex:1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden">
+<div style="position:absolute;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(46,88,166,.10),transparent 65%);top:50%;left:50%;transform:translate(-50%,-50%)"></div>
+<div class="card" style="position:relative;width:420px;padding:36px;display:flex;flex-direction:column;gap:24px;box-shadow:0 24px 60px rgba(21,27,29,.10);border-top:3px solid #E0A940">
+<img src="assets/gie.png" alt="Global Innovation & Entrepreneurship" style="width:220px">
+<div><h1 class="sg" style="margin:0 0 8px;font-size:30px;letter-spacing:-.6px">Welcome back</h1><p style="margin:0;font-size:14.5px;color:#4B5457;line-height:1.55">Sign in with your GIE Google account. A browser tab opens to confirm, then you're in.</p></div>
+<button class="btn btn-s" style="height:52px;font-size:15px;border-radius:12px" data-action="signin" ${S.loading ? 'disabled' : ''}>${google}${S.loading ? 'Waiting for Google…' : 'Continue with Google'}</button>
+<div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#6B7477;border-top:1px solid #EEF0F0;padding-top:18px">
+<span style="display:flex;align-items:center;gap:8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7477" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Only <span class="mono" style="color:#1E2426">@gie.xyz</span></span>
+<span style="display:flex;gap:6px">${flag('EG', 22, 15)}${flag('AE', 22, 15)}</span></div>
 </div></section></div>`;
 }
 
