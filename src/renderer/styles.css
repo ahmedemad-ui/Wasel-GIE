@@ -218,3 +218,5 @@ details summary{list-style:none}details summary::before{content:'▸ ';}details[
 @keyframes pnfill{0%,5%{opacity:0}7%,13%{opacity:.45}17%,100%{opacity:0}}
 .pnlabel{font-family:Inter,system-ui,sans-serif;font-size:12.5px;font-weight:600;fill:#fff;opacity:0;animation-name:pnlabel;animation-iteration-count:infinite}
 @keyframes pnlabel{0%,5%{opacity:0}7%,15%{opacity:1}19%,100%{opacity:0}}
+
+.pj{border-bottom:1px dashed #9DB4DE;background:#F3F7FD;border-radius:3px;padding:0 2px;cursor:default}

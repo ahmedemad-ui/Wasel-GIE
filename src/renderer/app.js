@@ -20,8 +20,8 @@ const PROJECTS = [
 const PCOLOR = { spna: '#0E7C9B', gr: '#C2621A', afc: '#1E8E5A', dt: '#6B4FBB', aiiot: '#2E58A6', fanni: '#B8862B', safe: '#3A6FD8', nasa: '#25358C', hack: '#C23B5A', spwa: '#1F7A8C' };
 const tint = (hex, a2) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a2})`; };
 const REGION = {
-  EG: { name: 'Egypt', sub: 'Cairo · Alexandria · Hurghada', bg: '#1B1813', acc: '#D9B26A', art: A.artEG },
-  AE: { name: 'United Arab Emirates', sub: 'Abu Dhabi · Dubai · Sharjah', bg: '#0F1B17', acc: '#9FD3B4', art: A.artAE },
+  EG: { name: 'Egypt', sub: '', bg: '#1B1813', acc: '#D9B26A', art: A.artEG },
+  AE: { name: 'United Arab Emirates', sub: '', bg: '#0F1B17', acc: '#9FD3B4', art: A.artAE },
 };
 // Status values used in the sheet (column I) → English labels
 const STATUS = {
@@ -203,6 +203,10 @@ const byCountry = (c) => PROJECTS.filter((p) => p.c === c);
 const statusOf = (s) => STATUS[s] || STATUS['لسه متبعتلوش'];
 // Date of the most recent email or follow-up we sent to this contact.
 function sentDate(c) { if (c.status !== 'اتبعت') return null; const m = [...String(c.note).matchAll(/(?:Sent|Follow-up) by .*? on (\d{4}-\d{2}-\d{2})/g)]; return m.length ? new Date(m[m.length - 1][1]) : c.date; }
+// Every send / follow-up logged in the note: who and when
+const shortName = (email) => { const n = String(email || '').split('@')[0].split(/[._-]/)[0]; return n ? n[0].toUpperCase() + n.slice(1) : '?'; };
+function history(c) { return [...String(c.note).matchAll(/(Sent|Follow-up) by (\S+?) on (\d{4}-\d{2}-\d{2})/g)].map((m) => ({ type: m[1], by: m[2], who: m[2] === S.user?.email ? 'You' : shortName(m[2]), date: new Date(m[3]) })); }
+const lastTouch = (c) => { const h = history(c); return h.length ? h[h.length - 1] : null; };
 const followUps = (c) => (String(c.note).match(/Follow-up by/g) || []).length;
 const followUpDue = (c) => { const d = sentDate(c); return d && daysAgo(d) >= FOLLOW_UP_DAYS; };
 
@@ -306,7 +310,7 @@ function vCountry() {
 <div class="art" style="position:absolute;right:-20px;bottom:-6px;width:560px;height:200px">${r.art}</div>
 <div style="position:absolute;left:24px;top:22px;display:flex;align-items:center;gap:10px">${flag(code, 36, 24)}<span class="mono" style="font-size:11px;color:${r.acc};letter-spacing:1.5px;border:1px solid ${r.acc}55;border-radius:5px;padding:3px 8px">${code} · ${ps.length} PROJECTS</span></div></div>
 <div style="padding:24px 28px;display:flex;flex-direction:column;gap:18px">
-<div style="display:flex;justify-content:space-between;align-items:center"><div><div class="sg" style="font-size:30px;font-weight:700;letter-spacing:-.8px">${r.name}</div><div style="font-size:14px;color:#4B5457;margin-top:4px">${r.sub}</div></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><div><div class="sg" style="font-size:30px;font-weight:700;letter-spacing:-.8px">${r.name}</div>${r.sub ? `<div style="font-size:14px;color:#4B5457;margin-top:4px">${r.sub}</div>` : ''}</div>
 <span style="width:44px;height:44px;border-radius:50%;background:#1E2426;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
 <div style="display:flex;gap:8px">${icons}</div>
 <div style="display:flex;gap:32px;border-top:1px dashed #D5DADB;padding-top:16px"><div><div class="mono" style="font-size:22px;font-weight:600">${ps.length}</div><div class="label">Projects</div></div><div><div class="mono" style="font-size:22px;font-weight:600">${S.tabs ? fmtNum(st.n) : '—'}</div><div class="label">Contacts</div></div><div><div class="mono" style="font-size:22px;font-weight:600;color:#C28A1E">${S.tabs ? '+' + st.nw : '—'}</div><div class="label">New this month</div></div></div>
@@ -370,7 +374,7 @@ function vProject() {
 <div style="min-width:0"><div style="font-weight:600;display:flex;align-items:center;gap:8px">${esc(x.name || x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.role)}</div><div class="org-inline" style="font-size:12px;color:#1E2426;font-weight:500">${esc(x.org)}</div></div>
 <span class="c-org" style="display:flex;align-items:center;gap:10px;min-width:0">${orgLogo(x.email, x.org, 28)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.org)}</span></span>
 <span class="c-email" style="display:flex;flex-direction:column;gap:5px;min-width:0"><span class="mono" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.email)}">${esc(x.email)}</span>${x.date ? `<span class="upd" title="Email checked ${fmtDate(x.date)}${x.via ? ' with ' + esc(x.via) : ''}">${CHECK.replace(/14/g, '11')}<span>${x.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>${x.via ? `<span class="sep"></span><span>${esc(x.via)}</span>` : ''}</span>` : ''}</span>
-<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start"><span class="chip" style="color:${st.c};background:${st.b};display:flex;align-items:center;gap:4px">${ic(STATUS_IC[x.status] || 'clock', 11)}${st.en}</span>${followUpDue(x) ? `<span style="font-size:11px;color:#A86A00;display:flex;align-items:center;gap:4px">${ic('clock', 11)}Follow-up due</span>` : ''}</div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start"><span class="chip" style="color:${st.c};background:${st.b};display:flex;align-items:center;gap:4px">${ic(STATUS_IC[x.status] || 'clock', 11)}${st.en}</span>${lastTouch(x) ? `<span style="font-size:11px;color:#4B5457;white-space:nowrap" title="${esc(lastTouch(x).by)}">by <b>${esc(lastTouch(x).who)}</b> · ${lastTouch(x).date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>` : ''}${followUpDue(x) ? `<span style="font-size:11px;color:#A86A00;display:flex;align-items:center;gap:4px">${ic('clock', 11)}Follow-up due</span>` : ''}</div>
 <button class="quick" data-action="composeone" data-email="${esc(x.email)}" title="Email ${esc(firstName(x.name) || x.org)}">${ic('send', 14)}</button></div></div>`;
   }).join('') || (S.ptab === 'review' ? emptyState('Nothing to review', 'No bounced emails. When Gmail reports a bounce, the contact moves here automatically.') : emptyState('No contacts match', 'Try another search, or turn off "New only".'))}</div>
 </section>
@@ -437,6 +441,7 @@ ${x.via ? row('Found with', esc(x.via) + (x.grade ? ' · ' + esc(x.grade) : ''))
 ${/linkedin\.com/.test(x.source) ? row('Role proof', 'LinkedIn ✓') : ''}
 ${x.date ? row('Next re-check', fmtDate(new Date(x.date.getTime() + 30 * 864e5))) : ''}
 </div>
+${(() => { const h = history(x); return h.length ? `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('mail', 13)}Contact history</span>${h.map((t) => `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span style="width:8px;height:8px;border-radius:50%;background:${t.type === 'Sent' ? '#2E58A6' : '#C28A1E'}"></span><span style="flex:1"><b>${esc(t.who)}</b> ${t.type === 'Sent' ? 'sent the first email' : 'sent a follow-up'}</span><span class="mono" style="font-size:11px;color:#6B7477">${fmtDate(t.date)}</span></div>`).join('')}</div>` : `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#1F6B3A;background:#EEF7F1;border-radius:10px;padding:9px 12px">${ic('info', 14, '#1F6B3A')}Nobody on the team has emailed this person yet.</div>`; })()}
 ${due ? `<div style="display:flex;align-items:center;gap:10px;background:#FBF3E2;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#7A4B00">${ic('clock', 16, '#A86A00')}<span style="flex:1">No reply for ${Math.round(daysAgo(sentDate(x)))} days${followUps(x) ? ` · ${followUps(x)} follow-up${followUps(x) > 1 ? 's' : ''} sent` : ''}</span><button class="btn btn-s" style="height:30px;font-size:12px;padding:0 10px" data-action="followup" data-email="${esc(x.email)}">Follow up</button></div>` : ''}
 ${others.length ? `<div style="display:flex;align-items:center;gap:10px;background:#F3F7FD;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#1F3F7A">${ic('layers', 16, '#2E58A6')}<span style="flex:1">Lead in ${others.length + 1} projects</span><button class="btn btn-s" style="height:30px;font-size:12px;padding:0 10px" data-action="groupoffer" data-email="${esc(x.email)}" data-pids="${[x.p.id, ...others.map((p) => p.id)].join(',')}">Group offer</button></div>` : ''}
 ${x.why ? `<details><summary class="label" style="font-size:10px;cursor:pointer">Why them</summary><div dir="auto" style="font-size:12.5px;color:#4B5457;line-height:1.5;margin-top:6px">${esc(x.why)}</div></details>` : ''}
@@ -548,18 +553,31 @@ function toRich(t) {
   return h.split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
 }
 function subjectRich(t) { let h = esc(t || ''); for (const [k, v] of Object.entries({ '[First name]': 'first', '[Full name]': 'full', '[Company]': 'company', '[Your name]': 'me' })) h = h.split(esc(k)).join(chip(v)); return h; }
-function fillProject(h, pids) { const pt = projText(pids); return h.replace(/{PROJECT}/g, pt.name).replace(/{HINT}/g, pt.hint); }
+const pjSpan = (k, html) => `<span class="pj" data-k="${k}" contenteditable="false" title="Changes with the project you pick">${html}</span>`;
+function fillProject(h, pids) { const pt = projText(pids); return h.replace(/{PROJECT}/g, pjSpan('name', pt.name)).replace(/{HINT}/g, pjSpan('hint', pt.hint)); }
+// Put the right project text into every project span (and turn back into placeholders for saving)
+function swapProjectSpans(html, pids, toPlaceholders) {
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html'); const root = doc.body.firstChild; const pt = projText(pids);
+  root.querySelectorAll('.pj').forEach((el) => { if (toPlaceholders) el.replaceWith(doc.createTextNode(el.dataset.k === 'hint' ? '{HINT}' : '{PROJECT}')); else el.innerHTML = el.dataset.k === 'hint' ? pt.hint : pt.name; });
+  return root.innerHTML;
+}
 // Replace chips with this person's values. Returns HTML (or plain text for subjects).
 function merge(html, x, plain) {
   const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html'); const root = doc.body.firstChild;
   const val = { first: firstName(x.name) || 'there', full: x.name || '', company: x.org, me: S.user?.name || '' };
   root.querySelectorAll('.tok').forEach((t) => t.replaceWith(doc.createTextNode(val[t.dataset.tok] ?? '')));
+  root.querySelectorAll('.pj').forEach((t) => { const f = doc.createDocumentFragment(); while (t.firstChild) f.appendChild(t.firstChild); t.replaceWith(f); });
   return plain ? root.textContent.replace(/\s+/g, ' ').trim() : root.innerHTML;
 }
 const emailHtml = (inner) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1E2426">${inner}</div>`;
 function openCompose(emails, pids, followup) {
   const p = PROJECTS.find((x) => x.id === S.pid);
-  const to = contactsOf(p).filter((x) => emails.includes(x.email));
+  let to = contactsOf(p).filter((x) => emails.includes(x.email));
+  // First emails never go to someone the team already contacted
+  if (!followup) {
+    const done = to.filter((x) => x.status !== 'لسه متبعتلوش');
+    if (done.length) { to = to.filter((x) => x.status === 'لسه متبعتلوش'); const t = lastTouch(done[0]); toast(`${done.length} skipped: already contacted${t ? ` (e.g. by ${t.who} on ${fmtDate(t.date)})` : ''}. Use Follow up for them.`, 6000); }
+  }
   if (!to.length) return;
   const ids = pids && pids.length ? pids : [p.id];
   const tplS = followup ? (S.settings.fuSubjectR || subjectRich(FU_SUBJECT)) : (S.settings.subjectR || subjectRich(S.settings.subject ? S.settings.subject.replace(/{{project}}/g, '{PROJECT}') : DEFAULT_SUBJECT));
@@ -570,9 +588,7 @@ function openCompose(emails, pids, followup) {
 function setProjects(ids) {
   const C = S.compose; if (!ids.length) return;
   readEditors();
-  const o = projText(C.pids), n = projText(ids);
-  const swap = (t) => t.split(o.hint).join('\u0001').split(o.name).join('\u0002').split('\u0001').join(n.hint).split('\u0002').join(n.name);
-  C.subject = swap(C.subject); C.body = swap(C.body); C.pids = ids; render();
+  C.subject = swapProjectSpans(C.subject, ids); C.body = swapProjectSpans(C.body, ids); C.pids = ids; render();
 }
 function readEditors() { const s = document.getElementById('c-subject'), b = document.getElementById('c-body'); if (s && S.compose) S.compose.subject = s.innerHTML; if (b && S.compose) S.compose.body = b.innerHTML; }
 function refreshPreview() {
@@ -614,7 +630,7 @@ ${tb('createLink', '🔗', 'Add link')}${tb('removeFormat', '⨯', 'Clear format
 <div style="font-size:13px;display:flex;flex-direction:column;gap:6px">
 <div>${CHECK} All ${C.to.length} emails are verified</div>
 <div>${left >= C.to.length ? CHECK : '⚠️'} ${left} sends left today (limit ${S.settings.dailyLimit || 40}, protects the gie.xyz domain)</div>
-${already && !C.followup ? `<div>⚠️ ${already} already contacted before</div>` : ''}
+${C.followup ? `<div>${ic('mail', 13)} Follow-up to people the team already emailed${(() => { const t = lastTouch(C.to[0]); return t ? ` (last: ${esc(t.who)}, ${fmtDate(t.date)})` : ''; })()}</div>` : `<div>${CHECK} Nobody on the team has emailed ${C.to.length > 1 ? 'these people' : 'this person'} yet</div>`}
 ${C.attachment ? '' : '<div>⚠️ No attachment</div>'}
 <div style="color:#6B7477">Emails go out one by one, a few seconds apart, from your own Gmail.</div></div>
 </div></div>
@@ -624,11 +640,16 @@ ${C.attachment ? '' : '<div>⚠️ No attachment</div>'}
 }
 async function sendAll() {
   const C = S.compose; readEditors();
-  const pt = projText(C.pids); const back = (t) => t.split(pt.hint).join('{HINT}').split(pt.name).join('{PROJECT}');
+  const back = (t) => swapProjectSpans(t, C.pids, true);
   W.setSettings(C.followup ? { fuSubjectR: back(C.subject), fuBodyR: back(C.body) } : { subjectR: back(C.subject), bodyR: back(C.body) });
   C.sending = true; render();
   const today = new Date().toISOString().slice(0, 10);
-  for (const x of C.to) {
+  // Re-check the shared sheet right before sending, in case a teammate just emailed someone
+  try { S.tabs = await W.loadData(); } catch {}
+  let skipped = 0;
+  const fresh = C.to.map((x) => contactsOf(x.p).find((y) => y.email.toLowerCase() === x.email.toLowerCase()) || x);
+  for (const x of fresh) {
+    if (!C.followup && x.status !== 'لسه متبعتلوش') { skipped++; continue; }
     try {
       await W.send({ to: x.email, subject: merge(C.subject, x, true), html: emailHtml(merge(C.body, x)), attachment: C.attachment });
       for (const pid of C.pids) {
@@ -640,7 +661,7 @@ async function sendAll() {
     } catch (e) { toast(e.message, 6000); break; }
   }
   S.settings = await W.getSettings();
-  toast(`Sent ${C.done} email${C.done === 1 ? '' : 's'}.`);
+  toast(`Sent ${C.done} email${C.done === 1 ? '' : 's'}.${skipped ? ` ${skipped} skipped: a teammate already emailed them.` : ''}`, 6000);
   S.compose = null; S.sel.clear();
   await sync(true);
 }
@@ -807,6 +828,6 @@ setTimeout(() => { S.splash = false; render(); }, 1800);
 (async function start() {
   try { S.settings = await W.getSettings(); S.settingsLoaded = true; } catch {}
   try { S.user = await W.session(); } catch { S.user = null; }
-  if (S.user) { S.settings = await W.getSettings(); S.view = 'country'; render(); await sync(true); setInterval(() => sync(true), 10 * 60 * 1000); }
+  if (S.user) { S.settings = await W.getSettings(); S.view = 'country'; render(); await sync(true); setInterval(() => sync(true), 3 * 60 * 1000); }
   else render();
 })();
