@@ -223,6 +223,7 @@ async function sync(silent) {
   try {
     S.tabs = await W.loadData();
     S.lastSync = new Date();
+    if (S.gsig === undefined) W.signature().then((v) => { S.gsig = v || ''; render(); }).catch(() => { S.gsig = ''; });
     if (!silent) toast('Synced.');
   } catch (e) {
     if (e.message === 'NO_SHEET') { S.view = 'settings'; toast('Add the data bridge link to start.'); }
@@ -579,6 +580,14 @@ function merge(html, x, plain) {
   root.querySelectorAll('.pj').forEach((t) => { const f = doc.createDocumentFragment(); while (t.firstChild) f.appendChild(t.firstChild); t.replaceWith(f); });
   return plain ? root.textContent.replace(/\s+/g, ' ').trim() : root.innerHTML;
 }
+// Signature: the person's real Gmail signature; if they have none, a GIE signature from Settings.
+const SIG_TITLES = ['Project Manager', 'Project Coordinator', 'Partnerships Manager', 'Program Manager', 'Managing Director'];
+function sigHtml() {
+  if (S.gsig) return S.gsig;
+  const st = S.settings || {}; if (!st.sigTitle) return '';
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#1E2426"><b>${esc(S.user?.name || '')}</b><br><span style="color:#4B5457">${esc(st.sigTitle)}</span><br><span style="color:#0E7C9B;font-weight:bold">Global Innovation &amp; Entrepreneurship (GIE)</span><br>${st.sigPhone ? esc(st.sigPhone) + ' · ' : ''}<a href="mailto:${esc(S.user?.email || '')}" style="color:#0E7C9B">${esc(S.user?.email || '')}</a> · <a href="https://gie.xyz" style="color:#0E7C9B">gie.xyz</a></div>`;
+}
+const withSig = (inner) => { const g = sigHtml(); return g ? `${inner}<br><div>--</div>${g}` : inner; };
 const emailHtml = (inner) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1E2426">${inner}</div>`;
 function openCompose(emails, pids, followup) {
   const p = PROJECTS.find((x) => x.id === S.pid);
@@ -635,7 +644,7 @@ ${tb('createLink', '🔗', 'Add link')}${tb('removeFormat', '⨯', 'Clear format
 </div>
 <div class="scroll" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;background:#FAFBFB">
 <span class="label">Preview · exactly what ${esc(x.name || x.org)} receives</span>
-<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">To: ${esc(x.email)}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(merge(C.subject, x, true))}</div><div id="pv-body" class="pv">${merge(C.body, x)}</div></div>
+<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">To: ${esc(x.email)}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(merge(C.subject, x, true))}</div><div id="pv-body" class="pv">${merge(C.body, x)}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
 <span class="label">Before sending</span>
 <div style="font-size:13px;display:flex;flex-direction:column;gap:6px">
 <div>${CHECK} All ${C.to.length} emails are verified</div>
@@ -661,7 +670,7 @@ async function sendAll() {
   for (const x of fresh) {
     if (!C.followup && x.status !== 'لسه متبعتلوش') { skipped++; continue; }
     try {
-      await W.send({ to: x.email, subject: merge(C.subject, x, true), html: emailHtml(merge(C.body, x)), attachment: C.attachment });
+      await W.send({ to: x.email, subject: merge(C.subject, x, true), html: emailHtml(withSig(merge(C.body, x))), attachment: C.attachment });
       for (const pid of C.pids) {
         const y = contactsOf(PROJECTS.find((p) => p.id === pid)).find((z) => z.email.toLowerCase() === x.email.toLowerCase());
         if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}` });
@@ -685,6 +694,11 @@ function vSettings() {
 <p style="margin:0;font-size:13.5px;color:#4B5457">The link of the Wasel data bridge (ends with /exec). The contacts sheet itself stays private.</p>
 <input id="sheet" class="input" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.settings.bridgeUrl || '')}">
 <div><button class="btn btn-p" data-action="savesheet">Save and sync</button></div></div>
+<div class="card" style="padding:22px;display:flex;flex-direction:column;gap:10px"><span class="label">Email signature</span>
+${S.gsig ? `<p style="margin:0;font-size:13.5px;color:#4B5457">Wasel adds your Gmail signature to every email. To change it, edit it in Gmail settings, then press Refresh.</p><div style="border:1px solid #E3E6E7;border-radius:10px;padding:14px;background:#fff">${S.gsig}</div>` : `<p style="margin:0;font-size:13.5px;color:#4B5457">${S.gsig === undefined ? 'Checking your Gmail signature…' : 'You have no signature in Gmail. Pick your role and Wasel will add a GIE signature for you.'}</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><select id="sigTitle" class="input" style="flex:1;min-width:200px"><option value="">Choose your role…</option>${SIG_TITLES.map((t) => `<option ${S.settings.sigTitle === t ? 'selected' : ''}>${t}</option>`).join('')}</select><input id="sigPhone" class="input" style="flex:1;min-width:180px" placeholder="Phone (optional)" value="${esc(S.settings.sigPhone || '')}"></div>
+${sigHtml() ? `<div style="border:1px solid #E3E6E7;border-radius:10px;padding:14px;background:#fff">${sigHtml()}</div>` : ''}`}
+<div style="display:flex;gap:8px">${S.gsig ? '' : '<button class="btn btn-p" data-action="savesig">Save signature</button>'}<button class="btn btn-s" data-action="refreshsig">Refresh from Gmail</button></div></div>
 <div class="card" style="padding:22px;display:flex;justify-content:space-between;align-items:center"><div><div class="label">Account</div><div style="margin-top:6px;font-size:14px">${esc(S.user?.email || '')}</div></div><button class="btn btn-s" data-action="signout">Sign out</button></div>
 <div class="card" style="padding:22px;display:flex;justify-content:space-between;align-items:center;gap:20px"><div><div class="label">Beta versions</div><div style="margin-top:6px;font-size:13.5px;color:#4B5457;line-height:1.5">Get new versions first to test them. Leave this off for the team: they only get versions you've approved.</div></div>
 <button class="btn ${S.settings.beta ? 'btn-p' : 'btn-s'}" data-action="beta">${S.settings.beta ? 'On' : 'Off'}</button></div>
@@ -813,6 +827,8 @@ $app.addEventListener('click', async (e) => {
   if (a === 'closecompose') { S.compose = null; render(); }
   if (a === 'attach') { try { const f = await W.pickFile(); if (f) { S.compose.attachment = f; render(); } } catch (err) { toast(err.message); } }
   if (a === 'send') sendAll();
+  if (a === 'savesig') { await W.setSettings({ sigTitle: document.getElementById('sigTitle').value, sigPhone: document.getElementById('sigPhone').value.trim() }); S.settings = await W.getSettings(); render(); toast('Signature saved.'); }
+  if (a === 'refreshsig') { try { S.gsig = (await W.signature()) || ''; render(); toast(S.gsig ? 'Gmail signature loaded.' : 'No signature found in Gmail.'); } catch (err) { toast('Could not read Gmail: ' + err.message, 5000); } }
   if (a === 'savesheet') {
     const v = document.getElementById('sheet').value.trim();
     await W.setSettings({ bridgeUrl: v }); S.settings = await W.getSettings(); S.view = 'country'; sync();

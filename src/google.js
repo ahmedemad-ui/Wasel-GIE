@@ -147,6 +147,13 @@ async function sendEmail({ to, subject, html, attachment }) {
   const raw = b64url(Buffer.from(mime.join('\r\n')));
   return api('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', body: JSON.stringify({ raw }) });
 }
+// The signature the person set in Gmail (primary send-as address).
+async function signature() {
+  const r = await api('https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs');
+  const me = (tokens && tokens.email || '').toLowerCase();
+  const a = (r.sendAs || []).find((x) => x.sendAsEmail.toLowerCase() === me) || (r.sendAs || []).find((x) => x.isPrimary);
+  return (a && a.signature) || '';
+}
 // Count replies from a list of addresses in the last 60 days.
 async function repliesFrom(addresses) {
   const found = {};
@@ -182,4 +189,4 @@ async function bouncesFor(addresses) {
   return Object.keys(found);
 }
 
-module.exports = { signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor };
+module.exports = { signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor };

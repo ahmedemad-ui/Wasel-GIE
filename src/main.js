@@ -92,6 +92,7 @@ handle('mail:send', async ({ to, subject, html, attachment }) => {
   addSent(1);
   return r;
 });
+handle('mail:signature', () => google.signature());
 handle('mail:replies', (addresses) => google.repliesFrom(addresses));
 handle('mail:bounces', (addresses) => google.bouncesFor(addresses));
 handle('file:pick', async () => {
