@@ -41,6 +41,32 @@ const icon = (pid, size = 18, color = '#2E58A6') => `<svg width="${size}" height
 const MARK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E0A940" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l4 10 4-8 4 8 4-10"/></svg>';
 const SYNC = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>';
 const CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2FA36B" stroke-width="2.6" stroke-linecap="round" aria-label="Verified"><path d="M20 6L9 17l-5-5"/></svg>';
+const LINKEDIN = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#0A66C2"/><path fill="#fff" d="M7.1 9.6h2.6V18H7.1zM8.4 5.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM11.3 9.6h2.5v1.2c.4-.7 1.2-1.4 2.6-1.4 2.7 0 3.2 1.8 3.2 4.1V18H17v-4c0-1 0-2.2-1.4-2.2s-1.6 1.1-1.6 2.1V18h-2.6z"/></svg>';
+const EXT = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+const GENERIC_MAIL = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'live.com'];
+const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
+const favicon = (domain, size = 32) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${size}`;
+// Company logo from the email domain (falls back to initials if the image fails)
+function orgLogo(email, org, size = 28) {
+  const d = (email.split('@')[1] || '').toLowerCase();
+  const ini = esc((org || '?').trim().slice(0, 2).toUpperCase());
+  const box = `width:${size}px;height:${size}px;border-radius:7px;flex-shrink:0;border:1px solid #E3E6E7;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden`;
+  if (!d || GENERIC_MAIL.includes(d)) return `<span class="mono" style="${box};font-size:${Math.round(size * 0.36)}px;font-weight:600;color:#6B7477">${ini}</span>`;
+  return `<span style="${box}"><img class="flogo" data-ini="${ini}" src="${favicon(d, 64)}" alt="" style="width:70%;height:70%;object-fit:contain"></span>`;
+}
+// A link button that shows the brand of the site it opens
+function linkBtn(url, label) {
+  const h = hostOf(url); if (!h) return '';
+  const isLi = /linkedin\.com$/.test(h);
+  const icon = isLi ? LINKEDIN : `<img src="${favicon(h)}" alt="" style="width:16px;height:16px;border-radius:3px">`;
+  return `<a class="btn btn-s" href="${esc(url)}" target="_blank" title="${esc(url)}" style="gap:8px">${icon}<span>${esc(label || (isLi ? 'LinkedIn' : h))}</span><span style="color:#6B7477;display:flex">${EXT}</span></a>`;
+}
+const CREDIT = 'Developed by Ahmed Emad';
+function footer() {
+  return `<footer style="height:30px;flex-shrink:0;background:#151B1D;color:#9AA3A6;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:11.5px" class="mono">
+<span style="display:flex;align-items:center;gap:10px"><span class="led ${S.loading ? 'busy' : ''}" style="width:6px;height:6px"></span>${S.loading ? 'SYNCING' : 'ONLINE'} · ${fmtNum(S.tabs ? all().length : 0)} CONTACTS · SENT TODAY ${S.settings.sentToday || 0}/${S.settings.dailyLimit || 40}</span>
+<span>WASEL GIE v${esc(S.settings.version || '')} · ${CREDIT.toUpperCase()}</span></footer>`;
+}
 function logo(p, size) {
   if (p.logo) return `<div style="width:${size}px;height:${size}px;border-radius:12px;background:#fff;border:1px solid #E3E6E7;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0"><img src="${p.logo}" alt="" style="max-width:86%;max-height:86%;object-fit:contain"></div>`;
   const e = A.emblems[p.id];
@@ -48,6 +74,7 @@ function logo(p, size) {
 }
 function toast(msg, ms = 3500) { const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms); }
 const fmtNum = (n) => n.toLocaleString('en-US');
+const fmtDate = (d) => d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const firstName = (n) => (n || '').trim().split(/\s+/)[0] || '';
 const daysAgo = (d) => (Date.now() - d.getTime()) / 864e5;
 function lastDate(note) {
@@ -72,6 +99,8 @@ function contactsOf(p) {
       p, row: i + 1, sponsor: (r[0] || '').trim() === 'سبونسر', org: r[1] || '', name: r[2] || '', role: r[3] || '',
       email, phone: r[5] || '', why: r[6] || '', source: r[7] || '', status, note,
       isNew: !!d && daysAgo(d) <= NEW_DAYS, date: d,
+      via: (String(note).match(/(Lusha|Apollo|Hunter|Skrapp|Prospeo|ContactOut|Tomba|LinkedIn)/i) || [])[1] || '',
+      grade: (String(note).match(/ثقة\s*([A-F][+-]?)/) || [])[1] || '',
     });
   }
   return out;
@@ -136,6 +165,7 @@ function vLogin() {
 <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3a11.5 11.5 0 0 0 10.2 6.3z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 6.9 9 4.8 12 4.8z"/></svg>
 ${S.loading ? 'Waiting for Google…' : 'Continue with Google'}</button>
 <div style="font-size:13px;color:#6B7477">Only <span class="mono" style="color:#1E2426">@gie.xyz</span> accounts</div>
+<div class="mono" style="font-size:11px;color:#9AA3A6;letter-spacing:.5px;border-top:1px solid #EEF0F0;padding-top:18px">${CREDIT}</div>
 </div></section></div>`;
 }
 
@@ -212,8 +242,8 @@ function vProject() {
     return `<div class="row ${S.sel.has(x.email) ? 'sel' : ''} ${active && active.email === x.email ? 'active' : ''}" data-contact="${esc(x.email)}" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:11px 18px;align-items:center;font-size:13px;border-bottom:1px solid #F1F3F3">
 <input type="checkbox" data-pick="${esc(x.email)}" ${S.sel.has(x.email) ? 'checked' : ''}>
 <div style="min-width:0"><div style="font-weight:600;display:flex;align-items:center;gap:8px">${esc(x.name || x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.role)}</div></div>
-<span>${esc(x.org)}</span>
-<span style="display:flex;align-items:center;gap:8px;min-width:0">${CHECK}<span class="mono" style="font-size:12px;overflow-wrap:anywhere">${esc(x.email)}</span></span>
+<span style="display:flex;align-items:center;gap:10px;min-width:0">${orgLogo(x.email, x.org, 26)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.org)}</span></span>
+<span style="display:flex;align-items:flex-start;gap:8px;min-width:0"><span style="margin-top:2px">${CHECK}</span><span style="min-width:0"><span class="mono" style="font-size:12px;overflow-wrap:anywhere;display:block">${esc(x.email)}</span>${x.date ? `<span style="font-size:11px;color:#6B7477">Updated ${fmtDate(x.date)}${x.via ? ' · ' + esc(x.via) : ''}</span>` : ''}</span></span>
 <div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start"><span class="chip" style="color:${st.c};background:${st.b}">${st.en}</span>${followUpDue(x) ? '<span style="font-size:11px;color:#A86A00">Follow-up due</span>' : ''}</div></div>`;
   }).join('') || `<div style="padding:40px;text-align:center;color:#6B7477">${S.tabs ? 'No contacts match.' : 'Loading…'}</div>`}</div>
 </section>
@@ -221,7 +251,8 @@ ${active ? vDetail(active) : ''}
 </div>`;
   return `<div style="flex:1;display:flex;flex-direction:column;overflow:hidden">${topbar('projects', p.name)}
 <main style="flex:1;min-height:0;padding:22px 28px;display:flex;flex-direction:column;gap:16px">
-<div class="card" style="padding:18px 22px;display:flex;align-items:center;gap:20px">${logo(p, 68)}
+<div class="card" style="padding:18px 22px;display:flex;align-items:center;gap:20px;overflow:hidden;border-top:3px solid ${REGION[p.c].acc}">
+<div class="art" style="position:absolute;right:250px;top:-10px;width:420px;height:150px;opacity:.13;pointer-events:none;filter:grayscale(1) brightness(.2)">${REGION[p.c].art}</div>${logo(p, 68)}
 <div style="flex:1;min-width:0"><div class="label" style="display:flex;align-items:center;gap:8px">${flag(p.c, 18, 12)} ${REGION[p.c].name}</div><h1 class="sg" style="margin:6px 0 4px;font-size:28px;letter-spacing:-.6px">${esc(p.name)}</h1><p style="margin:0;font-size:13.5px;color:#4B5457">${esc(p.hint)}</p></div>
 <div style="display:flex;gap:28px;padding:0 16px;border-left:1px dashed #D5DADB;border-right:1px dashed #D5DADB">
 <div><div class="mono" style="font-size:22px;font-weight:600">${list.length}</div><div class="label">Contacts</div></div>
@@ -238,17 +269,25 @@ function vDetail(x) {
   const elsewhere = PROJECTS.filter((p) => p.id !== x.p.id && contactsOf(p).some((y) => y.email.toLowerCase() === x.email.toLowerCase())).map((p) => p.name);
   const statusBtns = Object.keys(STATUS).map((k) => `<button class="chip" data-status="${esc(k)}" style="border:1px solid ${k === x.status ? STATUS[k].c : '#E3E6E7'};color:${STATUS[k].c};background:${k === x.status ? STATUS[k].b : '#fff'};cursor:pointer">${STATUS[k].en}</button>`).join('');
   return `<aside class="card scroll" style="width:330px;flex-shrink:0;padding:20px;display:flex;flex-direction:column;gap:16px">
-<div style="display:flex;align-items:center;gap:12px"><div class="mono" style="width:44px;height:44px;border-radius:10px;background:#1E2426;color:#E0A940;display:flex;align-items:center;justify-content:center;font-weight:600">${esc(initials)}</div>
+<div style="display:flex;align-items:center;gap:12px">${orgLogo(x.email, x.org, 44)}
 <div><div style="font-weight:700;font-size:15px;display:flex;gap:8px;align-items:center">${esc(x.name || x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}</div><div style="font-size:12px;color:#6B7477">${esc(x.org)}</div></div></div>
 <div style="font-size:13px;color:#4B5457;line-height:1.5">${esc(x.role)}</div>
+<div style="font-size:13px;display:flex;flex-direction:column;gap:8px;background:#F7F8F8;border-radius:10px;padding:12px">
+<div class="label" style="font-size:10px">Email</div>
 <div class="mono" style="font-size:12px;display:flex;gap:8px;align-items:center">${CHECK}${esc(x.email)}</div>
+${x.date ? `<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:#6B7477">Last updated</span><span style="font-weight:600">${fmtDate(x.date)} <span style="color:#6B7477;font-weight:400">(${Math.max(0, Math.round(daysAgo(x.date)))}d ago)</span></span></div>` : ''}
+${x.via ? `<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:#6B7477">Found with</span><span style="font-weight:600">${esc(x.via)}${x.grade ? ' · ' + esc(x.grade) : ''}</span></div>` : ''}
+${x.date ? `<div style="display:flex;justify-content:space-between;font-size:12.5px"><span style="color:#6B7477">Next re-check</span><span>${fmtDate(new Date(x.date.getTime() + 30 * 864e5))}</span></div>` : ''}
+</div>
 ${x.phone ? `<div class="mono" style="font-size:12px">${esc(x.phone)}</div>` : ''}
 ${x.why ? `<div style="font-size:12.5px;color:#4B5457;background:#F7F8F8;border-radius:10px;padding:12px;line-height:1.5" dir="auto"><div class="label" style="font-size:10px;margin-bottom:6px">Why them</div>${esc(x.why)}</div>` : ''}
-${x.note ? `<div style="font-size:12px;color:#6B7477;line-height:1.5" dir="auto">${esc(x.note)}</div>` : ''}
-${elsewhere.length ? `<div style="font-size:12.5px;color:#7A4B00;background:#FBF3E2;border-radius:10px;padding:12px;line-height:1.5">Also a lead in ${elsewhere.map(esc).join(', ')}. Send one combined offer instead of separate emails.</div>` : ''}
+${x.note ? `<details style="font-size:12px;color:#6B7477;line-height:1.5"><summary style="cursor:pointer">Notes</summary><div dir="auto" style="margin-top:6px">${esc(x.note)}</div></details>` : ''}
+${elsewhere.length ? `<div style="font-size:12.5px;color:#7A4B00;background:#FBF3E2;border-radius:10px;padding:12px;line-height:1.5"><div style="font-weight:600;margin-bottom:6px">Also in ${elsewhere.length} other project${elsewhere.length > 1 ? 's' : ''}</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">${elsewhere.map((n) => `<span class="chip" style="background:#fff;border:1px solid #EBD9B0;color:#7A4B00">${esc(n)}</span>`).join('')}</div>Send one combined offer, or pick the project in the email.</div>` : ''}
 <div><div class="label" style="font-size:10px;margin-bottom:8px">Outreach status</div><div style="display:flex;flex-wrap:wrap;gap:6px">${statusBtns}</div></div>
 <div style="margin-top:auto;display:flex;gap:8px"><button class="btn btn-p" style="flex:1" data-action="composeone" data-email="${esc(x.email)}">Write to ${esc(firstName(x.name) || x.org)}</button>
-${/^https?:\/\//.test(x.source) ? `<a class="btn btn-s" href="${esc(x.source)}" target="_blank">Source</a>` : ''}</div></aside>`;
+</div>
+${/^https?:\/\//.test(x.source) ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${linkBtn(x.source)}</div>` : ''}
+${hostOf('https://' + (x.email.split('@')[1] || '')) && !GENERIC_MAIL.includes(x.email.split('@')[1]) ? `<div style="display:flex">${linkBtn('https://' + x.email.split('@')[1], x.email.split('@')[1])}</div>` : ''}</aside>`;
 }
 function vPipeline(p, list) {
   const sp = list.filter((x) => x.sponsor);
@@ -314,15 +353,16 @@ Would you be open to a short call next week?
 Best regards,
 {{sender_name}}
 GIE`;
-function merge(t, x) {
+function merge(t, x, proj) {
+  const p = proj || PROJECTS.find((q) => q.id === S.compose?.pid) || x.p;
   return t.replace(/{{first_name}}/g, firstName(x.name) || 'there').replace(/{{full_name}}/g, x.name || '').replace(/{{organization}}/g, x.org)
-    .replace(/{{project}}/g, x.p.name).replace(/{{project_hint}}/g, x.p.hint).replace(/{{sender_name}}/g, S.user?.name || '');
+    .replace(/{{project}}/g, p.name).replace(/{{project_hint}}/g, p.hint).replace(/{{sender_name}}/g, S.user?.name || '');
 }
 function openCompose(emails) {
   const p = PROJECTS.find((x) => x.id === S.pid);
   const to = contactsOf(p).filter((x) => emails.includes(x.email));
   if (!to.length) return;
-  S.compose = { to, subject: S.settings.subject || DEFAULT_SUBJECT, body: S.settings.body || DEFAULT_BODY, attachment: null, sending: false, done: 0 };
+  S.compose = { pid: p.id, to, subject: S.settings.subject || DEFAULT_SUBJECT, body: S.settings.body || DEFAULT_BODY, attachment: null, sending: false, done: 0 };
   render();
 }
 function vCompose() {
@@ -331,9 +371,11 @@ function vCompose() {
   const already = C.to.filter((y) => y.status !== 'لسه متبعتلوش').length;
   const html = esc(merge(C.body, x)).replace(/\n/g, '<br>');
   return `<div class="overlay"><div class="card" style="width:1100px;max-height:calc(100vh - 120px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.25)">
-<div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #EEF0F0"><div><div class="label">${esc(x.p.name)} · from ${esc(S.user?.email || '')}</div><div class="sg" style="font-size:20px;font-weight:700;margin-top:4px">New email to ${C.to.length} contact${C.to.length > 1 ? 's' : ''}</div></div><button class="btn btn-s" data-action="closecompose" ${C.sending ? 'disabled' : ''}>Close</button></div>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #EEF0F0"><div><div class="label">${esc(PROJECTS.find((q) => q.id === C.pid).name)} · from ${esc(S.user?.email || '')}</div><div class="sg" style="font-size:20px;font-weight:700;margin-top:4px">New email to ${C.to.length} contact${C.to.length > 1 ? 's' : ''}</div></div><button class="btn btn-s" data-action="closecompose" ${C.sending ? 'disabled' : ''}>Close</button></div>
 <div style="display:grid;grid-template-columns:1fr 1fr;flex:1;min-height:0">
 <div class="scroll" style="padding:20px;display:flex;flex-direction:column;gap:12px;border-right:1px solid #EEF0F0">
+<label class="label" style="font-size:10px">Project this email is about</label>
+<select id="c-project" class="input">${['EG', 'AE'].map((c) => `<optgroup label="${REGION[c].name}">${byCountry(c).map((q) => `<option value="${q.id}" ${q.id === C.pid ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</optgroup>`).join('')}</select>
 <label class="label" style="font-size:10px">Subject</label><input id="c-subject" class="input" value="${esc(C.subject)}">
 <label class="label" style="font-size:10px">Message</label><textarea id="c-body" class="input" rows="14">${esc(C.body)}</textarea>
 <div style="font-size:12px;color:#6B7477">Merge fields: {{first_name}} {{full_name}} {{organization}} {{project}} {{project_hint}} {{sender_name}}</div>
@@ -394,11 +436,20 @@ function render() {
   let html;
   if (!S.user) html = vLogin();
   else html = ({ country: vCountry, projects: vProjects, project: vProject, dashboard: vDashboard, settings: vSettings }[S.view] || vCountry)();
+  if (S.user) html += footer();
   if (S.compose) html += vCompose();
   $app.innerHTML = html;
   if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); try { el.setSelectionRange(caret, caret); } catch {} } }
 }
 
+// Company logo failed to load → show initials instead
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (img && img.classList && img.classList.contains('flogo')) { const s = document.createElement('span'); s.className = 'mono'; s.style.cssText = 'font-size:10px;font-weight:600;color:#6B7477'; s.textContent = img.dataset.ini; img.replaceWith(s); }
+}, true);
+$app.addEventListener('change', (e) => {
+  if (e.target.id === 'c-project' && S.compose) { S.compose.subject = document.getElementById('c-subject').value; S.compose.body = document.getElementById('c-body').value; S.compose.pid = e.target.value; render(); }
+});
 $app.addEventListener('input', (e) => {
   if (e.target.id === 'q') { S.q = e.target.value; render(); }
   if (e.target.id === 'c-subject') S.compose.subject = e.target.value;
