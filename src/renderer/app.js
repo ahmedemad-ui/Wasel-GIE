@@ -551,7 +551,7 @@ const FIELDS = [['first', 'First name', 'person'], ['full', 'Full name', 'person
 const FIELD_LABEL = Object.fromEntries(FIELDS.map(([k, l]) => [k, l]));
 const chip = (k) => `<span class="tok" data-tok="${k}" contenteditable="false" title="Filled in automatically for each person">${FIELD_LABEL[k]}</span>`;
 const DEFAULT_SUBJECT = `Partnering with GIE on {PROJECT}`;
-const DEFAULT_BODY = `<p>Dear ${chip('first')},</p><p>I'm reaching out from Global Innovation &amp; Entrepreneurship (GIE) about <b>{PROJECT}</b>.</p><p>{HINT}</p><p>Given ${chip('company')}'s work, we believe there's a strong fit for a partnership, and I've attached our partner pack with the options.</p><p>Would you be open to a short call next week?</p><p>Best regards,</p>`;
+const DEFAULT_BODY = `<p>Dear ${chip('first')},</p><p>I'm reaching out from Global Innovation &amp; Entrepreneurship (GIE) about <b>{PROJECT}</b>.</p><p>{HINT}</p><p>Given ${chip('company')}'s work, we believe there's a strong fit for a partnership. Here is a short look at what we offer:</p><p>Would you be open to a 20-minute call next week? I'd be glad to walk you through the options.</p><p>Best regards,</p>`;
 const FU_SUBJECT = `Following up: GIE x {PROJECT}`;
 const FU_BODY = `<p>Hi ${chip('first')},</p><p>Just following up on my note about <b>{PROJECT}</b>. I know inboxes get busy, so I wanted to bring it back to the top.</p><p>We'd love to have ${chip('company')} on board, and I'm happy to share more details or adjust the partnership to fit your plans.</p><p>Would a quick 15-minute call this week or next work for you?</p><p>Best regards,</p>`;
 const joinNames = (ns) => (ns.length < 2 ? ns[0] || '' : ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1]);
@@ -592,27 +592,36 @@ function sigHtml() {
 }
 const withSig = (inner) => { const g = sigHtml(); return g ? `${inner}<br><div>--</div>${g}` : inner; };
 // The facts card: GIE in numbers, then each chosen project's numbers. Email-safe tables, inline styles.
+const GAINS = [['Visibility', 'Your brand in front of students, schools, universities and government partners.'], ['Talent', 'An early look at the region\'s most promising engineers and innovators.'], ['Impact', 'Measurable STEM and youth impact for your CSR and ESG reporting.']];
 const GIE_FACTS = [['15', 'years building innovation programs'], ['90+', 'government, academic and industry partners'], ['3', 'offices: Dubai HQ, Egypt, KSA']];
 function factsCard(pids) {
+  const attached = !!(S.compose && S.compose.attachment);
   const cell = ([n, l]) => `<td valign="top" style="padding:14px 12px;width:33%"><div style="font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:bold;color:#B8862B;line-height:1">${n}</div><div style="font-size:12px;color:#5B6568;line-height:1.4;margin-top:6px">${l}</div></td>`;
   const projs = pids.map((id) => PROJECTS.find((q) => q.id === id)).filter(Boolean);
   const rows = projs.map((q) => `<tr><td style="padding:0 16px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#FFFFFF;border:1px solid #E6EAEB;border-radius:8px"><tr><td width="5" style="background:${PCOLOR[q.id] || '#0E7C9B'};border-radius:8px 0 0 8px"></td><td style="padding:12px 14px"><div style="font-size:15px;font-weight:bold;color:#151B1D">${esc(q.name)}</div>${(q.stats || []).length ? `<div style="font-size:12.5px;color:#4B5457;margin-top:4px">${q.stats.map(esc).join(' &nbsp;·&nbsp; ')}</div>` : ''}</td></tr></table></td></tr>`).join('');
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#F6F8F8;border:1px solid #E6EAEB;border-radius:12px;margin:22px 0 18px;font-family:Arial,Helvetica,sans-serif">
 <tr><td style="padding:16px 16px 0"><div style="font-size:11px;letter-spacing:2px;color:#0E7C9B;font-weight:bold">GIE AT A GLANCE</div></td></tr>
 <tr><td style="padding:0 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${GIE_FACTS.map(cell).join('')}</tr></table></td></tr>
+<tr><td style="padding:4px 16px 0"><div style="font-size:11px;letter-spacing:2px;color:#0E7C9B;font-weight:bold">WHAT PARTNERS GAIN</div></td></tr>
+<tr><td style="padding:0 4px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${GAINS.map(([t, d]) => `<td valign="top" style="padding:10px 12px;width:33%"><div style="font-size:14px;font-weight:bold;color:#151B1D;border-top:2px solid #E0A940;padding-top:8px">${t}</div><div style="font-size:12px;color:#5B6568;line-height:1.45;margin-top:4px">${d}</div></td>`).join('')}</tr></table></td></tr>
 ${rows ? `<tr><td style="padding:2px 16px 10px"><div style="font-size:11px;letter-spacing:2px;color:#0E7C9B;font-weight:bold">${projs.length > 1 ? 'THE PROGRAMS' : 'THE PROGRAM'}</div></td></tr>${rows}` : ''}
+<tr><td style="padding:4px 16px 16px;font-size:12.5px;color:#4B5457"><span style="color:#B8862B;font-weight:bold">&#9656;</span> ${attached ? 'Packages, benefits and options are detailed in the <b>attached partner pack</b>.' : 'Packages, benefits and options are detailed in our <b>partner pack</b>, which we would be glad to share.'}</td></tr>
 </table>`;
 }
 // The whole email: a thin brand band on top, the message, the facts card, then the signature.
 function emailDoc(inner, pids, withCard) {
   const band = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-bottom:18px"><tr>${pids.map((id) => `<td height="4" style="background:${PCOLOR[id] || '#0E7C9B'};font-size:0;line-height:0">&nbsp;</td>`).join('')}<td height="4" width="22%" style="background:#E0A940;font-size:0;line-height:0">&nbsp;</td></tr></table>`;
-  return `${band}${withCard ? placeCard(inner, pids) : inner}`;
+  return `${band}${withCard ? placeCard(inner, pids) : noCard(inner)}`;
 }
 // The card sits just above the sign-off ("Best regards,"), or at the end if there is none.
 function placeCard(inner, pids) {
+  const lead = String(inner).match(/[^<>]*:\s*<\/p>/);
+  if (lead) { const i = lead.index + lead[0].length; return inner.slice(0, i) + factsCard(pids) + inner.slice(i); }
   const m = String(inner).match(/<p>\s*(?:Best regards|Kind regards|Warm regards|Regards|Many thanks|Thanks|Thank you)[^<]*<\/p>\s*$/i);
   return m ? inner.slice(0, m.index) + factsCard(pids) + inner.slice(m.index) : inner + factsCard(pids);
 }
+// Without the card, drop the line that introduces it.
+const noCard = (inner) => String(inner).replace(/\s*Here is a short look at what we offer:/g, '');
 const emailHtml = (inner) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1E2426">${inner}</div>`;
 const stripSignoff = (h) => String(h).replace(/(Best regards,)\s*<br>\s*<span class="tok"[^>]*data-tok="me"[^>]*>[^<]*<\/span>\s*(<br>\s*GIE\s*)?(?=<\/p>)/i, '$1');
 function openCompose(emails, pids, followup) {
@@ -649,7 +658,7 @@ function readEditors() { const s = document.getElementById('c-subject'), b = doc
 function refreshPreview() {
   const C = S.compose; if (!C) return; const x = C.to[0];
   const ps = document.getElementById('pv-subject'), pb = document.getElementById('pv-body');
-  if (ps) ps.textContent = merge(C.subject, x, true); if (pb) pb.innerHTML = C.card !== false ? placeCard(merge(C.body, x), C.pids) : merge(C.body, x);
+  if (ps) ps.textContent = merge(C.subject, x, true); if (pb) pb.innerHTML = C.card !== false ? placeCard(merge(C.body, x), C.pids) : noCard(merge(C.body, x));
 }
 function vCompose() {
   const C = S.compose; const x = C.to[0];
@@ -680,7 +689,7 @@ ${tb('createLink', '🔗', 'Add link')}${tb('removeFormat', '⨯', 'Clear format
 </div>
 <div class="scroll" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;background:#FAFBFB">
 <span class="label">Preview · exactly what ${esc(x.name || x.org)} receives</span>
-<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">To: ${esc(x.email)}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(merge(C.subject, x, true))}</div><div id="pv-band">${emailDoc('', C.pids, false)}</div><div id="pv-body" class="pv">${C.card !== false ? placeCard(merge(C.body, x), C.pids) : merge(C.body, x)}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
+<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">To: ${esc(x.email)}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(merge(C.subject, x, true))}</div><div id="pv-band">${emailDoc('', C.pids, false)}</div><div id="pv-body" class="pv">${C.card !== false ? placeCard(merge(C.body, x), C.pids) : noCard(merge(C.body, x))}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
 <span class="label">Before sending</span>
 <div style="font-size:13px;display:flex;flex-direction:column;gap:6px">
 <div>${CHECK} All ${C.to.length} emails are verified</div>
