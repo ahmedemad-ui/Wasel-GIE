@@ -1,0 +1,22 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+const call = async (name, ...args) => {
+  const r = await ipcRenderer.invoke(name, ...args);
+  if (!r.ok) throw new Error(r.error);
+  return r.data;
+};
+
+contextBridge.exposeInMainWorld('wasel', {
+  session: () => call('auth:session'),
+  signIn: () => call('auth:signIn'),
+  signOut: () => call('auth:signOut'),
+  getSettings: () => call('settings:get'),
+  setSettings: (patch) => call('settings:set', patch),
+  loadData: () => call('data:load'),
+  setStatus: (args) => call('data:setStatus', args),
+  send: (msg) => call('mail:send', msg),
+  replies: (addresses) => call('mail:replies', addresses),
+  pickFile: () => call('file:pick'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdateReady: (fn) => ipcRenderer.on('update-ready', (_e, v) => fn(v)),
+});

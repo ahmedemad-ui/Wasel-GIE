@@ -1,0 +1,167 @@
+// Google sign-in (loopback + PKCE) and the few Google APIs Wasel uses.
+const http = require('http');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { app, shell, safeStorage } = require('electron');
+const { client_id, client_secret } = require('./oauth.json');
+
+const SCOPES = [
+  'openid', 'email', 'profile',
+  'https://www.googleapis.com/auth/spreadsheets',
+  'https://www.googleapis.com/auth/gmail.send',
+  'https://www.googleapis.com/auth/gmail.readonly',
+];
+const ALLOWED_DOMAINS = ['gie.xyz', 'dsqr.xyz'];
+
+const tokenFile = () => path.join(app.getPath('userData'), 'session.bin');
+let tokens = null;
+
+function save() {
+  const raw = JSON.stringify(tokens);
+  const data = safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(raw) : Buffer.from(raw);
+  fs.writeFileSync(tokenFile(), data);
+}
+function load() {
+  try {
+    const data = fs.readFileSync(tokenFile());
+    tokens = JSON.parse(safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(data) : data.toString());
+  } catch { tokens = null; }
+  return tokens;
+}
+function signOut() { tokens = null; try { fs.unlinkSync(tokenFile()); } catch {} }
+
+const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+function signIn() {
+  return new Promise((resolve, reject) => {
+    const verifier = b64url(crypto.randomBytes(32));
+    const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
+    const state = b64url(crypto.randomBytes(16));
+    const server = http.createServer(async (req, res) => {
+      const url = new URL(req.url, 'http://127.0.0.1');
+      if (url.pathname !== '/callback') { res.end(); return; }
+      const code = url.searchParams.get('code');
+      const ok = code && url.searchParams.get('state') === state;
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<body style="font-family:system-ui;background:#151B1D;color:#fff;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><div style="text-align:center"><h2>${ok ? 'You are signed in to Wasel.' : 'Sign-in was cancelled.'}</h2><p style="color:#9AA3A6">You can close this tab and go back to the app.</p></div></body>`);
+      server.close();
+      if (!ok) return reject(new Error('Sign-in was cancelled'));
+      try {
+        const redirect_uri = `http://127.0.0.1:${port}/callback`;
+        const r = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ code, client_id, client_secret, code_verifier: verifier, grant_type: 'authorization_code', redirect_uri }),
+        });
+        const t = await r.json();
+        if (!r.ok) throw new Error(t.error_description || t.error || 'Token error');
+        tokens = { ...t, expires_at: Date.now() + (t.expires_in - 60) * 1000 };
+        const me = await profile();
+        const domain = (me.email || '').split('@')[1];
+        if (!ALLOWED_DOMAINS.includes(domain)) { signOut(); throw new Error('Please use your @gie.xyz account.'); }
+        tokens.email = me.email; tokens.name = me.name; tokens.picture = me.picture;
+        save();
+        resolve(me);
+      } catch (e) { reject(e); }
+    });
+    let port;
+    server.listen(0, '127.0.0.1', () => {
+      port = server.address().port;
+      const params = new URLSearchParams({
+        client_id, response_type: 'code', scope: SCOPES.join(' '), state,
+        code_challenge: challenge, code_challenge_method: 'S256',
+        redirect_uri: `http://127.0.0.1:${port}/callback`,
+        access_type: 'offline', prompt: 'consent', hd: 'gie.xyz',
+      });
+      shell.openExternal(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
+    });
+    setTimeout(() => { try { server.close(); } catch {} reject(new Error('Sign-in timed out')); }, 5 * 60 * 1000);
+  });
+}
+
+async function accessToken() {
+  if (!tokens) load();
+  if (!tokens) throw new Error('NOT_SIGNED_IN');
+  if (Date.now() < tokens.expires_at) return tokens.access_token;
+  const r = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ client_id, client_secret, refresh_token: tokens.refresh_token, grant_type: 'refresh_token' }),
+  });
+  const t = await r.json();
+  if (!r.ok) { signOut(); throw new Error('NOT_SIGNED_IN'); }
+  tokens.access_token = t.access_token;
+  tokens.expires_at = Date.now() + (t.expires_in - 60) * 1000;
+  save();
+  return tokens.access_token;
+}
+
+async function api(url, opts = {}) {
+  const token = await accessToken();
+  const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error?.message || `Google error ${r.status}`);
+  return body;
+}
+
+const profile = () => api('https://openidconnect.googleapis.com/v1/userinfo');
+function session() {
+  if (!tokens) load();
+  return tokens ? { email: tokens.email, name: tokens.name, picture: tokens.picture } : null;
+}
+
+// ---- Sheets ----
+async function readAllTabs(sheetId) {
+  const meta = await api(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?fields=sheets.properties.title`);
+  const titles = meta.sheets.map((s) => s.properties.title);
+  const ranges = titles.map((t) => `ranges=${encodeURIComponent(`'${t}'!A1:L2000`)}`).join('&');
+  const data = await api(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchGet?${ranges}`);
+  const out = {};
+  data.valueRanges.forEach((vr, i) => { out[titles[i]] = vr.values || []; });
+  return out;
+}
+async function writeCell(sheetId, tab, a1, value) {
+  const range = encodeURIComponent(`'${tab}'!${a1}`);
+  return api(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?valueInputOption=USER_ENTERED`, {
+    method: 'PUT', body: JSON.stringify({ values: [[value]] }),
+  });
+}
+
+// ---- Gmail ----
+function encodeHeader(s) { return /^[\x00-\x7F]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s).toString('base64')}?=`; }
+async function sendEmail({ to, subject, html, attachment }) {
+  const boundary = 'wasel_' + crypto.randomBytes(8).toString('hex');
+  let mime = [
+    `To: ${to}`,
+    `Subject: ${encodeHeader(subject)}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/mixed; boundary="${boundary}"`, '',
+    `--${boundary}`, 'Content-Type: text/html; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '',
+    Buffer.from(html).toString('base64'),
+  ];
+  if (attachment) {
+    mime.push(`--${boundary}`, `Content-Type: ${attachment.type || 'application/pdf'}; name="${attachment.name}"`,
+      'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${attachment.name}"`, '', attachment.base64);
+  }
+  mime.push(`--${boundary}--`);
+  const raw = b64url(Buffer.from(mime.join('\r\n')));
+  return api('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', body: JSON.stringify({ raw }) });
+}
+// Count replies from a list of addresses in the last 60 days.
+async function repliesFrom(addresses) {
+  const found = {};
+  for (let i = 0; i < addresses.length; i += 20) {
+    const chunk = addresses.slice(i, i + 20);
+    const q = `newer_than:60d (${chunk.map((a) => `from:${a}`).join(' OR ')})`;
+    const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=${encodeURIComponent(q)}`);
+    for (const m of r.messages || []) {
+      const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From`);
+      const from = (msg.payload.headers.find((h) => h.name === 'From')?.value || '').toLowerCase();
+      chunk.forEach((a) => { if (from.includes(a.toLowerCase())) found[a.toLowerCase()] = true; });
+    }
+  }
+  return Object.keys(found);
+}
+
+module.exports = { signIn, signOut, session, readAllTabs, writeCell, sendEmail, repliesFrom };
