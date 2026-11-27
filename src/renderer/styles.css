@@ -208,3 +208,13 @@ details summary{list-style:none}details summary::before{content:'▸ ';}details[
 .pview .evi::after{background:linear-gradient(var(--pc),color-mix(in srgb,var(--pc) 50%,#fff))}
 .pview input[type=checkbox]{accent-color:var(--pc)}
 .pview .label.trow{color:color-mix(in srgb,var(--pc) 70%,#1E2426)}
+
+/* --- login project network --- */
+.pnsig{stroke-dasharray:22 100;stroke-dashoffset:22;opacity:0;animation-name:pnsig;animation-iteration-count:infinite;animation-timing-function:linear}
+@keyframes pnsig{0%{stroke-dashoffset:22;opacity:1}6%{stroke-dashoffset:-100;opacity:1}6.1%,100%{opacity:0}}
+.pnring{opacity:0;animation-name:pnring;animation-iteration-count:infinite}
+@keyframes pnring{0%,5%{opacity:0;r:26}7%{opacity:.9;r:30}12%{opacity:.5;r:33}16%,100%{opacity:0;r:36}}
+.pnfill{opacity:0;animation-name:pnfill;animation-iteration-count:infinite}
+@keyframes pnfill{0%,5%{opacity:0}7%,13%{opacity:.45}17%,100%{opacity:0}}
+.pnlabel{font-family:Inter,system-ui,sans-serif;font-size:12.5px;font-weight:600;fill:#fff;opacity:0;animation-name:pnlabel;animation-iteration-count:infinite}
+@keyframes pnlabel{0%,5%{opacity:0}7%,15%{opacity:1}19%,100%{opacity:0}}
