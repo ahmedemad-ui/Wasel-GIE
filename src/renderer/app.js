@@ -163,6 +163,18 @@ ${S.update ? `<button class="btn btn-d" style="height:32px;font-size:13px;backgr
 }
 
 // ---------- views ----------
+// A network of all projects (not tied to one country): project icons linked to a central hub.
+function projectNetwork() {
+  const W2 = 560, H2 = 330, cx = 280, cy = 165;
+  const ids = ['spna', 'gr', 'afc', 'dt', 'aiiot', 'fanni', 'safe', 'nasa', 'hack', 'spwa'];
+  const nodes = ids.map((id, i) => { const ang = (i / ids.length) * Math.PI * 2 - Math.PI / 2; const r = i % 2 ? 128 : 150; return { id, x: cx + Math.cos(ang) * r * 1.55, y: cy + Math.sin(ang) * r * 0.95 }; });
+  const links = nodes.map((n, i) => `<line x1="${cx}" y1="${cy}" x2="${n.x}" y2="${n.y}" stroke="#2C3A3E" stroke-width="1"/><line class="pulse-line" style="animation-delay:${(i * 0.45).toFixed(2)}s" x1="${cx}" y1="${cy}" x2="${n.x}" y2="${n.y}" stroke="${i % 3 === 0 ? '#E0A940' : '#5E8FD6'}" stroke-width="1.4"/>`).join('');
+  const ring = nodes.map((n, i) => { const m = nodes[(i + 1) % nodes.length]; return `<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="#232E31" stroke-width="1" stroke-dasharray="2 5"/>`; }).join('');
+  const dots = nodes.map((n) => `<g transform="translate(${n.x - 17} ${n.y - 17})"><rect width="34" height="34" rx="9" fill="#1B2326" stroke="#2F3B3F"/><g transform="translate(7 7) scale(0.84)" fill="none" stroke="#C9D1D3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${A.icons[n.id]}</g></g>`).join('');
+  return `<svg width="${W2}" height="${H2}" viewBox="0 0 ${W2} ${H2}" aria-hidden="true">${ring}${links}${dots}
+<circle cx="${cx}" cy="${cy}" r="30" fill="#232C2F" stroke="#E0A940" stroke-opacity=".5"/><circle cx="${cx}" cy="${cy}" r="42" fill="none" stroke="#E0A940" stroke-opacity=".15" class="hub-ring"/>
+<g transform="translate(${cx - 13} ${cy - 13}) scale(1.08)" fill="none" stroke="#E0A940" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l4 10 4-8 4 8 4-10"/></g></svg>`;
+}
 function vLogin() {
   const caps = CAPTIONS.map((c) => `<div class="cap sg" style="font-size:50px;line-height:1.08;font-weight:700;letter-spacing:-1.4px;max-width:560px">${esc(c)}</div>`).join('');
   const google = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3a11.5 11.5 0 0 0 10.2 6.3z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 6.9 9 4.8 12 4.8z"/></svg>';
@@ -170,11 +182,11 @@ function vLogin() {
 <section style="width:54%;background:#151B1D;color:#fff;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:52px 60px">
 <svg width="100%" height="100%" style="position:absolute;inset:0;opacity:.5" aria-hidden="true"><defs><pattern id="d" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#2C3639"/></pattern></defs><rect width="100%" height="100%" fill="url(#d)"/>
 <path class="trace" d="M0 610 H300 V500 H540 V360 H900" stroke="#2E58A6" stroke-width="1.5" fill="none"/><path class="trace" d="M0 680 H220 V580 H470 V450 H900" stroke="#E0A940" stroke-width="1.2" fill="none"/></svg>
-<div class="art" style="position:absolute;right:-30px;bottom:120px;width:520px;height:190px;opacity:.28">${A.artEG}</div>
+<div style="position:absolute;right:-90px;bottom:-10px;transform:scale(.82);transform-origin:right bottom;opacity:.6">${projectNetwork()}</div>
 <div style="position:relative;display:flex;align-items:center;gap:12px"><span style="width:42px;height:42px;border-radius:11px;background:#232C2F;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px #2C3639">${MARK}</span><span class="sg" style="font-size:25px;font-weight:700">Wasel</span><span class="mono" style="margin-left:6px;font-size:11px;color:#7E898C;border:1px solid #2C3639;border-radius:6px;padding:3px 8px">by GIE</span></div>
 <div style="position:relative;display:flex;flex-direction:column;gap:26px">
 <div style="position:relative;height:170px">${caps}</div>
-<div style="display:flex;gap:38px"><div><div class="mono" style="font-size:26px;font-weight:600;color:#E0A940">10</div><div class="label" style="color:#7E898C">Projects</div></div><div><div class="mono" style="font-size:26px;font-weight:600;color:#8FB3EA">2</div><div class="label" style="color:#7E898C">Countries</div></div><div><div class="mono" style="font-size:26px;font-weight:600">100%</div><div class="label" style="color:#7E898C">Verified sponsors</div></div></div></div>
+<div style="display:flex;gap:38px"><div><div class="mono" style="font-size:26px;font-weight:600;color:#E0A940">${PROJECTS.length}</div><div class="label" style="color:#7E898C">Projects</div></div><div><div class="mono" style="font-size:26px;font-weight:600;color:#8FB3EA">100%</div><div class="label" style="color:#7E898C">Verified sponsors</div></div><div><div class="mono" style="font-size:26px;font-weight:600">Weekly</div><div class="label" style="color:#7E898C">Fresh data</div></div></div></div>
 <div style="position:relative;display:flex;align-items:center;gap:16px">
 <span style="width:46px;height:2px;background:linear-gradient(90deg,#E0A940,transparent)"></span>
 <div style="display:flex;flex-direction:column;gap:3px"><span class="mono" style="font-size:10.5px;letter-spacing:2.5px;color:#7E898C">DEVELOPED BY</span><span class="sg gold" style="font-size:24px;font-weight:700;letter-spacing:.3px">Ahmed Emad</span></div></div>
@@ -187,7 +199,7 @@ function vLogin() {
 <button class="btn btn-s" style="height:52px;font-size:15px;border-radius:12px" data-action="signin" ${S.loading ? 'disabled' : ''}>${google}${S.loading ? 'Waiting for Google…' : 'Continue with Google'}</button>
 <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#6B7477;border-top:1px solid #EEF0F0;padding-top:18px">
 <span style="display:flex;align-items:center;gap:8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7477" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Only <span class="mono" style="color:#1E2426">@gie.xyz</span></span>
-<span style="display:flex;gap:6px">${flag('EG', 22, 15)}${flag('AE', 22, 15)}</span></div>
+<span style="display:flex;gap:6px">${['spna', 'gr', 'aiiot', 'nasa', 'afc'].map((id) => `<span style="width:24px;height:24px;border-radius:6px;background:#F4F5F5;border:1px solid #E3E6E7;display:flex;align-items:center;justify-content:center">${icon(id, 14, '#4B5457')}</span>`).join('')}</span></div>
 </div></section></div>`;
 }
 
