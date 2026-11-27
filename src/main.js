@@ -5,7 +5,7 @@ const google = require('./google');
 
 // Data bridge: Apps Script web app inside the owner's data sheet. Teammates never get access to the sheet itself.
 // Wasel Scheduler (backend/Scheduler.gs), deployed to run as each person. Filled in once it is deployed.
-const SCHEDULER_URL = '';
+const SCHEDULER_URL = 'https://script.google.com/a/macros/gie.xyz/s/AKfycbzin7ZEwk5etZ7D_GSJIfK_5k-2Pqj1SfgnOnNYN_zEL290No5dUEVmo5-vWw9H5VsB/exec';
 const DEFAULT_BRIDGE_URL = 'https://script.google.com/macros/s/AKfycbzLa-fIJkt7XB9Cj3cLw3cfLTWsnw-1BGVU2PI6uuxbNUMHQ-uCypXm2qv8MnYmFjdo/exec';
 const DAILY_LIMIT = 40;
 
