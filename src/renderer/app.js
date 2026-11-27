@@ -87,9 +87,9 @@ async function sync(silent) {
   try {
     S.tabs = await W.loadData();
     S.lastSync = new Date();
-    if (!silent) toast('Synced with the shared sheet.');
+    if (!silent) toast('Synced.');
   } catch (e) {
-    if (e.message === 'NO_SHEET') { S.view = 'settings'; toast('Add the shared data sheet link to start.'); }
+    if (e.message === 'NO_SHEET') { S.view = 'settings'; toast('Add the data bridge link to start.'); }
     else if (e.message === 'NOT_SIGNED_IN') { S.user = null; S.view = 'login'; }
     else toast('Sync failed: ' + e.message, 6000);
   }
@@ -363,7 +363,7 @@ async function sendAll() {
   for (const x of C.to) {
     try {
       await W.send({ to: x.email, subject: merge(C.subject, x), html: esc(merge(C.body, x)).replace(/\n/g, '<br>'), attachment: C.attachment });
-      await W.setStatus({ tab: x.p.tab, row: x.row, status: 'اتبعت', note: `${x.note ? x.note + ' | ' : ''}Sent by ${S.user?.email} on ${today}` });
+      await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: 'اتبعت', note: `${x.note ? x.note + ' | ' : ''}Sent by ${S.user?.email} on ${today}` });
       C.done++; render();
       await new Promise((r) => setTimeout(r, 4000 + Math.random() * 4000));
     } catch (e) { toast(e.message, 6000); break; }
@@ -379,9 +379,9 @@ function vSettings() {
   return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${S.user ? topbar('') : ''}
 <main style="max-width:720px;width:100%;margin:40px auto;display:flex;flex-direction:column;gap:18px">
 <h1 class="sg" style="margin:0;font-size:30px">Settings</h1>
-<div class="card" style="padding:22px;display:flex;flex-direction:column;gap:10px"><span class="label">Shared data sheet</span>
-<p style="margin:0;font-size:13.5px;color:#4B5457">Paste the link of the Google Sheet that holds all project contacts. Everyone on the team uses the same sheet.</p>
-<input id="sheet" class="input" placeholder="https://docs.google.com/spreadsheets/d/…" value="${esc(S.settings.sheetId || '')}">
+<div class="card" style="padding:22px;display:flex;flex-direction:column;gap:10px"><span class="label">Data bridge</span>
+<p style="margin:0;font-size:13.5px;color:#4B5457">The link of the Wasel data bridge (ends with /exec). The contacts sheet itself stays private.</p>
+<input id="sheet" class="input" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.settings.bridgeUrl || '')}">
 <div><button class="btn btn-p" data-action="savesheet">Save and sync</button></div></div>
 <div class="card" style="padding:22px;display:flex;justify-content:space-between;align-items:center"><div><div class="label">Account</div><div style="margin-top:6px;font-size:14px">${esc(S.user?.email || '')}</div></div><button class="btn btn-s" data-action="signout">Sign out</button></div>
 <div class="mono" style="font-size:12px;color:#6B7477">Wasel GIE v${esc(S.settings.version || '')} · updates install automatically</div>
@@ -420,7 +420,7 @@ $app.addEventListener('click', async (e) => {
   if (d.status) {
     const x = contactsOf(PROJECTS.find((p) => p.id === S.pid)).find((y) => y.email === S.active) || filtered(PROJECTS.find((p) => p.id === S.pid))[0];
     if (!x) return;
-    try { await W.setStatus({ tab: x.p.tab, row: x.row, status: d.status }); S.tabs[x.p.tab][x.row - 1][8] = d.status; render(); toast('Status saved for the whole team.'); } catch (err) { toast(err.message); }
+    try { await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: d.status }); S.tabs[x.p.tab][x.row - 1][8] = d.status; render(); toast('Status saved for the whole team.'); } catch (err) { toast(err.message); }
     return;
   }
   const a = d.action;
@@ -440,8 +440,8 @@ $app.addEventListener('click', async (e) => {
   if (a === 'attach') { try { const f = await W.pickFile(); if (f) { S.compose.attachment = f; render(); } } catch (err) { toast(err.message); } }
   if (a === 'send') sendAll();
   if (a === 'savesheet') {
-    const v = document.getElementById('sheet').value.trim(); const m = v.match(/\/d\/([a-zA-Z0-9-_]+)/); const id = m ? m[1] : v;
-    await W.setSettings({ sheetId: id }); S.settings = await W.getSettings(); S.view = 'country'; sync();
+    const v = document.getElementById('sheet').value.trim();
+    await W.setSettings({ bridgeUrl: v }); S.settings = await W.getSettings(); S.view = 'country'; sync();
   }
   if (a === 'replies') {
     const p = PROJECTS.find((x) => x.id === S.pid); const sent = contactsOf(p).filter((x) => x.status === 'اتبعت');
@@ -449,7 +449,7 @@ $app.addEventListener('click', async (e) => {
     toast('Checking Gmail for replies…');
     try {
       const got = await W.replies(sent.map((x) => x.email));
-      for (const x of sent.filter((y) => got.includes(y.email.toLowerCase()))) await W.setStatus({ tab: x.p.tab, row: x.row, status: 'رد' });
+      for (const x of sent.filter((y) => got.includes(y.email.toLowerCase()))) await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: 'رد' });
       toast(got.length ? `${got.length} new repl${got.length === 1 ? 'y' : 'ies'} found.` : 'No replies yet.');
       if (got.length) sync(true);
     } catch (err) { toast(err.message); }

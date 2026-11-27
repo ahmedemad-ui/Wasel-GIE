@@ -3,8 +3,8 @@ const path = require('path');
 const fs = require('fs');
 const google = require('./google');
 
-// Shared data sheet (Google Sheet on the GIE Drive). Can be changed in Settings.
-const DEFAULT_SHEET_ID = '1fMAL05DVlhPPMPCWl9OVTnTaySYclbS1Pn842nD_4BI';
+// Data bridge: Apps Script web app inside the owner's data sheet. Teammates never get access to the sheet itself.
+const DEFAULT_BRIDGE_URL = '';
 const DAILY_LIMIT = 40;
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
@@ -12,7 +12,7 @@ function readSettings() {
   try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; }
 }
 function writeSettings(s) { fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 2)); }
-function settings() { const s = readSettings(); return { sheetId: s.sheetId || DEFAULT_SHEET_ID, ...s }; }
+function settings() { const s = readSettings(); return { ...s, bridgeUrl: s.bridgeUrl || DEFAULT_BRIDGE_URL }; }
 
 function sentToday() {
   const s = readSettings(); const today = new Date().toISOString().slice(0, 10);
@@ -61,16 +61,11 @@ handle('auth:signOut', () => google.signOut());
 handle('settings:get', () => ({ ...settings(), sentToday: sentToday(), dailyLimit: DAILY_LIMIT, version: app.getVersion() }));
 handle('settings:set', (patch) => { const s = { ...readSettings(), ...patch }; writeSettings(s); return s; });
 handle('data:load', async () => {
-  const { sheetId } = settings();
-  if (!sheetId) throw new Error('NO_SHEET');
-  return google.readAllTabs(sheetId);
+  const { bridgeUrl } = settings();
+  if (!bridgeUrl) throw new Error('NO_SHEET');
+  return google.bridge(bridgeUrl, { action: 'load' });
 });
-handle('data:setStatus', ({ tab, row, status, note }) => {
-  const { sheetId } = settings();
-  const jobs = [google.writeCell(sheetId, tab, `I${row}`, status)];
-  if (note !== undefined) jobs.push(google.writeCell(sheetId, tab, `J${row}`, note));
-  return Promise.all(jobs);
-});
+handle('data:setStatus', ({ tab, row, email, status, note }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note }));
 handle('mail:send', async ({ to, subject, html, attachment }) => {
   if (sentToday() >= DAILY_LIMIT) throw new Error(`Daily limit reached (${DAILY_LIMIT}). This protects the gie.xyz domain from spam filters.`);
   const r = await google.sendEmail({ to, subject, html, attachment });

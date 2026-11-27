@@ -8,7 +8,6 @@ const { client_id, client_secret } = require('./oauth.json');
 
 const SCOPES = [
   'openid', 'email', 'profile',
-  'https://www.googleapis.com/auth/spreadsheets',
   'https://www.googleapis.com/auth/gmail.send',
   'https://www.googleapis.com/auth/gmail.readonly',
 ];
@@ -92,6 +91,7 @@ async function accessToken() {
   const t = await r.json();
   if (!r.ok) { signOut(); throw new Error('NOT_SIGNED_IN'); }
   tokens.access_token = t.access_token;
+  if (t.id_token) tokens.id_token = t.id_token;
   tokens.expires_at = Date.now() + (t.expires_in - 60) * 1000;
   save();
   return tokens.access_token;
@@ -105,27 +105,26 @@ async function api(url, opts = {}) {
   return body;
 }
 
+async function idToken() {
+  await accessToken();
+  const exp = tokens.id_token ? JSON.parse(Buffer.from(tokens.id_token.split('.')[1], 'base64').toString()).exp * 1000 : 0;
+  if (Date.now() > exp - 120000) { tokens.expires_at = 0; await accessToken(); }
+  return tokens.id_token;
+}
+
+// ---- Data bridge (Apps Script web app that runs as the sheet owner) ----
+async function bridge(url, payload) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...payload, idToken: await idToken() }), redirect: 'follow' });
+  const text = await r.text();
+  let body; try { body = JSON.parse(text); } catch { throw new Error('The data bridge is not reachable. Check the bridge link in Settings.'); }
+  if (!body.ok) throw new Error(body.error);
+  return body.data;
+}
+
 const profile = () => api('https://openidconnect.googleapis.com/v1/userinfo');
 function session() {
   if (!tokens) load();
   return tokens ? { email: tokens.email, name: tokens.name, picture: tokens.picture } : null;
-}
-
-// ---- Sheets ----
-async function readAllTabs(sheetId) {
-  const meta = await api(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?fields=sheets.properties.title`);
-  const titles = meta.sheets.map((s) => s.properties.title);
-  const ranges = titles.map((t) => `ranges=${encodeURIComponent(`'${t}'!A1:L2000`)}`).join('&');
-  const data = await api(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchGet?${ranges}`);
-  const out = {};
-  data.valueRanges.forEach((vr, i) => { out[titles[i]] = vr.values || []; });
-  return out;
-}
-async function writeCell(sheetId, tab, a1, value) {
-  const range = encodeURIComponent(`'${tab}'!${a1}`);
-  return api(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}?valueInputOption=USER_ENTERED`, {
-    method: 'PUT', body: JSON.stringify({ values: [[value]] }),
-  });
 }
 
 // ---- Gmail ----
@@ -164,4 +163,4 @@ async function repliesFrom(addresses) {
   return Object.keys(found);
 }
 
-module.exports = { signIn, signOut, session, readAllTabs, writeCell, sendEmail, repliesFrom };
+module.exports = { signIn, signOut, session, bridge, sendEmail, repliesFrom };
