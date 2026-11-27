@@ -155,7 +155,7 @@ ${crumb ? `<span style="color:#B5BCBE">/</span><span style="font-size:14px;font-
 </div>
 <nav style="display:flex;gap:4px">${nav}</nav>
 <div style="display:flex;align-items:center;gap:12px">
-${S.update ? `<button class="btn btn-d" style="height:32px;font-size:13px" data-action="install">Update to ${esc(S.update)}</button>` : ''}
+${S.update ? `<button class="btn btn-d" style="height:32px;font-size:13px;background:#2FA36B" data-action="install" title="Wasel closes, installs ${esc(S.update)} and opens again by itself">Restart to update · ${esc(S.update)}</button>` : ''}
 <span class="seg" style="padding:3px">${sw}</span>
 <button data-action="sync" title="Sync now" style="display:flex;align-items:center;gap:8px;font-size:12px;color:#4B5457;background:none;border:none"><span class="led ${S.loading ? 'busy' : ''}"></span><span class="mono">${S.loading ? 'SYNCING…' : 'SYNCED ' + time}</span></button>
 <button data-go="settings" title="${esc(S.user?.email || '')}" style="width:34px;height:34px;border-radius:50%;background:#2E58A6;color:#fff;border:none;font-size:13px;font-weight:600;overflow:hidden;padding:0">${S.user?.picture ? `<img src="${esc(S.user.picture)}" style="width:100%;height:100%" alt="">` : initials}</button>
@@ -484,7 +484,9 @@ function vSettings() {
 <input id="sheet" class="input" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(S.settings.bridgeUrl || '')}">
 <div><button class="btn btn-p" data-action="savesheet">Save and sync</button></div></div>
 <div class="card" style="padding:22px;display:flex;justify-content:space-between;align-items:center"><div><div class="label">Account</div><div style="margin-top:6px;font-size:14px">${esc(S.user?.email || '')}</div></div><button class="btn btn-s" data-action="signout">Sign out</button></div>
-<div class="mono" style="font-size:12px;color:#6B7477">Wasel GIE v${esc(S.settings.version || '')} · updates install automatically</div>
+<div class="card" style="padding:22px;display:flex;justify-content:space-between;align-items:center;gap:20px"><div><div class="label">Beta versions</div><div style="margin-top:6px;font-size:13.5px;color:#4B5457;line-height:1.5">Get new versions first to test them. Leave this off for the team: they only get versions you've approved.</div></div>
+<button class="btn ${S.settings.beta ? 'btn-p' : 'btn-s'}" data-action="beta">${S.settings.beta ? 'On' : 'Off'}</button></div>
+<div class="mono" style="font-size:12px;color:#6B7477">Wasel GIE v${esc(S.settings.version || '')} · ${S.settings.beta ? 'beta channel' : 'stable channel'} · Developed by Ahmed Emad</div>
 </main></div>`;
 }
 
@@ -559,7 +561,8 @@ $app.addEventListener('click', async (e) => {
   }
   if (a === 'signout') { await W.signOut(); S.user = null; S.tabs = null; render(); }
   if (a === 'sync') sync();
-  if (a === 'install') W.installUpdate();
+  if (a === 'install') { toast('Installing… Wasel will open again in a few seconds.', 10000); W.installUpdate(); }
+  if (a === 'beta') { await W.setSettings({ beta: !S.settings.beta }); S.settings = await W.getSettings(); render(); W.checkUpdate(); toast(S.settings.beta ? 'Beta on: you will get test versions first.' : 'Beta off: stable versions only.'); }
   if (a === 'onlynew') { S.onlyNew = !S.onlyNew; render(); }
   if (a === 'selall') { const rows = filtered(PROJECTS.find((p) => p.id === S.pid)); const allOn = rows.every((x) => S.sel.has(x.email)); rows.forEach((x) => (allOn ? S.sel.delete(x.email) : S.sel.add(x.email))); render(); }
   if (a === 'compose') openCompose([...S.sel]);

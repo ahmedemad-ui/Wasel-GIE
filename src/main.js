@@ -42,11 +42,16 @@ function setupUpdates() {
   try {
     const { autoUpdater } = require('electron-updater');
     autoUpdater.autoDownload = true;
-    autoUpdater.autoInstallOnAppQuit = true;
+    // Never install silently on quit: if someone reopens the app mid-install, files are missing.
+    // The user clicks "Restart to update" and the app installs and reopens by itself.
+    autoUpdater.autoInstallOnAppQuit = false;
+    autoUpdater.allowPrerelease = !!readSettings().beta;
     autoUpdater.on('update-downloaded', (info) => win?.webContents.send('update-ready', info.version));
-    autoUpdater.checkForUpdates().catch(() => {});
-    setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 4 * 60 * 60 * 1000);
-    ipcMain.handle('update:install', () => autoUpdater.quitAndInstall());
+    const check = () => { autoUpdater.allowPrerelease = !!readSettings().beta; autoUpdater.checkForUpdates().catch(() => {}); };
+    check();
+    setInterval(check, 2 * 60 * 60 * 1000);
+    ipcMain.handle('update:install', () => setImmediate(() => autoUpdater.quitAndInstall(true, true)));
+    ipcMain.handle('update:check', () => check());
   } catch (e) { console.error('updater', e); }
 }
 
@@ -83,6 +88,10 @@ handle('file:pick', async () => {
   return { name: path.basename(p), type: 'application/pdf', base64: buf.toString('base64'), size: buf.length };
 });
 
-app.whenReady().then(() => { createWindow(); setupUpdates(); });
+if (!app.requestSingleInstanceLock()) { app.quit(); }
+else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+  app.whenReady().then(() => { createWindow(); setupUpdates(); });
+}
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });

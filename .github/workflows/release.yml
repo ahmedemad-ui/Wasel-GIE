@@ -27,4 +27,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: npx electron-builder --publish always
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [[ "$VERSION" == *-* ]]; then TYPE=prerelease; else TYPE=release; fi
+          echo "Publishing $VERSION as $TYPE"
+          npx electron-builder --publish always -c.publish.releaseType=$TYPE
