@@ -17,8 +17,8 @@ const PROJECTS = [
   { id: 'spwa', name: 'SeaPerch West Asia', tab: 'SeaPerch West Asia', c: 'AE', logo: 'assets/logos/spwa.jpg', hint: 'The underwater robotics program for schools across West Asia, ending in a live pool final.' },
 ];
 const REGION = {
-  EG: { name: 'Egypt', sub: 'Cairo · Alexandria · Hurghada', bg: '#151B1D', acc: '#D9B26A', art: A.artEG },
-  AE: { name: 'United Arab Emirates', sub: 'Abu Dhabi · Dubai · Sharjah', bg: '#151B1D', acc: '#9FD3B4', art: A.artAE },
+  EG: { name: 'Egypt', sub: 'Cairo · Alexandria · Hurghada', bg: '#1B1813', acc: '#D9B26A', art: A.artEG },
+  AE: { name: 'United Arab Emirates', sub: 'Abu Dhabi · Dubai · Sharjah', bg: '#0F1B17', acc: '#9FD3B4', art: A.artAE },
 };
 // Status values used in the sheet (column I) → English labels
 const STATUS = {
@@ -253,8 +253,8 @@ function vCountry() {
     const icons = ps.map((p) => `<span title="${esc(p.name)}" style="width:36px;height:36px;border-radius:9px;background:#F4F5F5;border:1px solid #E3E6E7;display:flex;align-items:center;justify-content:center">${icon(p.id, 18, '#1E2426')}</span>`).join('');
     return `<div class="card brk lift" data-country="${code}" data-then="projects" style="width:540px;overflow:hidden;display:flex;flex-direction:column">
 <div class="hero-grid" style="position:relative;height:220px;background-color:${r.bg};overflow:hidden"><div class="scan"></div>
-<div style="position:absolute;inset:0">${fleetScene(ps.map((p) => p.id), r.acc, 540, 220, code === 'EG' ? 1 : 3)}</div>
-<div style="position:absolute;left:24px;top:22px;display:flex;align-items:center;gap:10px"><span class="mono" style="font-size:11px;color:${r.acc};letter-spacing:1.5px;border:1px solid ${r.acc}55;border-radius:5px;padding:3px 8px;background:rgba(0,0,0,.25)">${code} · ${ps.length} PROJECTS</span></div></div>
+<div class="art" style="position:absolute;right:-20px;bottom:-6px;width:560px;height:200px">${r.art}</div>
+<div style="position:absolute;left:24px;top:22px;display:flex;align-items:center;gap:10px">${flag(code, 36, 24)}<span class="mono" style="font-size:11px;color:${r.acc};letter-spacing:1.5px;border:1px solid ${r.acc}55;border-radius:5px;padding:3px 8px">${code} · ${ps.length} PROJECTS</span></div></div>
 <div style="padding:24px 28px;display:flex;flex-direction:column;gap:18px">
 <div style="display:flex;justify-content:space-between;align-items:center"><div><div class="sg" style="font-size:30px;font-weight:700;letter-spacing:-.8px">${r.name}</div><div style="font-size:14px;color:#4B5457;margin-top:4px">${r.sub}</div></div>
 <span style="width:44px;height:44px;border-radius:50%;background:#1E2426;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
@@ -276,16 +276,16 @@ function vProjects() {
     const list = contactsOf(p); const nw = list.filter((x) => x.isNew).length;
     return `<div class="card brk lift" data-project="${p.id}" style="padding:20px;display:flex;flex-direction:column;gap:14px">
 <div style="display:flex;justify-content:space-between;align-items:flex-start">${logo(p, 60)}
-<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><span style="display:flex;align-items:center;gap:6px">${nw ? `<span class="new">+${nw} NEW</span>` : ''}</span><span style="width:32px;height:32px;border-radius:8px;background:#EEF3FB;display:flex;align-items:center;justify-content:center">${icon(p.id)}</span></div></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><span style="display:flex;align-items:center;gap:6px">${nw ? `<span class="new">+${nw} NEW</span>` : ''}${flag(c, 22, 15)}</span><span style="width:32px;height:32px;border-radius:8px;background:#EEF3FB;display:flex;align-items:center;justify-content:center">${icon(p.id)}</span></div></div>
 <div><div class="sg" style="font-size:20px;font-weight:700">${esc(p.name)}</div><p style="margin:6px 0 0;font-size:13.5px;line-height:1.55;color:#4B5457;min-height:42px">${esc(p.hint)}</p></div>
 <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px dashed #E3E6E7;padding-top:12px"><span style="font-size:13px;color:#4B5457"><span class="mono" style="color:#1E2426;font-weight:600">${S.tabs ? list.length : '—'}</span> contacts</span>
 <span style="font-size:12px;color:#4B5457"><span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => x.sponsor).length}</span> sponsors · <span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => !x.sponsor).length}</span> participants</span></div></div>`;
   }).join('');
   return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${topbar('projects')}
 <div class="hero-grid" style="position:relative;height:220px;flex-shrink:0;background-color:${r.bg};overflow:hidden;color:#fff"><div class="scan"></div>
-<div style="position:absolute;right:0;top:0;bottom:0;width:62%">${fleetScene(ps.map((p) => p.id), r.acc, 760, 260, 2)}</div>
+<div class="art" style="position:absolute;right:40px;bottom:0;width:640px;height:230px">${r.art}</div>
 <div style="position:absolute;left:40px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:12px">
-<div style="display:flex;align-items:center;gap:12px"><span class="mono" style="font-size:11px;letter-spacing:1.6px;color:${r.acc}">REGION · ${c}</span></div>
+<div style="display:flex;align-items:center;gap:12px">${flag(c, 42, 28)}<span class="mono" style="font-size:11px;letter-spacing:1.6px;color:${r.acc}">REGION · ${c}</span></div>
 <h1 class="sg" style="margin:0;font-size:40px;letter-spacing:-1px">${r.name}</h1>
 <div style="display:flex;gap:24px;font-size:13px;color:#B7C0C2"><span><span class="mono" style="color:#fff;font-weight:600">${ps.length}</span> projects</span><span><span class="mono" style="color:#fff;font-weight:600">${S.tabs ? fmtNum(st.n) : '—'}</span> contacts</span><span><span class="mono" style="color:${r.acc};font-weight:600">+${st.nw}</span> new this month</span></div></div></div>
 <main style="padding:24px 40px;display:flex;flex-direction:column;gap:18px"><span class="label">Pick a project</span>
@@ -331,7 +331,7 @@ ${S.sel.size ? `<div class="selbar"><span class="mono" style="font-weight:600">$
   return `<div style="flex:1;display:flex;flex-direction:column;overflow:hidden">${topbar('projects', p.name)}
 <main style="flex:1;min-height:0;padding:22px 28px;display:flex;flex-direction:column;gap:16px">
 <div class="card" style="padding:18px 22px;display:flex;align-items:center;gap:20px;overflow:hidden;border-top:3px solid ${REGION[p.c].acc}">
-${logo(p, 68)}
+<div class="art" style="position:absolute;right:250px;top:-10px;width:420px;height:150px;opacity:.13;pointer-events:none;filter:grayscale(1) brightness(.2)">${REGION[p.c].art}</div>${logo(p, 68)}
 <div style="flex:1;min-width:0"><div class="label" style="display:flex;align-items:center;gap:8px">${flag(p.c, 18, 12)} ${REGION[p.c].name}</div><h1 class="sg" style="margin:6px 0 4px;font-size:28px;letter-spacing:-.6px">${esc(p.name)}</h1><p style="margin:0;font-size:13.5px;color:#4B5457">${esc(p.hint)}</p></div>
 <div style="display:flex;gap:28px;padding:0 16px;border-left:1px dashed #D5DADB;border-right:1px dashed #D5DADB">
 <div><div class="mono" style="font-size:22px;font-weight:600">${list.length}</div><div class="label">Contacts</div></div>
