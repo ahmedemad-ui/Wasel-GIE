@@ -21,4 +21,5 @@ contextBridge.exposeInMainWorld('wasel', {
   installUpdate: () => ipcRenderer.invoke('update:install'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   onUpdateReady: (fn) => ipcRenderer.on('update-ready', (_e, v) => fn(v)),
+  onManualUpdate: (fn) => ipcRenderer.on('update-manual', (_e, v) => fn(v)),
 });

@@ -206,6 +206,7 @@ ${crumb ? `<span style="color:#B5BCBE">/</span><span style="font-size:14px;font-
 </div>
 <nav style="display:flex;gap:4px">${nav}</nav>
 <div style="display:flex;align-items:center;gap:12px">
+${S.manualUpdate ? `<a class="btn btn-d" style="height:32px;font-size:13px;background:#2FA36B" href="${esc(S.manualUpdate.url)}" target="_blank" title="Download, open it, and drag Wasel to Applications">Download update · ${esc(S.manualUpdate.version)}</a>` : ''}
 ${S.update ? `<button class="btn btn-d" style="height:32px;font-size:13px;background:#2FA36B" data-action="install" title="Wasel closes, installs ${esc(S.update)} and opens again by itself">Restart to update · ${esc(S.update)}</button>` : ''}
 <span class="seg" style="padding:3px">${sw}</span>
 <button data-action="sync" title="Sync now" class="syncbtn" style="display:flex;align-items:center;gap:8px;font-size:12px;color:#4B5457;background:none;border:none"><span class="led ${S.loading ? 'busy' : ''}"></span><span class="${S.loading ? 'spin' : 'spinhover'}" style="display:flex">${SYNC}</span><span class="mono">${S.loading ? 'SYNCING…' : 'SYNCED ' + time}</span></button>
@@ -765,6 +766,7 @@ $app.addEventListener('click', async (e) => {
 });
 
 W.onUpdateReady((v) => { S.update = v; render(); });
+if (W.onManualUpdate) W.onManualUpdate((v) => { S.manualUpdate = v; render(); });
 
 setTimeout(() => { S.splash = false; render(); }, 1800);
 (async function start() {

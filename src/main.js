@@ -37,8 +37,23 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
 }
 
+// Mac without an Apple developer account can't self-update, so we check GitHub for a newer
+// version and show a "Download" button that opens the new installer in the browser.
+async function checkMacUpdate() {
+  try {
+    const r = await fetch('https://api.github.com/repos/ahmedemad-ui/Wasel-GIE/releases/latest', { headers: { Accept: 'application/vnd.github+json' } });
+    if (!r.ok) return;
+    const rel = await r.json();
+    const latest = String(rel.tag_name || '').replace(/^v/, '');
+    const cur = app.getVersion();
+    const newer = latest.split('.').map(Number).some((n, i, arr) => { const c = cur.split('.').map(Number); for (let k = 0; k < arr.length; k++) { if ((arr[k] || 0) !== (c[k] || 0)) return (arr[k] || 0) > (c[k] || 0); } return false; });
+    const dmg = (rel.assets || []).find((a) => a.name.endsWith('.dmg'));
+    if (newer && dmg) win?.webContents.send('update-manual', { version: latest, url: dmg.browser_download_url });
+  } catch {}
+}
 function setupUpdates() {
   if (!app.isPackaged) return;
+  if (process.platform === 'darwin') { setTimeout(checkMacUpdate, 5000); setInterval(checkMacUpdate, 2 * 60 * 60 * 1000); return; }
   try {
     const { autoUpdater } = require('electron-updater');
     autoUpdater.autoDownload = true;
