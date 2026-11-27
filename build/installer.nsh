@@ -34,6 +34,10 @@
   !insertmacro MUI_PAGE_FINISH
   ; defined after the page so the MUI checkbox variable exists
   Function WaselFinishShow
+    ; Windows visual styles ignore custom text colors on checkboxes, so turn the theme off for this one control.
+    System::Call 'UXTHEME::SetWindowTheme(p $mui.FinishPage.Run, w " ", w " ")'
     SetCtlColors $mui.FinishPage.Run "FFFFFF" "151B1D"
+    CreateFont $0 "Segoe UI" 10 600
+    SendMessage $mui.FinishPage.Run ${WM_SETFONT} $0 1
   FunctionEnd
 !macroend
