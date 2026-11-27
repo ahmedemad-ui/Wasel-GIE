@@ -5,16 +5,16 @@ const $app = document.getElementById('app');
 
 // ---------- config ----------
 const PROJECTS = [
-  { id: 'spna', name: 'SeaPerch North Africa', tab: 'SeaPerch North Africa', c: 'EG', logo: 'assets/logos/spna.png', hint: 'Students build and pilot their own underwater robots, then compete in a regional final.' },
-  { id: 'gr', name: 'Ground Robotics', tab: 'Ground Robotics', c: 'EG', hint: 'School teams design and program ground robots to clear real-world challenge courses.' },
-  { id: 'afc', name: 'Arab FinTech Challenge', tab: 'Arab FinTech', c: 'EG', logo: 'assets/logos/afc.png', hint: 'Young innovators pitch fintech solutions to banks, investors and regulators.' },
-  { id: 'dt', name: 'Deep Tech Geeks', tab: 'Deep Tech Geeks', c: 'EG', hint: 'A builder program for students working on hard-tech ideas: hardware, biotech, advanced computing.' },
-  { id: 'aiiot', name: 'Egypt AI & IoT', tab: 'Egypt AI & IoT', c: 'EG', hint: 'Hands-on competition where teams ship connected, AI-powered prototypes.' },
-  { id: 'fanni', name: 'Fanni Mobtaker', tab: 'فني مبتكر', c: 'EG', logo: 'assets/logos/fanni.jpg', hint: 'Technical and vocational students turn practical skills into working inventions.' },
-  { id: 'safe', name: 'Safe AI Cup', tab: 'Safe AI Cup', c: 'AE', logo: 'assets/logos/safe.png', hint: 'Students build AI that is useful and responsible, judged on safety as much as performance.' },
-  { id: 'nasa', name: 'NASA Space Apps UAE', tab: 'NASA Space Apps UAE', c: 'AE', hint: "The UAE edition of NASA's global hackathon, solving challenges with open space data." },
-  { id: 'hack', name: 'UAE Hackathon', tab: 'UAE Hackathon', c: 'AE', logo: 'assets/logos/hack.jpg', hint: 'A fast-paced hackathon where teams prototype solutions to national challenges.' },
-  { id: 'spwa', name: 'SeaPerch West Asia', tab: 'SeaPerch West Asia', c: 'AE', logo: 'assets/logos/spwa.jpg', hint: 'The underwater robotics program for schools across West Asia, ending in a live pool final.' },
+  { id: 'spna', name: 'SeaPerch North Africa', tab: 'SeaPerch North Africa', c: 'EG', logo: 'assets/logos/spna.png', hint: 'Students build and pilot their own underwater robots, then compete in a regional final.', stats: ['8th edition', '35 teams in 2026', 'Winners go to the USA final'] },
+  { id: 'gr', name: 'Ground Robotics', tab: 'Ground Robotics', c: 'EG', hint: 'School teams design and program ground robots to clear real-world challenge courses.', stats: [] },
+  { id: 'afc', name: 'Arab FinTech Challenge', tab: 'Arab FinTech', c: 'EG', logo: 'assets/logos/afc.png', hint: 'Young innovators pitch fintech solutions to banks, investors and regulators.', stats: ['4 editions', 'Finals at GITEX and Jordan FinTech Festival', 'Teams picked by central banks'] },
+  { id: 'dt', name: 'Deep Tech Geeks', tab: 'Deep Tech Geeks', c: 'EG', hint: 'A builder program for students working on hard-tech ideas: hardware, biotech, advanced computing.', stats: ['Egypt edition 2026', 'STEM schools and graduation projects'] },
+  { id: 'aiiot', name: 'Egypt AI & IoT', tab: 'Egypt AI & IoT', c: 'EG', hint: 'Hands-on competition where teams ship connected, AI-powered prototypes.', stats: ['10th edition', '750+ projects registered', 'Network in 27 countries'] },
+  { id: 'fanni', name: 'Fanni Mobtaker', tab: 'فني مبتكر', c: 'EG', logo: 'assets/logos/fanni.jpg', hint: 'Technical and vocational students turn practical skills into working inventions.', stats: ['6th edition', 'Technical schools nationwide', 'Running since 2020'] },
+  { id: 'safe', name: 'Safe AI Cup', tab: 'Safe AI Cup', c: 'AE', logo: 'assets/logos/safe.png', hint: 'Students build AI that is useful and responsible, judged on safety as much as performance.', stats: ['Backed by the UAE Cyber Security Council', 'Finals at the University of Dubai'] },
+  { id: 'nasa', name: 'NASA Space Apps UAE', tab: 'NASA Space Apps UAE', c: 'AE', hint: "The UAE edition of NASA's global hackathon, solving challenges with open space data.", stats: ['7 local hackathons', 'UAE and Oman'] },
+  { id: 'hack', name: 'UAE Hackathon', tab: 'UAE Hackathon', c: 'AE', logo: 'assets/logos/hack.jpg', hint: 'A fast-paced hackathon where teams prototype solutions to national challenges.', stats: ['9th edition', '18,000+ participants since 2018'] },
+  { id: 'spwa', name: 'SeaPerch West Asia', tab: 'SeaPerch West Asia', c: 'AE', logo: 'assets/logos/spwa.jpg', hint: 'The underwater robotics program for schools across West Asia, ending in a live pool final.', stats: ['6th edition', 'Qualifies schools for the international final'] },
 ];
 // Each project has its own color, used for accents across its pages
 const PCOLOR = { spna: '#0E7C9B', gr: '#C2621A', afc: '#1E8E5A', dt: '#6B4FBB', aiiot: '#2E58A6', fanni: '#B8862B', safe: '#3A6FD8', nasa: '#25358C', hack: '#C23B5A', spwa: '#1F7A8C' };
@@ -591,6 +591,28 @@ function sigHtml() {
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#1E2426"><b>${esc(S.user?.name || '')}</b><br><span style="color:#4B5457">${esc(st.sigTitle)}</span><br><span style="color:#0E7C9B;font-weight:bold">Global Innovation &amp; Entrepreneurship (GIE)</span><br>${st.sigPhone ? esc(st.sigPhone) + ' · ' : ''}<a href="mailto:${esc(S.user?.email || '')}" style="color:#0E7C9B">${esc(S.user?.email || '')}</a> · <a href="https://gie.xyz" style="color:#0E7C9B">gie.xyz</a></div>`;
 }
 const withSig = (inner) => { const g = sigHtml(); return g ? `${inner}<br><div>--</div>${g}` : inner; };
+// The facts card: GIE in numbers, then each chosen project's numbers. Email-safe tables, inline styles.
+const GIE_FACTS = [['15', 'years building innovation programs'], ['90+', 'government, academic and industry partners'], ['3', 'offices: Dubai HQ, Egypt, KSA']];
+function factsCard(pids) {
+  const cell = ([n, l]) => `<td valign="top" style="padding:14px 12px;width:33%"><div style="font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:bold;color:#B8862B;line-height:1">${n}</div><div style="font-size:12px;color:#5B6568;line-height:1.4;margin-top:6px">${l}</div></td>`;
+  const projs = pids.map((id) => PROJECTS.find((q) => q.id === id)).filter(Boolean);
+  const rows = projs.map((q) => `<tr><td style="padding:0 16px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#FFFFFF;border:1px solid #E6EAEB;border-radius:8px"><tr><td width="5" style="background:${PCOLOR[q.id] || '#0E7C9B'};border-radius:8px 0 0 8px"></td><td style="padding:12px 14px"><div style="font-size:15px;font-weight:bold;color:#151B1D">${esc(q.name)}</div>${(q.stats || []).length ? `<div style="font-size:12.5px;color:#4B5457;margin-top:4px">${q.stats.map(esc).join(' &nbsp;·&nbsp; ')}</div>` : ''}</td></tr></table></td></tr>`).join('');
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#F6F8F8;border:1px solid #E6EAEB;border-radius:12px;margin:22px 0 18px;font-family:Arial,Helvetica,sans-serif">
+<tr><td style="padding:16px 16px 0"><div style="font-size:11px;letter-spacing:2px;color:#0E7C9B;font-weight:bold">GIE AT A GLANCE</div></td></tr>
+<tr><td style="padding:0 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${GIE_FACTS.map(cell).join('')}</tr></table></td></tr>
+${rows ? `<tr><td style="padding:2px 16px 10px"><div style="font-size:11px;letter-spacing:2px;color:#0E7C9B;font-weight:bold">${projs.length > 1 ? 'THE PROGRAMS' : 'THE PROGRAM'}</div></td></tr>${rows}` : ''}
+</table>`;
+}
+// The whole email: a thin brand band on top, the message, the facts card, then the signature.
+function emailDoc(inner, pids, withCard) {
+  const band = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-bottom:18px"><tr>${pids.map((id) => `<td height="4" style="background:${PCOLOR[id] || '#0E7C9B'};font-size:0;line-height:0">&nbsp;</td>`).join('')}<td height="4" width="22%" style="background:#E0A940;font-size:0;line-height:0">&nbsp;</td></tr></table>`;
+  return `${band}${withCard ? placeCard(inner, pids) : inner}`;
+}
+// The card sits just above the sign-off ("Best regards,"), or at the end if there is none.
+function placeCard(inner, pids) {
+  const m = String(inner).match(/<p>\s*(?:Best regards|Kind regards|Warm regards|Regards|Many thanks|Thanks|Thank you)[^<]*<\/p>\s*$/i);
+  return m ? inner.slice(0, m.index) + factsCard(pids) + inner.slice(m.index) : inner + factsCard(pids);
+}
 const emailHtml = (inner) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1E2426">${inner}</div>`;
 const stripSignoff = (h) => String(h).replace(/(Best regards,)\s*<br>\s*<span class="tok"[^>]*data-tok="me"[^>]*>[^<]*<\/span>\s*(<br>\s*GIE\s*)?(?=<\/p>)/i, '$1');
 function openCompose(emails, pids, followup) {
@@ -627,7 +649,7 @@ function readEditors() { const s = document.getElementById('c-subject'), b = doc
 function refreshPreview() {
   const C = S.compose; if (!C) return; const x = C.to[0];
   const ps = document.getElementById('pv-subject'), pb = document.getElementById('pv-body');
-  if (ps) ps.textContent = merge(C.subject, x, true); if (pb) pb.innerHTML = merge(C.body, x);
+  if (ps) ps.textContent = merge(C.subject, x, true); if (pb) pb.innerHTML = C.card !== false ? placeCard(merge(C.body, x), C.pids) : merge(C.body, x);
 }
 function vCompose() {
   const C = S.compose; const x = C.to[0];
@@ -654,11 +676,11 @@ ${tb('createLink', '🔗', 'Add link')}${tb('removeFormat', '⨯', 'Clear format
 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><label class="label" style="font-size:10px">Message</label>
 <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:11px;color:#6B7477">Add auto-fill:</span>${FIELDS.map(([k, l]) => `<button class="tokbtn" data-insert="${k}">⚡ ${l}</button>`).join('')}</span></div>
 <div class="rte-wrap">${toolbar}<div id="c-body" class="rte" contenteditable="true" spellcheck="true">${C.body}</div></div>
-<div style="display:flex;gap:10px;align-items:center"><button class="btn btn-s" data-action="attach">${C.attachment ? 'Change PDF' : 'Attach partner pack (PDF)'}</button>${C.attachment ? `<span style="font-size:13px">${esc(C.attachment.name)}</span>` : ''}</div>
+<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn ${C.card !== false ? 'btn-p' : 'btn-s'}" data-action="togglecard" title="GIE numbers and the program's numbers, under your message">Numbers card: ${C.card !== false ? 'On' : 'Off'}</button><button class="btn btn-s" data-action="attach">${C.attachment ? 'Change PDF' : 'Attach partner pack (PDF)'}</button>${C.attachment ? `<span style="font-size:13px">${esc(C.attachment.name)}</span>` : ''}</div>
 </div>
 <div class="scroll" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;background:#FAFBFB">
 <span class="label">Preview · exactly what ${esc(x.name || x.org)} receives</span>
-<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">To: ${esc(x.email)}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(merge(C.subject, x, true))}</div><div id="pv-body" class="pv">${merge(C.body, x)}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
+<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">To: ${esc(x.email)}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(merge(C.subject, x, true))}</div><div id="pv-band">${emailDoc('', C.pids, false)}</div><div id="pv-body" class="pv">${C.card !== false ? placeCard(merge(C.body, x), C.pids) : merge(C.body, x)}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
 <span class="label">Before sending</span>
 <div style="font-size:13px;display:flex;flex-direction:column;gap:6px">
 <div>${CHECK} All ${C.to.length} emails are verified</div>
@@ -684,7 +706,7 @@ async function sendAll() {
   for (const x of fresh) {
     if (!C.followup && x.status !== 'لسه متبعتلوش') { skipped++; continue; }
     try {
-      await W.send({ to: x.email, subject: merge(C.subject, x, true), html: emailHtml(withSig(merge(C.body, x))), attachment: C.attachment });
+      await W.send({ to: x.email, subject: merge(C.subject, x, true), html: emailHtml(withSig(emailDoc(merge(C.body, x), C.pids, C.card !== false))), attachment: C.attachment });
       for (const pid of C.pids) {
         const y = contactsOf(PROJECTS.find((p) => p.id === pid)).find((z) => z.email.toLowerCase() === x.email.toLowerCase());
         if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}` });
@@ -841,6 +863,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'closecompose') { S.compose = null; render(); }
   if (a === 'attach') { try { const f = await W.pickFile(); if (f) { S.compose.attachment = f; render(); } } catch (err) { toast(err.message); } }
   if (a === 'send') sendAll();
+  if (a === 'togglecard' && S.compose) { readEditors(); S.compose.card = S.compose.card === false; render(); }
   if (a === 'savesig') { await W.setSettings({ sigTitle: document.getElementById('sigTitle').value, sigPhone: document.getElementById('sigPhone').value.trim() }); S.settings = await W.getSettings(); render(); toast('Signature saved.'); }
   if (a === 'refreshsig') { try { S.gsig = (await W.signature()) || ''; render(); toast(S.gsig ? 'Gmail signature loaded.' : 'No signature found in Gmail.'); } catch (err) { toast('Could not read Gmail: ' + err.message, 5000); } }
   if (a === 'savesheet') {
