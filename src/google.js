@@ -10,6 +10,7 @@ const SCOPES = [
   'openid', 'email', 'profile',
   'https://www.googleapis.com/auth/gmail.send',
   'https://www.googleapis.com/auth/gmail.readonly',
+  'https://www.googleapis.com/auth/gmail.compose', // drafts, for scheduled emails
 ];
 const ALLOWED_DOMAINS = ['gie.xyz', 'dsqr.xyz'];
 
@@ -129,9 +130,9 @@ function session() {
 
 // ---- Gmail ----
 function encodeHeader(s) { return /^[\x00-\x7F]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s).toString('base64')}?=`; }
-async function sendEmail({ to, subject, html, attachment }) {
+function buildRaw({ to, subject, html, attachment }) {
   const boundary = 'wasel_' + crypto.randomBytes(8).toString('hex');
-  let mime = [
+  const mime = [
     `To: ${to}`,
     `Subject: ${encodeHeader(subject)}`,
     'MIME-Version: 1.0',
@@ -144,8 +145,17 @@ async function sendEmail({ to, subject, html, attachment }) {
       'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${attachment.name}"`, '', attachment.base64);
   }
   mime.push(`--${boundary}--`);
-  const raw = b64url(Buffer.from(mime.join('\r\n')));
-  return api('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', body: JSON.stringify({ raw }) });
+  return b64url(Buffer.from(mime.join('\r\n')));
+}
+async function sendEmail(msg) {
+  return api('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', body: JSON.stringify({ raw: buildRaw(msg) }) });
+}
+// Scheduled emails wait as Gmail drafts; the scheduler sends them at the chosen time.
+async function createDraft(msg) {
+  if (!tokens) load();
+  if (!String(tokens && tokens.scope || '').includes('gmail.compose')) throw new Error('SIGN_IN_AGAIN');
+  const r = await api('https://gmail.googleapis.com/gmail/v1/users/me/drafts', { method: 'POST', body: JSON.stringify({ message: { raw: buildRaw(msg) } }) });
+  return r.id;
 }
 // The signature the person set in Gmail (primary send-as address).
 async function signature() {
@@ -189,4 +199,4 @@ async function bouncesFor(addresses) {
   return Object.keys(found);
 }
 
-module.exports = { signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor };
+module.exports = { createDraft, signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor };

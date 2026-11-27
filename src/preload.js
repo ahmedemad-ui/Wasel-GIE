@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('wasel', {
   loadData: () => call('data:load'),
   setStatus: (args) => call('data:setStatus', args),
   send: (msg) => call('mail:send', msg),
+  draft: (msg) => call('mail:draft', msg),
+  openExternal: (url) => call('open:url', url),
   signature: () => call('mail:signature'),
   replies: (addresses) => call('mail:replies', addresses),
   bounces: (addresses) => call('mail:bounces', addresses),

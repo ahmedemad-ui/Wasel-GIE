@@ -4,6 +4,8 @@ const fs = require('fs');
 const google = require('./google');
 
 // Data bridge: Apps Script web app inside the owner's data sheet. Teammates never get access to the sheet itself.
+// Wasel Scheduler (backend/Scheduler.gs), deployed to run as each person. Filled in once it is deployed.
+const SCHEDULER_URL = '';
 const DEFAULT_BRIDGE_URL = 'https://script.google.com/macros/s/AKfycbzLa-fIJkt7XB9Cj3cLw3cfLTWsnw-1BGVU2PI6uuxbNUMHQ-uCypXm2qv8MnYmFjdo/exec';
 const DAILY_LIMIT = 40;
 
@@ -12,7 +14,7 @@ function readSettings() {
   try { return JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch { return {}; }
 }
 function writeSettings(s) { fs.writeFileSync(settingsFile(), JSON.stringify(s, null, 2)); }
-function settings() { const s = readSettings(); return { ...s, bridgeUrl: s.bridgeUrl || DEFAULT_BRIDGE_URL }; }
+function settings() { const s = readSettings(); return { ...s, bridgeUrl: s.bridgeUrl || DEFAULT_BRIDGE_URL, schedulerUrl: s.schedulerUrl || SCHEDULER_URL }; }
 
 function sentToday() {
   const s = readSettings(); const today = new Date().toISOString().slice(0, 10);
@@ -92,6 +94,8 @@ handle('mail:send', async ({ to, subject, html, attachment }) => {
   addSent(1);
   return r;
 });
+handle('open:url', (url) => { if (/^https:\/\/script\.google\.com\//.test(url)) shell.openExternal(url); });
+handle('mail:draft', (msg) => google.createDraft(msg));
 handle('mail:signature', () => google.signature());
 handle('mail:replies', (addresses) => google.repliesFrom(addresses));
 handle('mail:bounces', (addresses) => google.bouncesFor(addresses));

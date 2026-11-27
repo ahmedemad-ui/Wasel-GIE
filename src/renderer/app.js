@@ -193,6 +193,15 @@ function lastDate(note) {
 }
 
 // ---------- data ----------
+// Fit score, column K: "82 · Sponsored a robotics final in 2025 (https://…) | Runs a STEM schools program (https://…)"
+function parseFit(v) {
+  const m = String(v || '').trim().match(/^(\d{1,3})\s*[·|:-]?\s*(.*)$/s); if (!m) return null;
+  const score = Math.min(100, +m[1]);
+  const reasons = m[2].split(/\s*\|\s*/).filter(Boolean).map((t) => { const u = t.match(/\((https?:\/\/[^)\s]+)\)\s*$/); return { text: (u ? t.slice(0, u.index) : t).trim(), url: u ? u[1] : '' }; }).filter((x) => x.text);
+  return { score, reasons };
+}
+const fitColor = (n) => n >= 75 ? ['#E3F3E8', '#1F6B3A'] : n >= 50 ? ['#FBEED5', '#7A4B00'] : ['#EEF0F0', '#4B5457'];
+const fitChip = (x) => x.fit ? `<span class="chip" title="Fit score: how well they match this project" style="background:${fitColor(x.fit.score)[0]};color:${fitColor(x.fit.score)[1]};font-weight:700">Fit ${x.fit.score}</span>` : '';
 function contactsOf(p) {
   const rows = S.tabs?.[p.tab] || [];
   const out = [];
@@ -211,6 +220,7 @@ function contactsOf(p) {
       bounced: /BOUNCED/i.test(note),
       via: (String(note).match(/(Lusha|Apollo|Hunter|Skrapp|Prospeo|ContactOut|Tomba|LinkedIn)/i) || [])[1] || '',
       grade: (String(note).match(/ثقة\s*([A-F][+-]?)/) || [])[1] || '',
+      fit: parseFit(r[10]),
     });
   }
   return out;
@@ -369,7 +379,7 @@ ${S.tabs ? `<div style="display:flex;align-items:center;justify-content:space-be
 
 function filtered(p) {
   const q = S.q.toLowerCase();
-  return contactsOf(p).filter((x) => (S.ptab === 'review' ? x.bounced : !x.bounced) && x.sponsor === (S.side === 'sponsor') && (!S.onlyNew || x.isNew) && (!q || `${x.name} ${x.org} ${x.email} ${x.role}`.toLowerCase().includes(q)));
+  return contactsOf(p).filter((x) => (S.ptab === 'review' ? x.bounced : !x.bounced) && x.sponsor === (S.side === 'sponsor') && (!S.onlyNew || x.isNew) && (!q || `${x.name} ${x.org} ${x.email} ${x.role}`.toLowerCase().includes(q))).sort((a, b) => S.byFit ? (b.fit?.score ?? -1) - (a.fit?.score ?? -1) : 0);
 }
 function vProject() {
   const p = PROJECTS.find((x) => x.id === S.pid);
@@ -384,14 +394,14 @@ function vProject() {
 <section class="card" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden">
 <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #EEF0F0;gap:10px">
 <div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors · ${list.filter((x) => x.sponsor).length}</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants · ${list.filter((x) => !x.sponsor).length}</button></div>
-<div style="display:flex;gap:8px;align-items:center"><button class="btn btn-s" style="height:34px;font-size:13px;${S.onlyNew ? 'background:#FBF3E2;border-color:#E0A940' : ''}" data-action="onlynew">New only</button>
+<div style="display:flex;gap:8px;align-items:center"><button class="btn btn-s" style="height:34px;font-size:13px;${S.onlyNew ? 'background:#FBF3E2;border-color:#E0A940' : ''}" data-action="onlynew">New only</button><button class="btn btn-s" style="height:34px;font-size:13px;${S.byFit ? 'background:#E3F3E8;border-color:#1F6B3A' : ''}" data-action="byfit" title="Best match for this project first">Best fit</button>
 <input id="q" class="input" style="height:34px;width:220px" placeholder="Search name, company, email" value="${esc(S.q)}"></div></div>
 <div class="label trow" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:10px 18px;border-bottom:1px solid #EEF0F0;font-size:10.5px"><input type="checkbox" data-action="selall" ${rows.length && rows.every((x) => S.sel.has(x.email)) ? 'checked' : ''}><span>Name</span><span class="c-org">Organization</span><span>Email</span><span>Outreach</span></div>
 <div class="scroll" style="flex:1">${rows.map((x) => {
     const st = statusOf(x.status);
     return `<div class="row trow ${S.sel.has(x.email) ? 'sel' : ''} ${active && active.email === x.email ? 'active' : ''}" data-contact="${esc(x.email)}" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:11px 18px;align-items:center;font-size:13px;border-bottom:1px solid #F1F3F3">
 <input type="checkbox" data-pick="${esc(x.email)}" ${S.sel.has(x.email) ? 'checked' : ''}>
-<div style="min-width:0"><div style="font-weight:600;display:flex;align-items:center;gap:8px">${esc(x.name || x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.role)}</div><div class="org-inline" style="font-size:12px;color:#1E2426;font-weight:500">${esc(x.org)}</div></div>
+<div style="min-width:0"><div style="font-weight:600;display:flex;align-items:center;gap:8px">${esc(x.name || x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}${fitChip(x)}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.role)}</div><div class="org-inline" style="font-size:12px;color:#1E2426;font-weight:500">${esc(x.org)}</div></div>
 <span class="c-org" style="display:flex;align-items:center;gap:10px;min-width:0">${orgLogo(x.email, x.org, 28)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.org)}</span></span>
 <span class="c-email" style="display:flex;flex-direction:column;gap:5px;min-width:0"><span class="mono" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.email)}">${esc(x.email)}</span>${x.date ? `<span class="upd" title="Email checked ${fmtDate(x.date)}${x.via ? ' with ' + esc(x.via) : ''}">${CHECK.replace(/14/g, '11')}<span>${x.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>${x.via ? `<span class="sep"></span><span>${esc(x.via)}</span>` : ''}</span>` : ''}</span>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start"><span class="chip" style="color:${st.c};background:${st.b};display:flex;align-items:center;gap:4px">${ic(STATUS_IC[x.status] || 'clock', 11)}${st.en}</span>${lastTouch(x) ? `<span style="font-size:11px;color:#4B5457;white-space:nowrap" title="${esc(lastTouch(x).by)}">by <b>${esc(lastTouch(x).who)}</b> · ${lastTouch(x).date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>` : ''}${followUpDue(x) ? `<span style="font-size:11px;color:#A86A00;display:flex;align-items:center;gap:4px">${ic('clock', 11)}Follow-up due</span>` : ''}</div>
@@ -465,6 +475,7 @@ ${x.date ? row('Next re-check', fmtDate(new Date(x.date.getTime() + 30 * 864e5))
 ${(() => { const h = timeline(x); return h.length ? `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('mail', 13)}Contact history</span>${h.map((t) => `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span style="width:8px;height:8px;border-radius:50%;background:${t.type === 'Sent' ? '#2E58A6' : t.type === 'Follow-up' ? '#C28A1E' : '#8A9396'}"></span><span style="flex:1"><b>${esc(t.who)}</b> ${t.type === 'Sent' ? 'sent the first email' : t.type === 'Follow-up' ? 'sent a follow-up' : 'marked it ' + esc(t.type.replace('Marked ', ''))}</span><span class="mono" style="font-size:11px;color:#6B7477">${fmtDate(t.date)}</span></div>`).join('')}</div>` : `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#1F6B3A;background:#EEF7F1;border-radius:10px;padding:9px 12px">${ic('info', 14, '#1F6B3A')}Nobody on the team has emailed this person yet.</div>`; })()}
 ${due ? `<div style="display:flex;align-items:center;gap:10px;background:#FBF3E2;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#7A4B00">${ic('clock', 16, '#A86A00')}<span style="flex:1">No reply for ${Math.round(daysAgo(sentDate(x)))} days${followUps(x) ? ` · ${followUps(x)} follow-up${followUps(x) > 1 ? 's' : ''} sent` : ''}</span><button class="btn btn-s" style="height:30px;font-size:12px;padding:0 10px" data-action="followup" data-email="${esc(x.email)}">Follow up</button></div>` : ''}
 ${others.length ? `<div style="display:flex;align-items:center;gap:10px;background:#F3F7FD;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#1F3F7A">${ic('layers', 16, '#2E58A6')}<span style="flex:1">Lead in ${others.length + 1} projects</span><button class="btn btn-s" style="height:30px;font-size:12px;padding:0 10px" data-action="groupoffer" data-email="${esc(x.email)}" data-pids="${[x.p.id, ...others.map((p) => p.id)].join(',')}">Group offer</button></div>` : ''}
+${x.fit ? `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('star', 13)}Why they fit</span><span class="mono" style="font-size:20px;font-weight:700;color:${fitColor(x.fit.score)[1]}">${x.fit.score}<span style="font-size:11px;color:#9AA3A6">/100</span></span></div><div style="height:4px;background:#EEF0F0;border-radius:2px"><div style="height:100%;width:${x.fit.score}%;background:${fitColor(x.fit.score)[1]};border-radius:2px"></div></div>${x.fit.reasons.map((r) => `<div style="display:flex;gap:8px;font-size:12.5px;line-height:1.45;align-items:flex-start">${CHECK}<span style="flex:1">${esc(r.text)}${r.url ? ` <a href="${esc(r.url)}" target="_blank" style="color:#0E7C9B;white-space:nowrap">${esc(hostOf(r.url))} ↗</a>` : ''}</span></div>`).join('')}</div>` : ''}
 ${x.why ? `<details><summary class="label" style="font-size:10px;cursor:pointer">Why them</summary><div dir="auto" style="font-size:12.5px;color:#4B5457;line-height:1.5;margin-top:6px">${esc(x.why)}</div></details>` : ''}
 ${x.note ? `<details><summary class="label" style="font-size:10px;cursor:pointer">Notes & history</summary><div dir="auto" style="font-size:12px;color:#6B7477;line-height:1.5;margin-top:6px">${esc(x.note)}</div></details>` : ''}
 ${x.phone ? row('Phone', `<span class="mono">${esc(x.phone)}</span>`) : ''}
@@ -709,8 +720,47 @@ ${C.attachment ? '' : '<div>⚠️ No attachment</div>'}
 <div style="color:#6B7477">Emails go out one by one, a few seconds apart, from your own Gmail.</div></div>
 </div></div>
 <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-top:1px solid #EEF0F0"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : ''}</span>
-<button class="btn btn-p" data-action="send" ${C.sending || left <= 0 ? 'disabled' : ''}>${ic('send', 15, '#fff')}Send ${Math.min(C.to.length, Math.max(left, 0))} email${C.to.length > 1 ? 's' : ''}</button></div>
+<div style="display:flex;gap:8px;align-items:center">${C.scheduling ? `<input id="c-when" type="datetime-local" class="input" style="height:38px;width:220px" value="${esc(C.when || defaultWhen())}" min="${esc(localNow())}"><button class="btn btn-s" data-action="schedcancel">Cancel</button><button class="btn btn-p" data-action="schedule" ${C.sending ? 'disabled' : ''}>${ic('clock', 15, '#fff')}Schedule ${Math.min(C.to.length, 40)}</button>` : `<button class="btn btn-s" data-action="schedopen" ${C.sending ? 'disabled' : ''} title="Pick a day and time; it goes out even if your computer is off">${ic('clock', 15)}Schedule</button><button class="btn btn-p" data-action="send" ${C.sending || left <= 0 ? 'disabled' : ''}>${ic('send', 15, '#fff')}Send ${Math.min(C.to.length, Math.max(left, 0))} email${C.to.length > 1 ? 's' : ''}</button>`}</div></div>
 </div></div>`;
+}
+// ---------- scheduled sending ----------
+// Each email is saved as a draft in the sender's own Gmail; the Wasel Scheduler (a Google script that runs
+// as that person) sends the drafts at the chosen time, even if the computer is off.
+const pad2 = (n) => String(n).padStart(2, '0');
+const localStamp = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+const localNow = () => localStamp(new Date());
+function defaultWhen() { const d = new Date(); d.setDate(d.getDate() + 1); while ([5, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return localStamp(d); }
+async function scheduleAll() {
+  const C = S.compose; readEditors();
+  const whenEl = document.getElementById('c-when'); C.when = whenEl ? whenEl.value : C.when;
+  const at = new Date(C.when);
+  if (!C.when || isNaN(at) || at.getTime() < Date.now() + 60000) return toast('Pick a time at least a minute from now.', 4000);
+  if (!S.settings.schedulerUrl) return toast('The scheduler is not set up yet. Ask Ahmed.', 5000);
+  const back = (t) => swapProjectSpans(t, C.pids, true);
+  W.setSettings(C.followup ? { fuSubjectR: back(C.subject), fuBodyR: back(C.body) } : { subjectR: back(C.subject), bodyR: back(C.body) });
+  C.sending = true; render();
+  try { S.tabs = await W.loadData(); } catch {}
+  const day = localStamp(at).slice(0, 10), hm = `${pad2(at.getHours())}:${pad2(at.getMinutes())}`;
+  const fresh = C.to.map((x) => contactsOf(x.p).find((y) => y.email.toLowerCase() === x.email.toLowerCase()) || x).slice(0, 40);
+  const ids = []; let skipped = 0;
+  for (const x of fresh) {
+    if (!C.followup && x.status !== 'لسه متبعتلوش') { skipped++; continue; }
+    try {
+      ids.push(await W.draft({ to: x.email, subject: merge(C.subject, x, true), html: emailHtml(withSig(emailDoc(merge(C.body, x), C.pids, C.card !== false))), attachment: C.attachment }));
+      for (const pid of C.pids) {
+        const y = contactsOf(PROJECTS.find((p) => p.id === pid)).find((z) => z.email.toLowerCase() === x.email.toLowerCase());
+        if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${day} (scheduled ${hm})` });
+      }
+      C.done++; render();
+    } catch (e) {
+      if (/SIGN_IN_AGAIN/.test(e.message)) { toast('Please sign in again once so Wasel can schedule emails for you.', 7000); await W.signOut(); S.user = null; S.compose = null; render(); return; }
+      toast(e.message, 6000); break;
+    }
+  }
+  if (ids.length) W.openExternal(`${S.settings.schedulerUrl}?ids=${encodeURIComponent(ids.join(','))}&at=${at.getTime()}`);
+  toast(ids.length ? `${ids.length} email${ids.length === 1 ? '' : 's'} scheduled for ${fmtDate(at)}, ${hm}. Confirm once in the browser tab that opened.${skipped ? ` ${skipped} skipped: already emailed.` : ''}` : 'Nothing to schedule.', 9000);
+  S.compose = null; S.sel.clear();
+  await sync(true);
 }
 async function sendAll() {
   const C = S.compose; readEditors();
@@ -880,6 +930,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'install') { toast('Installing… Wasel will open again in a few seconds.', 10000); W.installUpdate(); }
   if (a === 'beta') { await W.setSettings({ beta: !S.settings.beta }); S.settings = await W.getSettings(); render(); W.checkUpdate(); toast(S.settings.beta ? 'Beta on: you will get test versions first.' : 'Beta off: stable versions only.'); }
   if (a === 'onlynew') { S.onlyNew = !S.onlyNew; render(); }
+  if (a === 'byfit') { S.byFit = !S.byFit; render(); }
   if (a === 'clearsel') { S.sel.clear(); render(); }
   if (a === 'welcomed') { await W.setSettings({ welcomed: true }); S.settings = await W.getSettings(); S.settingsLoaded = true; render(); }
   if (a === 'selall') { const rows = filtered(PROJECTS.find((p) => p.id === S.pid)); const allOn = rows.every((x) => S.sel.has(x.email)); rows.forEach((x) => (allOn ? S.sel.delete(x.email) : S.sel.add(x.email))); render(); }
@@ -891,6 +942,9 @@ $app.addEventListener('click', async (e) => {
   if (a === 'closecompose') { S.compose = null; render(); }
   if (a === 'attach') { try { const f = await W.pickFile(); if (f) { S.compose.attachment = f; render(); } } catch (err) { toast(err.message); } }
   if (a === 'send') sendAll();
+  if (a === 'schedopen' && S.compose) { readEditors(); S.compose.scheduling = true; render(); }
+  if (a === 'schedcancel' && S.compose) { readEditors(); S.compose.scheduling = false; render(); }
+  if (a === 'schedule' && S.compose) scheduleAll();
   if (a === 'togglecard' && S.compose) { readEditors(); S.compose.card = S.compose.card === false; render(); }
   if (a === 'savesig') { await W.setSettings({ sigTitle: document.getElementById('sigTitle').value, sigPhone: document.getElementById('sigPhone').value.trim() }); S.settings = await W.getSettings(); render(); toast('Signature saved.'); }
   if (a === 'refreshsig') { try { S.gsig = (await W.signature()) || ''; render(); toast(S.gsig ? 'Gmail signature loaded.' : 'No signature found in Gmail.'); } catch (err) { toast('Could not read Gmail: ' + err.message, 5000); } }
