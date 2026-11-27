@@ -16,6 +16,9 @@ const PROJECTS = [
   { id: 'hack', name: 'UAE Hackathon', tab: 'UAE Hackathon', c: 'AE', logo: 'assets/logos/hack.jpg', hint: 'A fast-paced hackathon where teams prototype solutions to national challenges.' },
   { id: 'spwa', name: 'SeaPerch West Asia', tab: 'SeaPerch West Asia', c: 'AE', logo: 'assets/logos/spwa.jpg', hint: 'The underwater robotics program for schools across West Asia, ending in a live pool final.' },
 ];
+// Each project has its own color, used for accents across its pages
+const PCOLOR = { spna: '#0E7C9B', gr: '#C2621A', afc: '#1E8E5A', dt: '#6B4FBB', aiiot: '#2E58A6', fanni: '#B8862B', safe: '#3A6FD8', nasa: '#25358C', hack: '#C23B5A', spwa: '#1F7A8C' };
+const tint = (hex, a2) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a2})`; };
 const REGION = {
   EG: { name: 'Egypt', sub: 'Cairo · Alexandria · Hurghada', bg: '#1B1813', acc: '#D9B26A', art: A.artEG },
   AE: { name: 'United Arab Emirates', sub: 'Abu Dhabi · Dubai · Sharjah', bg: '#0F1B17', acc: '#9FD3B4', art: A.artAE },
@@ -282,9 +285,9 @@ function vProjects() {
   const c = S.country, r = REGION[c], ps = byCountry(c), st = countStats(c);
   const cards = ps.map((p) => {
     const list = contactsOf(p); const nw = list.filter((x) => x.isNew).length;
-    return `<div class="card brk lift" data-project="${p.id}" style="padding:20px;display:flex;flex-direction:column;gap:14px">
+    return `<div class="card brk lift pcard" data-project="${p.id}" style="padding:20px;display:flex;flex-direction:column;gap:14px;--pc:${PCOLOR[p.id]};--pct:${tint(PCOLOR[p.id], 0.08)}">
 <div style="display:flex;justify-content:space-between;align-items:flex-start">${logo(p, 60)}
-<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><span style="display:flex;align-items:center;gap:6px">${nw ? `<span class="new">+${nw} NEW</span>` : ''}${flag(c, 22, 15)}</span><span style="width:32px;height:32px;border-radius:8px;background:#EEF3FB;display:flex;align-items:center;justify-content:center">${icon(p.id)}</span></div></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><span style="display:flex;align-items:center;gap:6px">${nw ? `<span class="new">+${nw} NEW</span>` : ''}${flag(c, 22, 15)}</span><span class="ptile" style="width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center">${icon(p.id, 18, PCOLOR[p.id])}</span></div></div>
 <div><div class="sg" style="font-size:20px;font-weight:700">${esc(p.name)}</div><p style="margin:6px 0 0;font-size:13.5px;line-height:1.55;color:#4B5457;min-height:42px">${esc(p.hint)}</p></div>
 ${S.tabs ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span class="label" style="font-size:10px">Sponsor leads</span>${logoStrip(list, 6, 26)}</div>` : ''}
 <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px dashed #E3E6E7;padding-top:12px"><span style="font-size:13px;color:#4B5457"><span class="mono" style="color:#1E2426;font-weight:600">${S.tabs ? list.length : '—'}</span> contacts</span>
@@ -337,9 +340,9 @@ ${active ? vDetail(active) : ''}
 ${S.sel.size ? `<div class="selbar"><span class="mono" style="font-weight:600">${S.sel.size}</span><span>selected</span><span style="width:1px;height:20px;background:#3A4548"></span>
 <button class="btn btn-p" style="height:34px;font-size:13px" data-action="compose">${ic('send', 14, '#fff')}Email ${S.sel.size}</button>
 <button class="btn" style="height:34px;font-size:13px;background:none;color:#C9D1D3;border:1px solid #3A4548" data-action="clearsel">Clear</button></div>` : ''}`;
-  return `<div style="flex:1;display:flex;flex-direction:column;overflow:hidden">${topbar('projects', p.name)}
+  return `<div class="pview" style="flex:1;display:flex;flex-direction:column;overflow:hidden;--pc:${PCOLOR[p.id]};--pct:${tint(PCOLOR[p.id], 0.07)};--pct2:${tint(PCOLOR[p.id], 0.14)}">${topbar('projects', p.name)}
 <main style="flex:1;min-height:0;padding:22px 28px;display:flex;flex-direction:column;gap:16px">
-<div class="card" style="padding:18px 22px;display:flex;align-items:center;gap:20px;overflow:hidden;border-top:3px solid ${REGION[p.c].acc}">
+<div class="card phead" style="padding:18px 22px;display:flex;align-items:center;gap:20px;overflow:hidden">
 <div class="art" style="position:absolute;right:250px;top:-10px;width:420px;height:150px;opacity:.13;pointer-events:none;filter:grayscale(1) brightness(.2)">${REGION[p.c].art}</div>${logo(p, 68)}
 <div style="flex:1;min-width:0"><div class="label" style="display:flex;align-items:center;gap:8px">${flag(p.c, 18, 12)} ${REGION[p.c].name}</div><h1 class="sg" style="margin:6px 0 4px;font-size:28px;letter-spacing:-.6px">${esc(p.name)}</h1><p style="margin:0;font-size:13.5px;color:#4B5457">${esc(p.hint)}</p></div>
 <div style="display:flex;gap:28px;padding:0 16px;border-left:1px dashed #D5DADB;border-right:1px dashed #D5DADB">
@@ -377,7 +380,7 @@ function vDetail(x) {
   const row = (l, v) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12.5px;align-items:center"><span style="color:#6B7477">${l}</span><span style="font-weight:600;text-align:right">${v}</span></div>`;
   const statusBtns = Object.keys(STATUS).map((k) => { const on = k === x.status; return `<button class="chip stat" data-status="${esc(k)}" title="${STATUS[k].en}" style="display:flex;align-items:center;gap:5px;border:1px solid ${on ? STATUS[k].c : '#E3E6E7'};color:${STATUS[k].c};background:${on ? STATUS[k].b : '#fff'};cursor:pointer;padding:5px 8px">${ic(STATUS_IC[k], 12)}${STATUS[k].en}</button>`; }).join('');
   const due = followUpDue(x);
-  return `<aside class="card" style="width:320px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden">
+  return `<aside class="card pside" style="width:320px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden">
 <div class="scroll" style="flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
 <div style="display:flex;align-items:center;gap:12px">${orgLogo(x.email, x.org, 42)}
 <div style="min-width:0"><div style="font-weight:700;font-size:15px;display:flex;gap:8px;align-items:center">${esc(x.name || x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.role)}</div></div></div>
@@ -425,152 +428,168 @@ ${multi.map(([o, n]) => `<div style="display:flex;justify-content:space-between;
 <div style="margin-top:auto;font-size:12px;color:#6B7477;line-height:1.5">Fit scores with public evidence come in a later version.</div></aside></div>`;
 }
 
+function ring(pct, size = 120, color = '#2FA36B') {
+  const r = size / 2 - 9, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#EEF0F0" stroke-width="10"/><circle class="ringarc" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 ${size / 2} ${size / 2})" style="--c:${c};--o:${off}"/></svg>`;
+}
 function vDashboard() {
   const list = all();
-  const max = Math.max(1, ...PROJECTS.map((p) => contactsOf(p).length));
-  const bars = PROJECTS.map((p) => { const n = contactsOf(p).length; return `<div data-project="${p.id}" class="row" style="display:grid;grid-template-columns:22px 180px 1fr 44px;gap:12px;align-items:center;font-size:13px;padding:4px 0">${flag(p.c, 18, 12)}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</span><div style="height:10px;background:#F1F3F3;border-radius:3px;overflow:hidden"><div style="width:${(n / max) * 100}%;height:100%;background:${p.c === 'EG' ? '#2E58A6' : '#1F7A8C'}"></div></div><span class="mono" style="text-align:right;font-weight:600">${n}</span></div>`; }).join('');
+  const good = list.filter((x) => !x.bounced);
+  const uniq = (arr) => new Set(arr.map((x) => x.email.toLowerCase())).size;
+  const fresh = good.filter((x) => x.date && daysAgo(x.date) <= 30).length;
+  const healthPct = good.length ? Math.round((fresh / good.length) * 100) : 0;
   const sent = list.filter((x) => x.status !== 'لسه متبعتلوش').length;
   const replied = list.filter((x) => ['رد', 'مهتم'].includes(x.status)).length;
-  const interested = list.filter((x) => x.status === 'مهتم').length;
-  const fun = [['Verified contacts', list.length], ['Emailed', sent], ['Replied', replied], ['Interested', interested]];
-  const kpi = (l, v, s, c = '#1E2426') => `<div class="card brk" style="padding:18px 20px"><div class="label">${l}</div><div class="mono" style="font-size:32px;font-weight:600;margin:8px 0 4px;color:${c}">${v}</div><div style="font-size:12.5px;color:#4B5457">${s}</div></div>`;
-  const seenR = new Set(); const recent = list.filter((x) => x.isNew && x.sponsor && !seenR.has(x.email) && seenR.add(x.email)).sort((a, b) => b.date - a.date).slice(0, 8);
-  const name = firstName(S.user?.name) || '';
-  const good = list.filter((x) => !x.bounced);
-  const fresh = good.filter((x) => x.date && daysAgo(x.date) <= 30).length;
-  const due = good.filter((x) => !x.date || daysAgo(x.date) > 30).length;
+  const due = list.filter(followUpDue).length;
+  const newCount = uniq(list.filter((x) => x.isNew));
   const bounced = list.length - good.length;
   const viaCount = {}; good.forEach((x) => { const k = x.via || 'Other'; viaCount[k] = (viaCount[k] || 0) + 1; });
-  const viaBars = Object.entries(viaCount).sort((a2, b2) => b2[1] - a2[1]).map(([k, n]) => `<div style="display:grid;grid-template-columns:90px 1fr 44px;gap:10px;align-items:center;font-size:12.5px"><span>${esc(k)}</span><div style="height:8px;background:#F1F3F3;border-radius:3px;overflow:hidden"><div style="width:${(n / Math.max(1, good.length)) * 100}%;height:100%;background:#1F7A8C"></div></div><span class="mono" style="text-align:right">${n}</span></div>`).join('');
-  const health = `<section class="card brk" style="padding:20px;display:grid;grid-template-columns:1.1fr 1fr 1.3fr;gap:28px;border-top:3px solid #2FA36B">
-<div style="display:flex;flex-direction:column;gap:10px"><span class="label">Data health</span>
-<div style="display:flex;align-items:baseline;gap:10px"><span class="mono" style="font-size:40px;font-weight:600;color:#1F6B3A">${good.length ? Math.round((fresh / good.length) * 100) : 0}%</span><span style="font-size:13px;color:#4B5457">checked in the last 30 days</span></div>
-<div style="display:flex;gap:18px;font-size:12.5px"><span><b class="mono">${fmtNum(good.length)}</b> verified</span><span style="color:#A86A00"><b class="mono">${due}</b> re-check due</span><span style="color:#8A2A1F"><b class="mono">${bounced}</b> bounced</span></div></div>
-<div style="display:flex;flex-direction:column;gap:8px"><span class="label">Where the data comes from</span>${viaBars}</div>
-<div style="display:flex;flex-direction:column;gap:8px;font-size:12.5px;color:#4B5457;line-height:1.5"><span class="label">How Wasel keeps it clean</span>
-<div>${CHECK} Sponsors only with a personal work email that accepts mail.</div>
-<div>${CHECK} Every contact keeps its proof: source, tool and check date.</div>
-<div>${CHECK} Bounces in Gmail are caught and pulled out automatically.</div>
-<div>${CHECK} Contacts older than 30 days are flagged for a re-check.</div></div></section>`;
+  const name = firstName(S.user?.name) || '';
   const hour = new Date().getHours();
-  return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${topbar('dashboard')}
-<main style="flex:1;padding:26px 32px;display:flex;flex-direction:column;gap:20px">
-<div style="display:flex;justify-content:space-between;align-items:flex-end"><div><div class="label">All regions · ${new Date().toDateString()}</div><h1 class="sg" style="margin:8px 0 0;font-size:32px;letter-spacing:-.7px">Good ${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}${name ? ', ' + esc(name) : ''}</h1></div>
-<div style="display:flex;gap:10px;align-items:center"><span class="card mono" style="padding:10px 14px;font-size:12px">Sent today: <b>${S.settings.sentToday || 0}</b> / ${S.settings.dailyLimit || 40}</span><button class="btn btn-s" data-action="sync">${SYNC}Sync now</button></div></div>
-<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">
-${kpi('Verified contacts', fmtNum(list.length), 'Across 10 projects · Egypt + UAE')}
-${kpi('New this month', '+' + list.filter((x) => x.isNew).length, `Marked NEW for ${NEW_DAYS} days`, '#C28A1E')}
-${kpi('Follow-ups due', list.filter(followUpDue).length, `No reply after ${FOLLOW_UP_DAYS} days`, '#A86A00')}
-${kpi('Replies', replied, `From ${sent} emails sent`, '#1F7A8C')}</div>
-${health}
-<div style="display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:16px;min-height:420px">
-<section class="card" style="padding:20px;display:flex;flex-direction:column;gap:6px"><span class="label">Contacts by project</span><div style="display:flex;flex-direction:column;justify-content:space-around;flex:1">${bars}</div></section>
-<section class="card" style="padding:20px;display:flex;flex-direction:column;gap:22px"><span class="label">Outreach funnel</span>${fun.map(([l, v]) => `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${l}</span><span class="mono" style="font-weight:600">${fmtNum(v)}</span></div><div style="height:8px;border-radius:3px;background:#F1F3F3"><div style="width:${list.length ? Math.max(1, (v / list.length) * 100) : 0}%;height:100%;border-radius:3px;background:#1E2426"></div></div></div>`).join('')}</section>
-<section class="card scroll" style="padding:20px"><span class="label">Newest contacts</span>${recent.map((x) => `<div class="row" data-goto="${x.p.id}|${esc(x.email)}" style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #F1F3F3">${orgLogo(x.email, x.org, 32)}<div style="flex:1;font-size:13px"><div style="font-weight:500">${esc(x.name || x.org)} · ${esc(x.org)}</div><div style="color:#6B7477;font-size:12px;margin-top:2px;display:flex;gap:6px;align-items:center"><span class="new">NEW</span>${esc(x.p.name)}</div></div></div>`).join('') || emptyState('No new contacts yet', 'New verified contacts added this month will show up here with a NEW badge.')}</section>
-</div></main></div>`;
+  const tile = (k, label, val, sub, color, action) => `<div class="card dtile brk" ${action || ''} style="--tc:${color}"><span class="dic">${ic(k, 18, color)}</span><div><div class="mono dnum">${val}</div><div class="dlab">${label}</div><div class="dsub">${sub}</div></div></div>`;
+  const projTiles = PROJECTS.map((p) => {
+    const l = contactsOf(p).filter((x) => !x.bounced); const sp = l.filter((x) => x.sponsor).length; const contacted = l.filter((x) => x.status !== 'لسه متبعتلوش').length; const nw = l.filter((x) => x.isNew).length;
+    const pct = l.length ? Math.round((contacted / l.length) * 100) : 0;
+    return `<div class="card lift dproj" data-project="${p.id}" style="--pc:${PCOLOR[p.id]};--pct:${tint(PCOLOR[p.id], 0.09)}">
+<div style="display:flex;align-items:center;gap:10px">${logo(p, 38)}<div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</div><div style="font-size:11.5px;color:#6B7477;display:flex;align-items:center;gap:6px;white-space:nowrap">${flag(p.c, 14, 10)}<span class="mono">${l.length}</span> contacts</div></div>${nw ? `<span class="new">+${nw}</span>` : ''}</div>
+<div style="display:flex;align-items:center;gap:8px;margin-top:12px"><div class="dbar"><div style="width:${Math.max(pct, 1)}%"></div></div><span class="mono" style="font-size:11px;color:#6B7477;width:34px;text-align:right">${pct}%</span></div>
+<div style="font-size:11px;color:#6B7477;margin-top:4px;display:flex;justify-content:space-between"><span>contacted</span><span><span class="mono">${sp}</span> sponsors</span></div></div>`;
+  }).join('');
+  const seenR = new Set(); const recent = list.filter((x) => x.isNew && x.sponsor && !seenR.has(x.email) && seenR.add(x.email)).sort((a2, b2) => b2.date - a2.date).slice(0, 6);
+  const srcRows = Object.entries(viaCount).sort((a2, b2) => b2[1] - a2[1]).slice(0, 4).map(([k, n]) => `<div style="display:flex;align-items:center;gap:10px;font-size:12.5px"><span style="width:70px">${esc(k)}</span><div class="dbar" style="--pc:#1F7A8C;height:6px"><div style="width:${(n / Math.max(1, good.length)) * 100}%"></div></div><span class="mono" style="width:40px;text-align:right">${fmtNum(n)}</span></div>`).join('');
+  return `<div class="dash grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${topbar('dashboard')}
+<main style="flex:1;padding:26px 32px 40px;display:flex;flex-direction:column;gap:22px;max-width:1500px;width:100%;margin:0 auto;box-sizing:border-box">
+<div class="dhero">
+<div style="position:absolute;left:38%;right:300px;top:-20px;bottom:-20px;opacity:.4;pointer-events:none;z-index:0">${fleetScene(PROJECTS.map((p) => p.id), '#E0A940', 520, 200, 2)}</div>
+<div style="position:relative;z-index:1"><div class="mono" style="font-size:11px;letter-spacing:1.5px;color:#9AA3A6">${new Date().toDateString().toUpperCase()}</div>
+<h1 class="sg" style="margin:8px 0 6px;font-size:32px;letter-spacing:-.8px;color:#fff">Good ${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}${name ? ', ' + esc(name) : ''}</h1>
+<div style="font-size:14px;color:#B7C0C2">${due ? `<b style="color:#E0A940">${due} follow-up${due > 1 ? 's' : ''}</b> waiting · ` : ''}<b style="color:#fff">${newCount}</b> new verified contacts this month · ${replied} repl${replied === 1 ? 'y' : 'ies'}</div></div>
+<div style="position:relative;z-index:1;display:flex;gap:10px"><span class="mono dchip">SENT TODAY ${S.settings.sentToday || 0}/${S.settings.dailyLimit || 40}</span><button class="btn" style="background:#fff;color:#1E2426;border:none" data-action="sync"><span class="${S.loading ? 'spin' : ''}" style="display:flex">${SYNC}</span>Sync</button></div>
+</div>
+<div class="dgrid4">
+${tile('users', 'Verified contacts', fmtNum(uniq(good)), `${fmtNum(good.length)} across ${PROJECTS.length} projects`, '#2E58A6')}
+${tile('star', 'New this month', '+' + newCount, `Marked NEW for ${NEW_DAYS} days`, '#C28A1E')}
+${tile('clock', 'Follow-ups due', due, `No reply after ${FOLLOW_UP_DAYS} days`, '#A86A00')}
+${tile('reply', 'Replies', replied, `From ${sent} emails sent`, '#1F7A8C')}
+</div>
+<div><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><span class="sg" style="font-size:18px;font-weight:700">Projects</span><span style="font-size:12.5px;color:#6B7477">Click a project to open it</span></div>
+<div class="dgrid5">${projTiles}</div></div>
+<div class="dgrid2">
+<section class="card" style="padding:22px;display:flex;gap:26px;align-items:center">
+<div style="position:relative;width:130px;height:130px;flex-shrink:0">${ring(healthPct, 130)}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span class="mono" style="font-size:28px;font-weight:600;color:#1F6B3A">${healthPct}%</span><span style="font-size:10.5px;color:#6B7477">fresh</span></div></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px"><div><div class="sg" style="font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px">${ic('shield', 18, '#1F6B3A')}Data health</div><div style="font-size:12.5px;color:#6B7477;margin-top:4px">Every sponsor has a verified work email with written proof.</div></div>
+<div style="display:flex;gap:16px;font-size:12.5px"><span><b class="mono">${fmtNum(good.length)}</b> verified</span><span style="color:#A86A00"><b class="mono">${good.length - fresh}</b> re-check due</span><span style="color:#8A2A1F"><b class="mono">${bounced}</b> bounced</span></div>
+<div style="display:flex;flex-direction:column;gap:6px;margin-top:2px">${srcRows}</div></div></section>
+<section class="card" style="padding:22px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="sg" style="font-size:17px;font-weight:700">Newest sponsors</span><span style="font-size:12px;color:#6B7477">added this month</span></div>
+${recent.map((x) => `<div class="row" data-goto="${x.p.id}|${esc(x.email)}" style="display:flex;gap:12px;align-items:center;padding:9px 6px;border-radius:10px">${orgLogo(x.email, x.org, 32)}<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.org)}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)} · ${esc(x.role)}</div></div><span class="chip" style="background:${tint(PCOLOR[x.p.id], 0.1)};color:${PCOLOR[x.p.id]};white-space:nowrap">${esc(x.p.name)}</span></div>`).join('') || emptyState('No new contacts yet', 'New verified contacts added this month will show up here.')}
+</section></div>
+</main></div>`;
 }
 
 // ---------- compose ----------
-// Person fields are filled for each recipient when sending. Project text is written straight into the email.
-const FIELDS = [['[First name]', 'First name'], ['[Full name]', 'Full name'], ['[Company]', 'Company'], ['[Your name]', 'Your name']];
-const FU_SUBJECT = 'Following up: GIE x {PROJECT}';
-const FU_BODY = `Hi [First name],
-
-Just following up on my note about {PROJECT}. I know inboxes get busy, so I wanted to bring it back to the top.
-
-We'd love to have [Company] on board, and I'm happy to share more details or adjust the partnership to fit your plans.
-
-Would a quick 15-minute call this week or next work for you?
-
-Best regards,
-[Your name]
-GIE`;
-const DEFAULT_SUBJECT = 'Partnering with GIE on {PROJECT}';
-const DEFAULT_BODY = `Dear [First name],
-
-I'm reaching out from Global Innovation & Entrepreneurship (GIE) about {PROJECT}.
-
-{HINT}
-
-Given [Company]'s work, we believe there's a strong fit for a partnership, and I've attached our partner pack with the options.
-
-Would you be open to a short call next week?
-
-Best regards,
-[Your name]
-GIE`;
+// The editor is rich text. Gold "auto" chips are filled in for each person when sending.
+const FIELDS = [['first', 'First name', 'person'], ['full', 'Full name', 'person'], ['company', 'Company', 'building'], ['me', 'Your name', 'pen']];
+const FIELD_LABEL = Object.fromEntries(FIELDS.map(([k, l]) => [k, l]));
+const chip = (k) => `<span class="tok" data-tok="${k}" contenteditable="false" title="Filled in automatically for each person">${FIELD_LABEL[k]}</span>`;
+const DEFAULT_SUBJECT = `Partnering with GIE on {PROJECT}`;
+const DEFAULT_BODY = `<p>Dear ${chip('first')},</p><p>I'm reaching out from Global Innovation &amp; Entrepreneurship (GIE) about <b>{PROJECT}</b>.</p><p>{HINT}</p><p>Given ${chip('company')}'s work, we believe there's a strong fit for a partnership, and I've attached our partner pack with the options.</p><p>Would you be open to a short call next week?</p><p>Best regards,<br>${chip('me')}<br>GIE</p>`;
+const FU_SUBJECT = `Following up: GIE x {PROJECT}`;
+const FU_BODY = `<p>Hi ${chip('first')},</p><p>Just following up on my note about <b>{PROJECT}</b>. I know inboxes get busy, so I wanted to bring it back to the top.</p><p>We'd love to have ${chip('company')} on board, and I'm happy to share more details or adjust the partnership to fit your plans.</p><p>Would a quick 15-minute call this week or next work for you?</p><p>Best regards,<br>${chip('me')}<br>GIE</p>`;
 const joinNames = (ns) => (ns.length < 2 ? ns[0] || '' : ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1]);
-const projText = (pids) => { const ps = pids.map((id) => PROJECTS.find((p) => p.id === id)); return { name: joinNames(ps.map((p) => p.name)), hint: ps.length === 1 ? ps[0].hint : ps.map((p) => `• ${p.name}: ${p.hint}`).join('\n') }; };
-// Old saved templates used {{...}}; convert them once.
-const legacy = (t) => t.replace(/{{first_name}}/g, '[First name]').replace(/{{full_name}}/g, '[Full name]').replace(/{{organization}}/g, '[Company]').replace(/{{sender_name}}/g, '[Your name]').replace(/{{project}}/g, '{PROJECT}').replace(/{{project_hint}}/g, '{HINT}');
-function fillProject(t, pids) { const pt = projText(pids); return t.replace(/{PROJECT}/g, pt.name).replace(/{HINT}/g, pt.hint); }
-function merge(t, x) {
-  return t.replace(/\[First name\]/g, firstName(x.name) || 'there').replace(/\[Full name\]/g, x.name || '').replace(/\[Company\]/g, x.org).replace(/\[Your name\]/g, S.user?.name || '');
+const projText = (pids) => { const ps = pids.map((id) => PROJECTS.find((p) => p.id === id)); return { name: esc(joinNames(ps.map((p) => p.name))), hint: ps.length === 1 ? esc(ps[0].hint) : ps.map((p) => `• <b>${esc(p.name)}</b>: ${esc(p.hint)}`).join('<br>') }; };
+// Older plain-text templates ([First name], {{first_name}}) become rich text with chips.
+function toRich(t) {
+  if (!t) return t;
+  if (/<p>|<br>|class="tok"/.test(t)) return t;
+  const m = { '[First name]': 'first', '{{first_name}}': 'first', '[Full name]': 'full', '{{full_name}}': 'full', '[Company]': 'company', '{{organization}}': 'company', '[Your name]': 'me', '{{sender_name}}': 'me' };
+  let h = esc(t).replace(/{{project}}/g, '{PROJECT}').replace(/{{project_hint}}/g, '{HINT}');
+  for (const [k, v] of Object.entries(m)) h = h.split(esc(k)).join(chip(v));
+  return h.split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
 }
+function subjectRich(t) { let h = esc(t || ''); for (const [k, v] of Object.entries({ '[First name]': 'first', '[Full name]': 'full', '[Company]': 'company', '[Your name]': 'me' })) h = h.split(esc(k)).join(chip(v)); return h; }
+function fillProject(h, pids) { const pt = projText(pids); return h.replace(/{PROJECT}/g, pt.name).replace(/{HINT}/g, pt.hint); }
+// Replace chips with this person's values. Returns HTML (or plain text for subjects).
+function merge(html, x, plain) {
+  const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html'); const root = doc.body.firstChild;
+  const val = { first: firstName(x.name) || 'there', full: x.name || '', company: x.org, me: S.user?.name || '' };
+  root.querySelectorAll('.tok').forEach((t) => t.replaceWith(doc.createTextNode(val[t.dataset.tok] ?? '')));
+  return plain ? root.textContent.replace(/\s+/g, ' ').trim() : root.innerHTML;
+}
+const emailHtml = (inner) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1E2426">${inner}</div>`;
 function openCompose(emails, pids, followup) {
   const p = PROJECTS.find((x) => x.id === S.pid);
   const to = contactsOf(p).filter((x) => emails.includes(x.email));
   if (!to.length) return;
   const ids = pids && pids.length ? pids : [p.id];
-  const tplS = followup ? (S.settings.fuSubject || FU_SUBJECT) : legacy(S.settings.subject || DEFAULT_SUBJECT);
-  const tplB = followup ? (S.settings.fuBody || FU_BODY) : legacy(S.settings.body || DEFAULT_BODY);
-  S.compose = { followup: !!followup, pids: ids, to, tplS, tplB, subject: fillProject(tplS, ids), body: fillProject(tplB, ids), attachment: null, sending: false, done: 0 };
+  const tplS = followup ? (S.settings.fuSubjectR || subjectRich(FU_SUBJECT)) : (S.settings.subjectR || subjectRich(S.settings.subject ? S.settings.subject.replace(/{{project}}/g, '{PROJECT}') : DEFAULT_SUBJECT));
+  const tplB = followup ? (S.settings.fuBodyR || FU_BODY) : (S.settings.bodyR || toRich(S.settings.body) || DEFAULT_BODY);
+  S.compose = { followup: !!followup, pids: ids, to, subject: fillProject(tplS, ids), body: fillProject(tplB, ids), attachment: null, sending: false, done: 0 };
   render();
 }
-// Switch projects: swap the old project text for the new one inside what the user has written.
 function setProjects(ids) {
   const C = S.compose; if (!ids.length) return;
+  readEditors();
   const o = projText(C.pids), n = projText(ids);
   const swap = (t) => t.split(o.hint).join('\u0001').split(o.name).join('\u0002').split('\u0001').join(n.hint).split('\u0002').join(n.name);
   C.subject = swap(C.subject); C.body = swap(C.body); C.pids = ids; render();
+}
+function readEditors() { const s = document.getElementById('c-subject'), b = document.getElementById('c-body'); if (s && S.compose) S.compose.subject = s.innerHTML; if (b && S.compose) S.compose.body = b.innerHTML; }
+function refreshPreview() {
+  const C = S.compose; if (!C) return; const x = C.to[0];
+  const ps = document.getElementById('pv-subject'), pb = document.getElementById('pv-body');
+  if (ps) ps.textContent = merge(C.subject, x, true); if (pb) pb.innerHTML = merge(C.body, x);
 }
 function vCompose() {
   const C = S.compose; const x = C.to[0];
   const left = (S.settings.dailyLimit || 40) - (S.settings.sentToday || 0);
   const already = C.to.filter((y) => y.status !== 'لسه متبعتلوش').length;
-  const html = esc(merge(C.body, x)).replace(/\n/g, '<br>');
   const chips = ['EG', 'AE'].map((c) => `<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center">${flag(c, 18, 12)}${byCountry(c).map((q) => { const on = C.pids.includes(q.id); return `<button data-proj="${q.id}" class="chip" style="cursor:pointer;padding:5px 10px;border:1px solid ${on ? '#2E58A6' : '#E3E6E7'};background:${on ? '#EEF3FB' : '#fff'};color:${on ? '#1F3F7A' : '#4B5457'}">${on ? '✓ ' : ''}${esc(q.name)}</button>`; }).join('')}</div>`).join('');
-  return `<div class="overlay"><div class="card" style="width:1100px;max-height:calc(100vh - 110px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.25)">
-<div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #EEF0F0"><div><div class="label">${C.pids.length > 1 ? `Group offer · ${C.pids.length} projects` : esc(projText(C.pids).name)} · from ${esc(S.user?.email || '')}</div><div class="sg" style="font-size:20px;font-weight:700;margin-top:4px">${C.followup ? 'Follow-up to' : 'New email to'} ${C.to.length} contact${C.to.length > 1 ? 's' : ''}</div></div><button class="btn btn-s" data-action="closecompose" ${C.sending ? 'disabled' : ''}>Close</button></div>
-<div style="display:grid;grid-template-columns:1fr 1fr;flex:1;min-height:0">
-<div class="scroll" style="padding:20px;display:flex;flex-direction:column;gap:12px;border-right:1px solid #EEF0F0">
+  const tb = (cmd, html, title, val) => `<button class="tbtn" data-cmd="${cmd}" ${val ? `data-val="${val}"` : ''} title="${title}">${html}</button>`;
+  const toolbar = `<div class="toolbar">
+<select class="tsel" data-cmd="fontName" title="Font">${['Arial', 'Helvetica', 'Georgia', 'Verdana', 'Tahoma', 'Times New Roman', 'Trebuchet MS'].map((f) => `<option style="font-family:${f}">${f}</option>`).join('')}</select>
+<select class="tsel" data-cmd="fontSize" title="Size"><option value="2">Small</option><option value="3" selected>Normal</option><option value="4">Large</option><option value="5">Huge</option></select>
+<span class="tdiv"></span>${tb('bold', '<b>B</b>', 'Bold (Ctrl+B)')}${tb('italic', '<i>I</i>', 'Italic (Ctrl+I)')}${tb('underline', '<u>U</u>', 'Underline (Ctrl+U)')}
+<label class="tbtn" title="Text color" style="position:relative">A<span style="position:absolute;left:7px;right:7px;bottom:5px;height:3px;background:#2E58A6;border-radius:2px"></span><input type="color" data-cmd="foreColor" value="#2E58A6" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+<span class="tdiv"></span>${tb('insertUnorderedList', '•≡', 'Bullet list')}${tb('insertOrderedList', '1.', 'Numbered list')}${tb('justifyLeft', '⇤', 'Align left')}${tb('justifyCenter', '↔', 'Center')}
+${tb('createLink', '🔗', 'Add link')}${tb('removeFormat', '⨯', 'Clear formatting')}</div>`;
+  return `<div class="overlay"><div class="card" style="width:1140px;max-height:calc(100vh - 90px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.25)">
+<div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #EEF0F0;background:linear-gradient(90deg,#F3F7FD,#fff)"><div><div class="label">${C.pids.length > 1 ? `Group offer · ${C.pids.length} projects` : projText(C.pids).name} · from ${esc(S.user?.email || '')}</div><div class="sg" style="font-size:20px;font-weight:700;margin-top:4px">${C.followup ? 'Follow-up to' : 'New email to'} ${C.to.length} contact${C.to.length > 1 ? 's' : ''}</div></div><button class="btn btn-s" data-action="closecompose" ${C.sending ? 'disabled' : ''}>Close</button></div>
+<div style="display:grid;grid-template-columns:1.1fr 1fr;flex:1;min-height:0">
+<div class="scroll" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;border-right:1px solid #EEF0F0">
 <span class="label" style="font-size:10px">Project(s) — pick more than one for a group offer</span>
 <div style="display:flex;flex-direction:column;gap:8px">${chips}</div>
-<label class="label" style="font-size:10px">Subject</label><input id="c-subject" class="input" value="${esc(C.subject)}">
-<div style="display:flex;justify-content:space-between;align-items:center"><label class="label" style="font-size:10px">Message</label>
-<span style="display:flex;gap:6px;align-items:center"><span style="font-size:11px;color:#6B7477">Insert:</span>${FIELDS.map(([t, l]) => `<button class="chip" data-insert="${esc(t)}" style="cursor:pointer;background:#FBF3E2;color:#7A4B00;border:1px solid #EBD9B0">${l}</button>`).join('')}</span></div>
-<textarea id="c-body" class="input" rows="14">${esc(C.body)}</textarea>
-<div style="font-size:12px;color:#6B7477;line-height:1.5">The yellow fields in brackets, like <span class="chip" style="background:#FBF3E2;color:#7A4B00">[First name]</span>, are filled in for each person automatically. Check the preview on the right.</div>
+<div class="autonote">${ic('info', 16, '#7A4B00')}<div><b>Gold tags fill in by themselves.</b> <span class="tok demo" contenteditable="false">First name</span> <span class="tok demo" contenteditable="false">Company</span> and the others are replaced with each person's real details when the email is sent. Nobody needs to type them.</div></div>
+<label class="label" style="font-size:10px">Subject</label>
+<div id="c-subject" class="rte rte-line" contenteditable="true" spellcheck="true">${C.subject}</div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><label class="label" style="font-size:10px">Message</label>
+<span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><span style="font-size:11px;color:#6B7477">Add auto-fill:</span>${FIELDS.map(([k, l]) => `<button class="tokbtn" data-insert="${k}">⚡ ${l}</button>`).join('')}</span></div>
+<div class="rte-wrap">${toolbar}<div id="c-body" class="rte" contenteditable="true" spellcheck="true">${C.body}</div></div>
 <div style="display:flex;gap:10px;align-items:center"><button class="btn btn-s" data-action="attach">${C.attachment ? 'Change PDF' : 'Attach partner pack (PDF)'}</button>${C.attachment ? `<span style="font-size:13px">${esc(C.attachment.name)}</span>` : ''}</div>
 </div>
-<div class="scroll" style="padding:20px;display:flex;flex-direction:column;gap:12px;background:#FAFBFB">
+<div class="scroll" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px;background:#FAFBFB">
 <span class="label">Preview · exactly what ${esc(x.name || x.org)} receives</span>
-<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-weight:600;margin-bottom:10px">${esc(merge(C.subject, x))}</div>${html}</div>
+<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">To: ${esc(x.email)}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(merge(C.subject, x, true))}</div><div id="pv-body" class="pv">${merge(C.body, x)}</div></div>
 <span class="label">Before sending</span>
 <div style="font-size:13px;display:flex;flex-direction:column;gap:6px">
 <div>${CHECK} All ${C.to.length} emails are verified</div>
 <div>${left >= C.to.length ? CHECK : '⚠️'} ${left} sends left today (limit ${S.settings.dailyLimit || 40}, protects the gie.xyz domain)</div>
-${already ? `<div>⚠️ ${already} already contacted before</div>` : ''}
+${already && !C.followup ? `<div>⚠️ ${already} already contacted before</div>` : ''}
 ${C.attachment ? '' : '<div>⚠️ No attachment</div>'}
-${/\[(First name|Full name|Company|Your name)\]/.test(C.subject + C.body) || /{PROJECT}|{HINT}|{{/.test(C.subject + C.body) ? '' : ''}
 <div style="color:#6B7477">Emails go out one by one, a few seconds apart, from your own Gmail.</div></div>
 </div></div>
 <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-top:1px solid #EEF0F0"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : ''}</span>
-<button class="btn btn-p" data-action="send" ${C.sending || left <= 0 ? 'disabled' : ''}>Send ${Math.min(C.to.length, Math.max(left, 0))} email${C.to.length > 1 ? 's' : ''}</button></div>
+<button class="btn btn-p" data-action="send" ${C.sending || left <= 0 ? 'disabled' : ''}>${ic('send', 15, '#fff')}Send ${Math.min(C.to.length, Math.max(left, 0))} email${C.to.length > 1 ? 's' : ''}</button></div>
 </div></div>`;
 }
 async function sendAll() {
-  const C = S.compose;
-  C.subject = document.getElementById('c-subject').value; C.body = document.getElementById('c-body').value;
-  // Save the wording as a template (project text turned back into placeholders)
+  const C = S.compose; readEditors();
   const pt = projText(C.pids); const back = (t) => t.split(pt.hint).join('{HINT}').split(pt.name).join('{PROJECT}');
-  W.setSettings(C.followup ? { fuSubject: back(C.subject), fuBody: back(C.body) } : { subject: back(C.subject), body: back(C.body) });
+  W.setSettings(C.followup ? { fuSubjectR: back(C.subject), fuBodyR: back(C.body) } : { subjectR: back(C.subject), bodyR: back(C.body) });
   C.sending = true; render();
   const today = new Date().toISOString().slice(0, 10);
   for (const x of C.to) {
     try {
-      await W.send({ to: x.email, subject: merge(C.subject, x), html: esc(merge(C.body, x)).replace(/\n/g, '<br>'), attachment: C.attachment });
-      // Mark as sent in every selected project where this person is listed
+      await W.send({ to: x.email, subject: merge(C.subject, x, true), html: emailHtml(merge(C.body, x)), attachment: C.attachment });
       for (const pid of C.pids) {
         const y = contactsOf(PROJECTS.find((p) => p.id === pid)).find((z) => z.email.toLowerCase() === x.email.toLowerCase());
         if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}` });
@@ -602,6 +621,19 @@ function vSettings() {
 }
 
 // ---------- render & events ----------
+function vWelcome() {
+  const feats = [['shield', 'Verified contacts', 'Every sponsor has a real work email, with proof.'], ['send', 'Emails that write themselves', 'Gold tags fill in each person\'s details for you.'], ['clock', 'Fresh every week', 'New sponsors added and old ones re-checked.']];
+  return `<div style="flex:1;background:#151B1D;color:#fff;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center">
+<div style="position:absolute;inset:0;opacity:.55">${fleetScene(PROJECTS.map((p) => p.id), '#E0A940', 1440, 900, 4)}</div>
+<div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(21,27,29,.35),#151B1D 70%)"></div>
+<div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;max-width:760px;padding:20px">
+<div style="display:flex;align-items:center;gap:14px">${logoMark(64)}${wordmark(46, '#fff', true)}</div>
+<h1 class="sg wl" style="margin:0;font-size:34px;letter-spacing:-.8px;animation-delay:.6s">Welcome to Wasel</h1>
+<p class="wl" style="margin:0;font-size:16px;color:#B7C0C2;line-height:1.6;animation-delay:.75s">GIE's outreach hub: the right sponsor, the right person, with proof. Here's what it does for you.</p>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:6px">${feats.map(([k, t, d], i) => `<div class="wl" style="animation-delay:${0.9 + i * 0.15}s;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:16px;text-align:left"><span style="width:34px;height:34px;border-radius:9px;background:rgba(224,169,64,.14);display:flex;align-items:center;justify-content:center;margin-bottom:10px">${ic(k, 18, '#E0A940')}</span><div style="font-weight:700;font-size:14px">${t}</div><div style="font-size:12.5px;color:#9AA3A6;margin-top:4px;line-height:1.5">${d}</div></div>`).join('')}</div>
+<button class="btn wl" data-action="welcomed" style="animation-delay:1.4s;height:50px;padding:0 28px;font-size:15px;background:#E0A940;color:#151B1D;border:none;margin-top:6px">Get started →</button>
+<div class="mono wl" style="animation-delay:1.6s;font-size:11px;letter-spacing:2.5px;color:#7E898C">DEVELOPED BY <span style="color:#E0A940">AHMED EMAD</span></div></div></div>`;
+}
 function vSplash() {
   return `<div style="flex:1;background:#151B1D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;position:relative;overflow:hidden">
 <svg width="100%" height="100%" style="position:absolute;inset:0;opacity:.45" aria-hidden="true"><defs><pattern id="sd" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#2C3639"/></pattern></defs><rect width="100%" height="100%" fill="url(#sd)"/></svg>
@@ -625,10 +657,11 @@ function render() {
   const focusId = document.activeElement?.id; const caret = document.activeElement?.selectionStart;
   let html;
   if (S.splash) html = vSplash();
+  else if (S.settings.welcomed === false || (S.settingsLoaded && !S.settings.welcomed)) html = vWelcome();
   else if (!S.user) html = vLogin();
   else if (S.loading && !S.tabs) html = vLoading();
   else html = ({ country: vCountry, projects: vProjects, project: vProject, dashboard: vDashboard, settings: vSettings }[S.view] || vCountry)();
-  if (S.user && !S.splash) html += footer();
+  if (S.user && !S.splash && S.settings.welcomed) html += footer();
   if (S.compose) html += vCompose();
   const viewKey = (S.splash ? 's' : '') + (S.user ? S.view + ':' + (S.pid || '') + ':' + S.ptab : 'login') + (S.loading && !S.tabs ? ':load' : '');
   $app.innerHTML = html;
@@ -639,21 +672,31 @@ function render() {
 // Company logo failed to load → show initials instead
 document.addEventListener('error', (e) => {
   const img = e.target;
+  if (img && img.classList && img.classList.contains('flogo') && !img.dataset.step) { img.dataset.step = '1'; const d = (img.src.match(/ip3\/([^/]+)\.ico/) || [])[1]; if (d) { img.src = `https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${decodeURIComponent(d)}&size=64`; return; } }
   if (img && img.classList && img.classList.contains('flogo')) { const s = document.createElement('span'); s.className = 'mono'; s.style.cssText = 'font-size:10px;font-weight:600;color:#6B7477'; s.textContent = img.dataset.ini; img.replaceWith(s); }
 }, true);
+// Remember where the caret was in the editors so toolbar buttons act there
+let lastEditor = null, lastRange = null;
+document.addEventListener('selectionchange', () => { const s = window.getSelection(); if (!s.rangeCount) return; const n = s.anchorNode; const ed = n && (n.nodeType === 1 ? n : n.parentElement)?.closest?.('.rte'); if (ed) { lastEditor = ed; lastRange = s.getRangeAt(0).cloneRange(); } });
+function restoreSel() { if (!lastRange) return; const s = window.getSelection(); s.removeAllRanges(); s.addRange(lastRange); }
+document.addEventListener('keydown', (e) => { if (e.target.id === 'c-subject' && e.key === 'Enter') e.preventDefault(); });
+document.addEventListener('mousedown', (e) => { if (e.target.closest('.tbtn,.tokbtn')) e.preventDefault(); });
 $app.addEventListener('change', (e) => {
+  if (e.target.classList && e.target.classList.contains('tsel') && S.compose) { (lastEditor || document.getElementById('c-body')).focus(); restoreSel(); document.execCommand(e.target.dataset.cmd, false, e.target.value); readEditors(); refreshPreview(); return; }
 
 });
 $app.addEventListener('input', (e) => {
   if (e.target.id === 'q') { S.q = e.target.value; render(); }
-  if (e.target.id === 'c-subject') S.compose.subject = e.target.value;
-  if (e.target.id === 'c-body') S.compose.body = e.target.value;
+  if (e.target.id === 'c-subject' || e.target.id === 'c-body') { readEditors(); refreshPreview(); }
+  if (e.target.dataset && e.target.dataset.cmd === 'foreColor') { document.execCommand('foreColor', false, e.target.value); readEditors(); refreshPreview(); }
 });
 $app.addEventListener('click', async (e) => {
   const pj = e.target.closest('[data-proj]');
   if (pj && S.compose) { const id = pj.dataset.proj; const ids = S.compose.pids.includes(id) ? S.compose.pids.filter((q) => q !== id) : [...S.compose.pids, id]; if (ids.length) setProjects(ids); return; }
   const ins = e.target.closest('[data-insert]');
-  if (ins && S.compose) { const ta = document.getElementById('c-body'); const pos = ta.selectionStart ?? ta.value.length; S.compose.body = ta.value.slice(0, pos) + ins.dataset.insert + ta.value.slice(ta.selectionEnd ?? pos); render(); const t2 = document.getElementById('c-body'); t2.focus(); t2.setSelectionRange(pos + ins.dataset.insert.length, pos + ins.dataset.insert.length); return; }
+  if (ins && S.compose) { e.preventDefault(); const ed = lastEditor || document.getElementById('c-body'); ed.focus(); restoreSel(); document.execCommand('insertHTML', false, chip(ins.dataset.insert) + '&nbsp;'); readEditors(); refreshPreview(); return; }
+  const tbtn = e.target.closest('.tbtn[data-cmd]');
+  if (tbtn && S.compose) { e.preventDefault(); const cmd = tbtn.dataset.cmd; (lastEditor || document.getElementById('c-body')).focus(); restoreSel(); if (cmd === 'createLink') { const u = prompt('Link address (https://…)'); if (u && /^https?:\/\//.test(u)) document.execCommand('createLink', false, u); } else document.execCommand(cmd, false, tbtn.dataset.val || null); readEditors(); refreshPreview(); return; }
   const t = e.target.closest('[data-go],[data-country],[data-project],[data-side],[data-ptab],[data-pick],[data-contact],[data-status],[data-action],[data-open],[data-goto]');
   if (!t) return;
   const d = t.dataset;
@@ -690,6 +733,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'beta') { await W.setSettings({ beta: !S.settings.beta }); S.settings = await W.getSettings(); render(); W.checkUpdate(); toast(S.settings.beta ? 'Beta on: you will get test versions first.' : 'Beta off: stable versions only.'); }
   if (a === 'onlynew') { S.onlyNew = !S.onlyNew; render(); }
   if (a === 'clearsel') { S.sel.clear(); render(); }
+  if (a === 'welcomed') { await W.setSettings({ welcomed: true }); S.settings = await W.getSettings(); S.settingsLoaded = true; render(); }
   if (a === 'selall') { const rows = filtered(PROJECTS.find((p) => p.id === S.pid)); const allOn = rows.every((x) => S.sel.has(x.email)); rows.forEach((x) => (allOn ? S.sel.delete(x.email) : S.sel.add(x.email))); render(); }
   if (a === 'compose') openCompose([...S.sel]);
   if (a === 'composeone') openCompose([d.email]);
@@ -724,6 +768,7 @@ W.onUpdateReady((v) => { S.update = v; render(); });
 
 setTimeout(() => { S.splash = false; render(); }, 1800);
 (async function start() {
+  try { S.settings = await W.getSettings(); S.settingsLoaded = true; } catch {}
   try { S.user = await W.session(); } catch { S.user = null; }
   if (S.user) { S.settings = await W.getSettings(); S.view = 'country'; render(); await sync(true); setInterval(() => sync(true), 10 * 60 * 1000); }
   else render();
