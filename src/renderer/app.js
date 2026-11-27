@@ -471,7 +471,13 @@ $app.addEventListener('click', async (e) => {
   if (d.status) {
     const x = contactsOf(PROJECTS.find((p) => p.id === S.pid)).find((y) => y.email === S.active) || filtered(PROJECTS.find((p) => p.id === S.pid))[0];
     if (!x) return;
-    try { await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: d.status }); S.tabs[x.p.tab][x.row - 1][8] = d.status; render(); toast('Status saved for the whole team.'); } catch (err) { toast(err.message); }
+    // Update the screen right away, save in the background, undo if saving fails.
+    const row = S.tabs[x.p.tab][x.row - 1]; const before = row[8];
+    if (before === d.status) return;
+    row[8] = d.status; render();
+    W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: d.status })
+      .then(() => toast('Saved for the whole team.', 1500))
+      .catch((err) => { row[8] = before; render(); toast('Not saved: ' + err.message, 5000); });
     return;
   }
   const a = d.action;
