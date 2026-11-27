@@ -89,13 +89,42 @@ const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); 
 const favicon = (domain, size = 32) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${size}`;
 const coLogo = (domain) => `https://icons.duckduckgo.com/ip3/${encodeURIComponent(domain)}.ico`;
 // Company logo from the email domain (falls back to initials if the image fails)
-function orgLogo(email, org, size = 28) {
-  const d = (email.split('@')[1] || '').toLowerCase();
-  const ini = esc((org || '?').trim().slice(0, 2).toUpperCase());
-  const box = `width:${size}px;height:${size}px;border-radius:7px;flex-shrink:0;border:1px solid #E3E6E7;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden`;
-  if (!d || GENERIC_MAIL.includes(d)) return `<span class="mono" style="${box};font-size:${Math.round(size * 0.36)}px;font-weight:600;color:#6B7477">${ini}</span>`;
-  return `<span style="${box}"><img class="flogo" data-ini="${ini}" src="${coLogo(d)}" alt="" style="width:70%;height:70%;object-fit:contain"></span>`;
+// Company logos: try the company's own high-res icon first, then other sources.
+// A logo only shows if it loads at a good size; otherwise a clean colored monogram stays.
+const LOGO_SRC = [
+  (d) => [`https://${d}/apple-touch-icon.png`, 60],
+  (d) => [`https://www.${d}/apple-touch-icon.png`, 60],
+  (d) => [`https://www.google.com/s2/favicons?domain=${encodeURIComponent(d)}&sz=128`, 48],
+  (d) => [`https://icons.duckduckgo.com/ip3/${encodeURIComponent(d)}.ico`, 32],
+];
+const MONO_COLORS = ['#2E58A6', '#1F7A8C', '#6B4FBB', '#C2621A', '#1E8E5A', '#C23B5A', '#25358C', '#B8862B', '#0E7C9B', '#5D6E73'];
+const logoCache = (() => { try { return JSON.parse(localStorage.getItem('wasel.logos') || '{}'); } catch { return {}; } })();
+function saveLogo(d, v) { logoCache[d] = v; try { localStorage.setItem('wasel.logos', JSON.stringify(logoCache)); } catch {} }
+function monogram(org) {
+  const words = String(org || '?').replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter((w) => w && !/^(the|of|and|for|group|company|co|bank|llc|ltd|inc)$/i.test(w));
+  const ini = ((words[0] || org || '?')[0] + (words[1] ? words[1][0] : '')).toUpperCase();
+  let h = 0; for (const ch of String(org)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return { ini, color: MONO_COLORS[h % MONO_COLORS.length] };
 }
+function orgLogo(email, org, size = 28) {
+  const d = (email.split('@')[1] || '').toLowerCase().replace(/^(mail|email|e)\./, '');
+  const m = monogram(org);
+  const box = `width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.26)}px;background:${m.color};font-size:${Math.round(size * 0.38)}px`;
+  const cached = logoCache[d];
+  const img = !d || GENERIC_MAIL.includes(d) || cached === 'none' ? '' : `<img class="flogo" data-d="${esc(d)}" data-i="${cached ? -1 : 0}" src="${esc(cached || LOGO_SRC[0](d)[0])}" alt="" referrerpolicy="no-referrer">`;
+  return `<span class="olg ${cached && cached !== 'none' ? 'has' : ''}" style="${box}" title="${esc(org)}"><span class="olg-ini">${esc(m.ini)}</span>${img}</span>`;
+}
+function nextLogo(img) {
+  const d = img.dataset.d; const i = Number(img.dataset.i) + 1;
+  if (i < 0 || i >= LOGO_SRC.length) { saveLogo(d, 'none'); img.remove(); return; }
+  img.dataset.i = i; img.src = LOGO_SRC[i](d)[0];
+}
+document.addEventListener('load', (e) => {
+  const img = e.target; if (!img.classList || !img.classList.contains('flogo')) return;
+  const i = Number(img.dataset.i); const min = i < 0 ? 1 : LOGO_SRC[i](img.dataset.d)[1];
+  if (img.naturalWidth >= min) { img.parentElement.classList.add('has'); if (i >= 0) saveLogo(img.dataset.d, img.src); }
+  else nextLogo(img);
+}, true);
 // A link button that shows the brand of the site it opens
 function linkBtn(url, label) {
   const h = hostOf(url); if (!h) return '';
@@ -222,7 +251,7 @@ function projectNetwork() {
   const nodes = ids.map((id, i) => { const ang = (i / ids.length) * Math.PI * 2 - Math.PI / 2; const r = i % 2 ? 128 : 150; return { id, x: cx + Math.cos(ang) * r * 1.55, y: cy + Math.sin(ang) * r * 0.95 }; });
   const links = nodes.map((n, i) => `<line x1="${cx}" y1="${cy}" x2="${n.x}" y2="${n.y}" stroke="#2C3A3E" stroke-width="1"/><line class="pulse-line" style="animation-delay:${(i * 0.45).toFixed(2)}s" x1="${cx}" y1="${cy}" x2="${n.x}" y2="${n.y}" stroke="${i % 3 === 0 ? '#E0A940' : '#5E8FD6'}" stroke-width="1.4"/>`).join('');
   const ring = nodes.map((n, i) => { const m = nodes[(i + 1) % nodes.length]; return `<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="#232E31" stroke-width="1" stroke-dasharray="2 5"/>`; }).join('');
-  const dots = nodes.map((n) => { const p = PROJECTS.find((q) => q.id === n.id); const inner = p.logo ? `<rect x="3" y="3" width="36" height="36" rx="9" fill="#fff"/><image href="${p.logo}" x="6" y="6" width="30" height="30" preserveAspectRatio="xMidYMid meet"/>` : `<g transform="translate(5 5) scale(.5)" fill="none" stroke="#E6ECEE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${A.emblems[n.id] || ''}</g>`; return `<g transform="translate(${n.x - 21} ${n.y - 21})" class="pnode"><title>${esc(p.name)}</title><rect width="42" height="42" rx="11" fill="#1B2326" stroke="#3A484C"/>${inner}</g>`; }).join('');
+  const dots = nodes.map((n) => { const p = PROJECTS.find((q) => q.id === n.id); const inner = p.logo ? `<rect x="2" y="2" width="50" height="50" rx="12" fill="#fff"/><image href="${p.logo}" x="6" y="6" width="42" height="42" preserveAspectRatio="xMidYMid meet"/>` : `<g transform="translate(9 9) scale(.56)" fill="none" stroke="#F1F4F5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${(A.emblems[n.id] || '').replace(/class="acc"/g, 'stroke="#E0A940"')}</g>`; return `<g transform="translate(${n.x - 27} ${n.y - 27})" class="pnode"><title>${esc(p.name)}</title><rect width="54" height="54" rx="14" fill="${p.logo ? '#fff' : '#232E31'}" stroke="${PCOLOR[p.id]}" stroke-width="2"/>${inner}</g>`; }).join('');
   return `<svg width="${W2}" height="${H2}" viewBox="0 0 ${W2} ${H2}" aria-hidden="true">${ring}${links}${dots}
 <circle cx="${cx}" cy="${cy}" r="30" fill="#232C2F" stroke="#E0A940" stroke-opacity=".5"/><circle cx="${cx}" cy="${cy}" r="42" fill="none" stroke="#E0A940" stroke-opacity=".15" class="hub-ring"/>
 <g transform="translate(${cx - 13} ${cy - 13}) scale(1.08)" fill="none" stroke="#E0A940" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l4 10 4-8 4 8 4-10"/></g></svg>`;
@@ -343,15 +372,17 @@ ${S.sel.size ? `<div class="selbar"><span class="mono" style="font-weight:600">$
 <button class="btn" style="height:34px;font-size:13px;background:none;color:#C9D1D3;border:1px solid #3A4548" data-action="clearsel">Clear</button></div>` : ''}`;
   return `<div class="pview" style="flex:1;display:flex;flex-direction:column;overflow:hidden;--pc:${PCOLOR[p.id]};--pct:${tint(PCOLOR[p.id], 0.07)};--pct2:${tint(PCOLOR[p.id], 0.14)}">${topbar('projects', p.name)}
 <main style="flex:1;min-height:0;padding:22px 28px;display:flex;flex-direction:column;gap:16px">
-<div class="card phead" style="padding:18px 22px;display:flex;align-items:center;gap:20px;overflow:hidden">
-<div class="art" style="position:absolute;right:250px;top:-10px;width:420px;height:150px;opacity:.13;pointer-events:none;filter:grayscale(1) brightness(.2)">${REGION[p.c].art}</div>${logo(p, 68)}
-<div style="flex:1;min-width:0"><div class="label" style="display:flex;align-items:center;gap:8px">${flag(p.c, 18, 12)} ${REGION[p.c].name}</div><h1 class="sg" style="margin:6px 0 4px;font-size:28px;letter-spacing:-.6px">${esc(p.name)}</h1><p style="margin:0;font-size:13.5px;color:#4B5457">${esc(p.hint)}</p></div>
-<div style="display:flex;gap:28px;padding:0 16px;border-left:1px dashed #D5DADB;border-right:1px dashed #D5DADB">
-<div><div class="mono" style="font-size:22px;font-weight:600">${list.length}</div><div class="label">Contacts</div></div>
-<div><div class="mono" style="font-size:22px;font-weight:600;color:#C28A1E">+${list.filter((x) => x.isNew).length}</div><div class="label">New</div></div>
-<div><div class="mono" style="font-size:22px;font-weight:600;color:#1F7A8C">${replied}</div><div class="label">Replied</div></div>
-<div><div class="mono" style="font-size:22px;font-weight:600;color:#A86A00">${due}</div><div class="label">Follow-up</div></div></div>
-<div style="display:flex;flex-direction:column;gap:8px"><button class="btn btn-p" data-action="compose" ${S.sel.size ? '' : 'disabled'}>Email ${S.sel.size || ''} selected</button><button class="btn btn-s" data-action="replies">${SYNC}Check replies</button></div></div>
+<div class="phead">
+<div class="phead-pattern"></div>
+<div class="phead-mark">${A.emblems[p.id] ? `<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${A.emblems[p.id].replace(/class="acc"/g, '')}</svg>` : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">${A.icons[p.id]}</svg>`}</div>
+<div class="phead-logo">${logo(p, 72)}</div>
+<div style="flex:1;min-width:0;position:relative"><div class="mono" style="display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:1.5px;color:rgba(255,255,255,.7)">${flag(p.c, 18, 12)} ${REGION[p.c].name.toUpperCase()} <span class="pchip">${ic('layers', 12, 'currentColor')} PROJECT</span></div><h1 class="sg" style="margin:8px 0 4px;font-size:30px;letter-spacing:-.7px;color:#fff">${esc(p.name)}</h1><p style="margin:0;font-size:13.5px;color:rgba(255,255,255,.72);max-width:560px">${esc(p.hint)}</p></div>
+<div class="pstats">
+<div><div class="mono">${list.length}</div><div>Contacts</div></div>
+<div><div class="mono" style="color:#F3D58A">+${list.filter((x) => x.isNew).length}</div><div>New</div></div>
+<div><div class="mono" style="color:#9FE3C2">${replied}</div><div>Replied</div></div>
+<div><div class="mono" style="color:#FFC58A">${due}</div><div>Follow-up</div></div></div>
+<div style="display:flex;flex-direction:column;gap:8px;position:relative"><button class="btn pbtn" data-action="compose" ${S.sel.size ? '' : 'disabled'}>${ic('send', 15, 'currentColor')}Email ${S.sel.size || ''} selected</button><button class="btn pbtn2" data-action="replies">${SYNC}Check replies</button></div></div>
 <div class="tabs"><button class="${S.ptab === 'contacts' ? 'on' : ''}" data-ptab="contacts">${ic('users', 14)} Contacts</button><button class="${S.ptab === 'pipeline' ? 'on' : ''}" data-ptab="pipeline">${ic('pipe', 14)} Sponsor pipeline</button><button class="${S.ptab === 'review' ? 'on' : ''}" data-ptab="review">${ic('flag', 14)} Needs review${list.filter((x) => x.bounced).length ? ` <span class="mono" style="font-size:11px;background:#FBE3DF;color:#8A2A1F;padding:1px 6px;border-radius:4px">${list.filter((x) => x.bounced).length}</span>` : ''}</button>
 <span style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:#4B5457;padding-right:4px">${CHECK}<span><b>${list.filter((x) => !x.bounced).length}</b> verified · newest check <b>${(() => { const ds = list.map((x) => x.date).filter(Boolean); return ds.length ? fmtDate(new Date(Math.max(...ds))) : '—'; })()}</b></span></span></div>
 ${body}</main></div>`;
@@ -670,12 +701,7 @@ function render() {
   if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); try { el.setSelectionRange(caret, caret); } catch {} } }
 }
 
-// Company logo failed to load → show initials instead
-document.addEventListener('error', (e) => {
-  const img = e.target;
-  if (img && img.classList && img.classList.contains('flogo') && !img.dataset.step) { img.dataset.step = '1'; const d = (img.src.match(/ip3\/([^/]+)\.ico/) || [])[1]; if (d) { img.src = `https://t2.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=https://${decodeURIComponent(d)}&size=64`; return; } }
-  if (img && img.classList && img.classList.contains('flogo')) { const s = document.createElement('span'); s.className = 'mono'; s.style.cssText = 'font-size:10px;font-weight:600;color:#6B7477'; s.textContent = img.dataset.ini; img.replaceWith(s); }
-}, true);
+document.addEventListener('error', (e) => { const img = e.target; if (img && img.classList && img.classList.contains('flogo')) { if (Number(img.dataset.i) < 0) { img.dataset.i = -1; delete logoCache[img.dataset.d]; img.dataset.i = '0'; img.src = LOGO_SRC[0](img.dataset.d)[0]; return; } nextLogo(img); } }, true);
 // Remember where the caret was in the editors so toolbar buttons act there
 let lastEditor = null, lastRange = null;
 document.addEventListener('selectionchange', () => { const s = window.getSelection(); if (!s.rangeCount) return; const n = s.anchorNode; const ed = n && (n.nodeType === 1 ? n : n.parentElement)?.closest?.('.rte'); if (ed) { lastEditor = ed; lastRange = s.getRangeAt(0).cloneRange(); } });

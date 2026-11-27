@@ -17,3 +17,23 @@
   !define MUI_WELCOMEPAGE_TEXT "GIE's outreach hub.$\r$\n$\r$\n•  Verified sponsor contacts for every project$\r$\n•  Emails that fill in each person's details$\r$\n•  Fresh data every week$\r$\n$\r$\nClick Next to set it up. It only takes a few seconds.$\r$\n$\r$\nDeveloped by Ahmed Emad"
   !insertmacro MUI_PAGE_WELCOME
 !macroend
+
+; Finish page: same as electron-builder's, plus readable (white) text for the "Open Wasel now" checkbox on the dark background.
+!macro customFinishPage
+  Function StartApp
+    ${if} ${isUpdated}
+      StrCpy $1 "--updated"
+    ${else}
+      StrCpy $1 ""
+    ${endif}
+    ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" "$1"
+  FunctionEnd
+  !define MUI_FINISHPAGE_RUN
+  !define MUI_FINISHPAGE_RUN_FUNCTION "StartApp"
+  !define MUI_PAGE_CUSTOMFUNCTION_SHOW WaselFinishShow
+  !insertmacro MUI_PAGE_FINISH
+  ; defined after the page so the MUI checkbox variable exists
+  Function WaselFinishShow
+    SetCtlColors $mui.FinishPage.Run "FFFFFF" "151B1D"
+  FunctionEnd
+!macroend
