@@ -51,6 +51,8 @@ function setStatus_(ss, req, user) {
     if (!(row >= 2)) throw new Error('Bad row');
     // Safety: the row must still hold the same email the user saw.
     if (req.email && String(sh.getRange(row, 5).getValue()).trim().toLowerCase() !== String(req.email).trim().toLowerCase()) throw new Error('The sheet changed. Sync and try again.');
+    // "Sent" only with a real send record from Wasel.
+    if (req.status === 'اتبعت' && !/(Sent|Follow-up) by /.test(String(req.note || sh.getRange(row, 10).getValue()))) throw new Error('Sent is marked only when the email goes out from Wasel.');
     sh.getRange(row, 9).setValue(req.status);
     if (req.note !== undefined && req.note !== null) sh.getRange(row, 10).setValue(req.note);
     return { by: user };

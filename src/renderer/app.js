@@ -206,6 +206,14 @@ function sentDate(c) { if (c.status !== 'اتبعت') return null; const m = [..
 // Every send / follow-up logged in the note: who and when
 const shortName = (email) => { const n = String(email || '').split('@')[0].split(/[._-]/)[0]; return n ? n[0].toUpperCase() + n.slice(1) : '?'; };
 function history(c) { return [...String(c.note).matchAll(/(Sent|Follow-up) by (\S+?) on (\d{4}-\d{2}-\d{2})/g)].map((m) => ({ type: m[1], by: m[2], who: m[2] === S.user?.email ? 'You' : shortName(m[2]), date: new Date(m[3]) })); }
+// Status rules: "Sent" only comes from a real send in Wasel; reply/interest only after a recorded send;
+// a recorded send can't be undone (except the test row).
+function statusBlock(c, k) {
+  const h = history(c);
+  if (k === 'اتبعت') return 'Set automatically when the email goes out from Wasel';
+  if (k === 'لسه متبعتلوش') return h.length && !/TEST ROW/.test(String(c.note)) ? `Already emailed by ${h[h.length - 1].who} on ${fmtDate(h[h.length - 1].date)} — can't be undone` : '';
+  return h.length ? '' : 'Send the email from Wasel first';
+}
 const lastTouch = (c) => { const h = history(c); return h.length ? h[h.length - 1] : null; };
 const followUps = (c) => (String(c.note).match(/Follow-up by/g) || []).length;
 const followUpDue = (c) => { const d = sentDate(c); return d && daysAgo(d) >= FOLLOW_UP_DAYS; };
@@ -407,6 +415,7 @@ const IC = {
   reply: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/>',
   star: '<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1.1 6.2L12 17.4 6.4 20.3l1.1-6.2L3 9.7l6.2-.9z"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   shield: '<path d="M12 3l7 3v5c0 5-3 8.3-7 10-4-1.7-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
@@ -423,7 +432,7 @@ function vDetail(x) {
   const others = PROJECTS.filter((p) => p.id !== x.p.id && contactsOf(p).some((y) => y.email.toLowerCase() === x.email.toLowerCase()));
   const badge = x.bounced ? ['Bounced', '#FBE3DF', '#8A2A1F'] : x.date && daysAgo(x.date) > 30 ? ['Re-check due', '#FBEED5', '#7A4B00'] : ['Verified · fresh', '#E3F3E8', '#1F6B3A'];
   const row = (l, v) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:12.5px;align-items:center"><span style="color:#6B7477">${l}</span><span style="font-weight:600;text-align:right">${v}</span></div>`;
-  const statusBtns = Object.keys(STATUS).map((k) => { const on = k === x.status; return `<button class="chip stat" data-status="${esc(k)}" title="${STATUS[k].en}" style="display:flex;align-items:center;gap:5px;border:1px solid ${on ? STATUS[k].c : '#E3E6E7'};color:${STATUS[k].c};background:${on ? STATUS[k].b : '#fff'};cursor:pointer;padding:5px 8px">${ic(STATUS_IC[k], 12)}${STATUS[k].en}</button>`; }).join('');
+  const statusBtns = Object.keys(STATUS).map((k) => { const on = k === x.status; const why = on ? '' : statusBlock(x, k); return `<button class="chip stat${why ? ' locked' : ''}" data-status="${esc(k)}" ${why ? 'disabled' : ''} title="${esc(why || STATUS[k].en)}" style="display:flex;align-items:center;gap:5px;border:1px solid ${on ? STATUS[k].c : '#E3E6E7'};color:${STATUS[k].c};background:${on ? STATUS[k].b : '#fff'};cursor:${why ? 'not-allowed' : 'pointer'};padding:5px 8px">${ic(why ? 'lock' : STATUS_IC[k], 12)}${STATUS[k].en}</button>`; }).join('');
   const due = followUpDue(x);
   return `<aside class="card pside" style="width:320px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden">
 <div class="scroll" style="flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
@@ -450,6 +459,7 @@ ${x.phone ? row('Phone', `<span class="mono">${esc(x.phone)}</span>`) : ''}
 </div>
 <div style="border-top:1px solid #EEF0F0;padding:12px 18px;display:flex;flex-direction:column;gap:10px;background:#FCFCFC">
 <div style="display:flex;flex-wrap:wrap;gap:5px">${statusBtns}</div>
+<div style="font-size:11px;color:#6B7477;display:flex;gap:5px;align-items:center">${ic('lock', 11, '#6B7477')}Sent is marked only when the email goes out from Wasel.</div>
 <button class="btn btn-p" data-action="composeone" data-email="${esc(x.email)}">${ic('send', 15, '#fff')}Write to ${esc(firstName(x.name) || x.org)}</button>
 </div></aside>`;
 }
@@ -772,10 +782,13 @@ $app.addEventListener('click', async (e) => {
     // Update the screen right away, save in the background, undo if saving fails.
     const row = S.tabs[x.p.tab][x.row - 1]; const before = row[8];
     if (before === d.status) return;
-    row[8] = d.status; render();
-    W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: d.status })
+    const why = statusBlock(x, d.status); if (why) return toast(why, 3500);
+    const noteBefore = row[9] || '';
+    const note = `${noteBefore ? noteBefore + ' | ' : ''}Marked ${STATUS[d.status].en} by ${S.user?.email} on ${new Date().toISOString().slice(0, 10)}`;
+    row[8] = d.status; row[9] = note; render();
+    W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: d.status, note })
       .then(() => toast('Saved for the whole team.', 1500))
-      .catch((err) => { row[8] = before; render(); toast('Not saved: ' + err.message, 5000); });
+      .catch((err) => { row[8] = before; row[9] = noteBefore; render(); toast('Not saved: ' + err.message, 5000); });
     return;
   }
   const a = d.action;
