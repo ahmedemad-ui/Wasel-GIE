@@ -164,20 +164,25 @@ async function signature() {
   const a = (r.sendAs || []).find((x) => x.sendAsEmail.toLowerCase() === me) || (r.sendAs || []).find((x) => x.isPrimary);
   return (a && a.signature) || '';
 }
-// Count replies from a list of addresses in the last 60 days.
+// Replies from a list of addresses in the last 60 days: [{ email, date, subject, snippet, auto }]
 async function repliesFrom(addresses) {
-  const found = {};
+  const out = [];
   for (let i = 0; i < addresses.length; i += 20) {
     const chunk = addresses.slice(i, i + 20);
-    const q = `newer_than:60d (${chunk.map((a) => `from:${a}`).join(' OR ')})`;
+    const q = `newer_than:60d -in:sent (${chunk.map((a) => `from:${a}`).join(' OR ')})`;
     const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=${encodeURIComponent(q)}`);
     for (const m of r.messages || []) {
-      const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From`);
-      const from = (msg.payload.headers.find((h) => h.name === 'From')?.value || '').toLowerCase();
-      chunk.forEach((a) => { if (from.includes(a.toLowerCase())) found[a.toLowerCase()] = true; });
+      const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Auto-Submitted&metadataHeaders=X-Autoreply&metadataHeaders=X-Autorespond`);
+      const h = (n) => (msg.payload.headers.find((x) => x.name.toLowerCase() === n.toLowerCase())?.value || '');
+      const from = h('From').toLowerCase();
+      const email = chunk.find((a) => from.includes(a.toLowerCase()));
+      if (!email) continue;
+      const as = h('Auto-Submitted').toLowerCase();
+      const auto = (as && as !== 'no') || !!h('X-Autoreply') || !!h('X-Autorespond');
+      out.push({ email: email.toLowerCase(), id: m.id, date: Number(msg.internalDate), subject: h('Subject'), snippet: msg.snippet || '', auto });
     }
   }
-  return Object.keys(found);
+  return out;
 }
 
 // Find bounce notices (mailer-daemon) in the last 90 days that mention any of these addresses.

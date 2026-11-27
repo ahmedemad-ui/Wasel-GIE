@@ -201,6 +201,7 @@ function parseFit(v) {
   return { score, reasons };
 }
 const fitColor = (n) => n >= 75 ? ['#E3F3E8', '#1F6B3A'] : n >= 50 ? ['#FBEED5', '#7A4B00'] : ['#EEF0F0', '#4B5457'];
+const fitCell = (x) => x.fit ? `<span class="fitcell" title="Fit ${x.fit.score}/100 — open the person to see why"><b style="color:${fitColor(x.fit.score)[1]}">${x.fit.score}</b><i><em style="width:${x.fit.score}%;background:${fitColor(x.fit.score)[1]}"></em></i></span>` : '<span class="fitcell none" title="Not scored yet">—</span>';
 const fitChip = (x) => x.fit ? `<span class="chip" title="Fit score: how well they match this project" style="background:${fitColor(x.fit.score)[0]};color:${fitColor(x.fit.score)[1]};font-weight:700">Fit ${x.fit.score}</span>` : '';
 function contactsOf(p) {
   const rows = S.tabs?.[p.tab] || [];
@@ -233,6 +234,52 @@ function sentDate(c) { if (c.status !== 'اتبعت') return null; const m = [..
 // Every send / follow-up logged in the note: who and when
 const shortName = (email) => { const n = String(email || '').split('@')[0].split(/[._-]/)[0]; return n ? n[0].toUpperCase() + n.slice(1) : '?'; };
 function history(c) { return [...String(c.note).matchAll(/(Sent|Follow-up) by (\S+?) on (\d{4}-\d{2}-\d{2})/g)].map((m) => ({ type: m[1], by: m[2], who: m[2] === S.user?.email ? 'You' : shortName(m[2]), date: new Date(m[3]) })); }
+
+// ---- Replies: read them from Gmail, keep a short summary, tag how interested they sound ----
+const AUTO_RE = /out of (the )?office|automatic reply|auto[- ]?reply|autoreply|away from (the )?office|on (annual |sick |maternity )?leave|limited access to (my )?e-?mail|currently (away|travell?ing|out)|will be back|رد تلقائي|خارج المكتب|في إجازة|اجازة/i;
+const INTEREST = [
+  ['Not now', /not (interested|at this time|this year|a fit|in a position)|no budget|budget (is )?(already )?(allocated|closed|exhausted)|unfortunately|we (will|must|have to) (pass|decline)|decline|unable to|can'?t (support|sponsor)|maybe next year|مش (مهتمين|مناسب|السنة دي)|للأسف|نعتذر|لا نستطيع|الميزانية/i],
+  ['Interested', /interest|let'?s (talk|meet|schedule)|happy to (discuss|meet|connect|talk)|please (share|send)|send (us |me )?(the |more )?(deck|details|proposal|pack|package|info)|book a (call|meeting)|available (on|for|next)|set up a (call|meeting)|sounds (good|great)|we('d| would) (love|like) to|مهتم|ابعت(وا)?( لنا| لي)? (التفاصيل|الباكدج|العرض)|نحدد (ميعاد|موعد)|نتقابل|نتكلم/i],
+  ['Maybe', /later|next (quarter|month)|forward(ed)? (this |it )?to|loop(ing)? in|colleague|right person|get back to you|review (it|this|internally)|let me check|more information|question|كمان شوية|هنرجعلك|هنراجع|زميل/i],
+];
+function replyTag(r) { const t = `${r.subject} ${r.snippet}`; if (r.auto || AUTO_RE.test(t)) return 'Auto-reply'; for (const [k, re] of INTEREST) if (re.test(t)) return k; return 'Maybe'; }
+const clean = (t) => String(t).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/[|"\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+// Latest reply saved in the note: { tag, date, text }
+function lastReply(c) { const m = [...String(c.note).matchAll(/Reply \((Interested|Maybe|Not now|Auto-reply)\) on (\d{4}-\d{2}-\d{2}): ([^|]*)/g)]; const l = m[m.length - 1]; return l ? { tag: l[1], date: new Date(l[2]), text: l[3].trim() } : null; }
+const REPLY_C = { Interested: ['#E3F3E8', '#1F6B3A'], Maybe: ['#FBF3E2', '#7A4B00'], 'Not now': ['#FBE3DF', '#8A2A1F'], 'Auto-reply': ['#EEF0F0', '#4B5457'] };
+let checkingReplies = false;
+setTimeout(() => checkReplies(true), 30000); setInterval(() => checkReplies(true), 10 * 60 * 1000);
+async function checkReplies(silent) {
+  if (checkingReplies || !S.tabs || !S.user) return; checkingReplies = true;
+  try {
+    const pool = silent ? PROJECTS.flatMap((p) => contactsOf(p)) : contactsOf(PROJECTS.find((x) => x.id === S.pid));
+    // Only people I emailed: the reply lands in my Gmail
+    const mine = pool.filter((x) => ['اتبعت', 'رد', 'مهتم'].includes(x.status) && history(x).some((h) => h.by === S.user.email));
+    if (!mine.length) { if (!silent) toast('No emails sent from your account to check yet.'); return; }
+    if (!silent) toast('Checking Gmail for replies…');
+    const replies = await W.replies([...new Set(mine.map((x) => x.email))]);
+    const bounced = mine.filter((x) => x.status === 'اتبعت').length ? await W.bounces(mine.filter((x) => x.status === 'اتبعت').map((x) => x.email)) : [];
+    const today = new Date().toISOString().slice(0, 10);
+    let real = 0, auto = 0;
+    for (const x of mine) {
+      if (bounced.includes(x.email.toLowerCase()) && !/BOUNCED/.test(x.note)) { await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note} | BOUNCED ${today}` }); continue; }
+      const since = (sentDate(x) || history(x).slice(-1)[0]?.date || new Date(0)).getTime();
+      const iso = (t) => new Date(t).toISOString().slice(0, 10);
+      const seen = lastReply(x) ? iso(lastReply(x).date) : '';
+      const fresh = replies.filter((r) => r.email === x.email.toLowerCase() && r.date >= since && (iso(r.date) > seen || (lastReply(x)?.tag === 'Auto-reply' && iso(r.date) === seen && replyTag(r) !== 'Auto-reply'))).sort((p, q) => p.date - q.date);
+      if (!fresh.length) continue;
+      const pick = [...fresh].reverse().find((r) => replyTag(r) !== 'Auto-reply') || fresh[fresh.length - 1];
+      const tag = replyTag(pick); const day = iso(pick.date);
+      const to = history(x).slice(-1)[0]?.by || S.user.email;
+      const note = `${x.note} | Reply (${tag}) on ${day}: ${clean(pick.snippet)}${tag === 'Auto-reply' ? '' : ` | Replied to ${to} on ${day}`}`;
+      const status = tag !== 'Auto-reply' && x.status === 'اتبعت' ? 'رد' : x.status;
+      await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status, note });
+      tag === 'Auto-reply' ? auto++ : real++;
+    }
+    if (!silent || real || bounced.length) toast(real ? `${real} new repl${real === 1 ? 'y' : 'ies'} found${auto ? ` · ${auto} auto-repl${auto === 1 ? 'y' : 'ies'} ignored` : ''}.` : bounced.length ? `${bounced.length} bounced email${bounced.length > 1 ? 's' : ''} moved to Needs review.` : auto ? `Only auto-replies (out of office) so far — still waiting.` : 'No replies yet.', 5000);
+    if (real || auto || bounced.length) sync(true);
+  } catch (err) { if (!silent) toast(err.message); } finally { checkingReplies = false; }
+}
 // Status rules: "Sent" only comes from a real send in Wasel; reply/interest only after a recorded send;
 // a recorded send can't be undone (except the test row).
 function statusBlock(c, k) {
@@ -388,20 +435,21 @@ function vProject() {
   const replied = list.filter((x) => ['رد', 'مهتم'].includes(x.status)).length;
   const due = list.filter(followUpDue).length;
   const active = rows.find((x) => x.email === S.active) || rows[0];
-  const GRID = '32px 1.3fr 1fr 1.5fr 160px';
+  const GRID = '32px 1.3fr 74px 1fr 1.5fr 160px';
   const body = S.ptab === 'pipeline' ? vPipeline(p, list.filter((x) => !x.bounced)) : `
 <div style="display:flex;gap:18px;flex:1;min-height:0">
 <section class="card" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden">
 <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #EEF0F0;gap:10px">
 <div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors · ${list.filter((x) => x.sponsor).length}</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants · ${list.filter((x) => !x.sponsor).length}</button></div>
-<div style="display:flex;gap:8px;align-items:center"><button class="btn btn-s" style="height:34px;font-size:13px;${S.onlyNew ? 'background:#FBF3E2;border-color:#E0A940' : ''}" data-action="onlynew">New only</button><button class="btn btn-s" style="height:34px;font-size:13px;${S.byFit ? 'background:#E3F3E8;border-color:#1F6B3A' : ''}" data-action="byfit" title="Best match for this project first">Best fit</button>
+<div style="display:flex;gap:8px;align-items:center"><button class="btn btn-s" style="height:34px;font-size:13px;${S.onlyNew ? 'background:#FBF3E2;border-color:#E0A940' : ''}" data-action="onlynew">New only</button>
 <input id="q" class="input" style="height:34px;width:220px" placeholder="Search name, company, email" value="${esc(S.q)}"></div></div>
-<div class="label trow" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:10px 18px;border-bottom:1px solid #EEF0F0;font-size:10.5px"><input type="checkbox" data-action="selall" ${rows.length && rows.every((x) => S.sel.has(x.email)) ? 'checked' : ''}><span>Name</span><span class="c-org">Organization</span><span>Email</span><span>Outreach</span></div>
+<div class="label trow" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:10px 18px;border-bottom:1px solid #EEF0F0;font-size:10.5px"><input type="checkbox" data-action="selall" ${rows.length && rows.every((x) => S.sel.has(x.email)) ? 'checked' : ''}><span>Name</span><button class="fithead" data-action="byfit" title="Fit score: how well they match this project. Click to sort.">Fit ${S.byFit ? '↓' : '⇅'}</button><span class="c-org">Organization</span><span>Email</span><span>Outreach</span></div>
 <div class="scroll" style="flex:1">${rows.map((x) => {
     const st = statusOf(x.status);
     return `<div class="row trow ${S.sel.has(x.email) ? 'sel' : ''} ${active && active.email === x.email ? 'active' : ''}" data-contact="${esc(x.email)}" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:11px 18px;align-items:center;font-size:13px;border-bottom:1px solid #F1F3F3">
 <input type="checkbox" data-pick="${esc(x.email)}" ${S.sel.has(x.email) ? 'checked' : ''}>
-<div style="min-width:0"><div style="font-weight:600;display:flex;align-items:center;gap:8px">${esc(x.name || x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}${fitChip(x)}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.role)}</div><div class="org-inline" style="font-size:12px;color:#1E2426;font-weight:500">${esc(x.org)}</div></div>
+<div style="min-width:0"><div style="font-weight:600;display:flex;align-items:center;gap:8px">${esc(x.name || x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.role)}</div><div class="org-inline" style="font-size:12px;color:#1E2426;font-weight:500">${esc(x.org)}</div></div>
+${fitCell(x)}
 <span class="c-org" style="display:flex;align-items:center;gap:10px;min-width:0">${orgLogo(x.email, x.org, 28)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.org)}</span></span>
 <span class="c-email" style="display:flex;flex-direction:column;gap:5px;min-width:0"><span class="mono" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.email)}">${esc(x.email)}</span>${x.date ? `<span class="upd" title="Email checked ${fmtDate(x.date)}${x.via ? ' with ' + esc(x.via) : ''}">${CHECK.replace(/14/g, '11')}<span>${x.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>${x.via ? `<span class="sep"></span><span>${esc(x.via)}</span>` : ''}</span>` : ''}</span>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start"><span class="chip" style="color:${st.c};background:${st.b};display:flex;align-items:center;gap:4px">${ic(STATUS_IC[x.status] || 'clock', 11)}${st.en}</span>${lastTouch(x) ? `<span style="font-size:11px;color:#4B5457;white-space:nowrap" title="${esc(lastTouch(x).by)}">by <b>${esc(lastTouch(x).who)}</b> · ${lastTouch(x).date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>` : ''}${followUpDue(x) ? `<span style="font-size:11px;color:#A86A00;display:flex;align-items:center;gap:4px">${ic('clock', 11)}Follow-up due</span>` : ''}</div>
@@ -473,6 +521,7 @@ ${/linkedin\.com/.test(x.source) ? row('Role proof', 'LinkedIn ✓') : ''}
 ${x.date ? row('Next re-check', fmtDate(new Date(x.date.getTime() + 30 * 864e5))) : ''}
 </div>
 ${(() => { const h = timeline(x); return h.length ? `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('mail', 13)}Contact history</span>${h.map((t) => `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span style="width:8px;height:8px;border-radius:50%;background:${t.type === 'Replied' ? '#1F7A8C' : t.type === 'Sent' ? '#2E58A6' : t.type === 'Follow-up' ? '#C28A1E' : '#8A9396'}"></span><span style="flex:1"><b>${esc(t.who)}</b> ${t.type === 'Replied' ? 'got a reply from ' + esc((x.name || x.org).split(' ')[0]) : t.type === 'Sent' ? 'sent the first email' : t.type === 'Follow-up' ? 'sent a follow-up' : 'marked it ' + esc(t.type.replace('Marked ', ''))}</span><span class="mono" style="font-size:11px;color:#6B7477">${fmtDate(t.date)}</span></div>`).join('')}</div>` : `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#1F6B3A;background:#EEF7F1;border-radius:10px;padding:9px 12px">${ic('info', 14, '#1F6B3A')}Nobody on the team has emailed this person yet.</div>`; })()}
+${(() => { const r = lastReply(x); if (!r) return ''; const c = REPLY_C[r.tag]; return `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('mail', 13)}Latest reply</span><span class="chip" style="background:${c[0]};color:${c[1]};font-weight:700">${r.tag}</span></div><div style="font-size:12.5px;line-height:1.5;color:#1E2426;background:#F7F8F8;border-radius:8px;padding:9px 10px">“${esc(r.text)}…”</div><div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#6B7477"><span>${fmtDate(r.date)}${r.tag === 'Auto-reply' ? ' · not counted as a reply' : ''}</span><a href="https://mail.google.com/mail/u/0/#search/${encodeURIComponent('from:' + x.email)}" target="_blank" style="color:#0E7C9B">Open in Gmail ↗</a></div></div>`; })()}
 ${due ? `<div style="display:flex;align-items:center;gap:10px;background:#FBF3E2;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#7A4B00">${ic('clock', 16, '#A86A00')}<span style="flex:1">No reply for ${Math.round(daysAgo(sentDate(x)))} days${followUps(x) ? ` · ${followUps(x)} follow-up${followUps(x) > 1 ? 's' : ''} sent` : ''}</span><button class="btn btn-s" style="height:30px;font-size:12px;padding:0 10px" data-action="followup" data-email="${esc(x.email)}">Follow up</button></div>` : ''}
 ${others.length ? `<div style="display:flex;align-items:center;gap:10px;background:#F3F7FD;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#1F3F7A">${ic('layers', 16, '#2E58A6')}<span style="flex:1">Lead in ${others.length + 1} projects</span><button class="btn btn-s" style="height:30px;font-size:12px;padding:0 10px" data-action="groupoffer" data-email="${esc(x.email)}" data-pids="${[x.p.id, ...others.map((p) => p.id)].join(',')}">Group offer</button></div>` : ''}
 ${x.fit ? `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('star', 13)}Why they fit</span><span class="mono" style="font-size:20px;font-weight:700;color:${fitColor(x.fit.score)[1]}">${x.fit.score}<span style="font-size:11px;color:#9AA3A6">/100</span></span></div><div style="height:4px;background:#EEF0F0;border-radius:2px"><div style="height:100%;width:${x.fit.score}%;background:${fitColor(x.fit.score)[1]};border-radius:2px"></div></div>${x.fit.reasons.map((r) => `<div style="display:flex;gap:8px;font-size:12.5px;line-height:1.45;align-items:flex-start">${CHECK}<span style="flex:1">${esc(r.text)}${r.url ? ` <a href="${esc(r.url)}" target="_blank" style="color:#0E7C9B;white-space:nowrap">${esc(hostOf(r.url))} ↗</a>` : ''}</span></div>`).join('')}</div>` : ''}
@@ -499,12 +548,12 @@ function vPipeline(p, list) {
   const col = ([t, c, d, items]) => `<section class="card scroll" style="padding:18px;display:flex;flex-direction:column;min-height:0">
 <div style="display:flex;justify-content:space-between"><span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:3px;background:${c}"></span><span class="sg" style="font-size:18px;font-weight:700">${t}</span></span><span class="mono" style="font-size:12px;color:#6B7477">${String(items.length).padStart(2, '0')}</span></div>
 <p style="margin:6px 0 8px;font-size:12.5px;color:#4B5457">${d}</p>${t === 'Follow up' && items.some(followUpDue) ? `<button class="btn btn-s" style="height:32px;font-size:12.5px;margin-bottom:6px;border-color:#EBD9B0;color:#7A4B00" data-action="followupall">${ic('send', 13)}Follow up all due (${items.filter(followUpDue).length})</button>` : ''}
-${items.slice(0, 40).map((x) => `<div class="row" data-open="${esc(x.email)}" style="padding:10px 0;border-bottom:1px solid #F1F3F3;display:flex;gap:10px;align-items:flex-start">${orgLogo(x.email, x.org, 30)}<div style="min-width:0;flex:1"><div style="font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center">${esc(x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}${t === 'Follow up' && followUpDue(x) ? '<span class="chip" style="background:#FBEED5;color:#7A4B00">due</span>' : ''}</div>${t !== 'Ready to contact' && lastTouch(x) ? `<div style="margin-top:4px"><span class="chip" style="background:#EEF2F8;color:#2E58A6;font-size:11px">Sent ${lastTouch(x).date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${esc(lastTouch(x).who)}</span></div>` : ''}<div style="font-size:12px;color:#6B7477;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)} · ${esc(x.role)}</div></div></div>`).join('') || emptyState('Nothing here yet', t === 'Warm' ? 'Replies will show up here after you click "Check replies".' : 'All clear for now.')}</section>`;
+${items.slice(0, 40).map((x) => `<div class="row" data-open="${esc(x.email)}" style="padding:10px 0;border-bottom:1px solid #F1F3F3;display:flex;gap:10px;align-items:flex-start">${orgLogo(x.email, x.org, 30)}<div style="min-width:0;flex:1"><div style="font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center">${esc(x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}${t === 'Follow up' && followUpDue(x) ? '<span class="chip" style="background:#FBEED5;color:#7A4B00">due</span>' : ''}${lastReply(x) ? `<span class="chip" style="background:${REPLY_C[lastReply(x).tag][0]};color:${REPLY_C[lastReply(x).tag][1]}">${lastReply(x).tag}</span>` : ''}</div>${t !== 'Ready to contact' && lastTouch(x) ? `<div style="margin-top:4px"><span class="chip" style="background:#EEF2F8;color:#2E58A6;font-size:11px">Sent ${lastTouch(x).date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} · ${esc(lastTouch(x).who)}</span></div>` : ''}<div style="font-size:12px;color:#6B7477;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)} · ${esc(x.role)}</div></div></div>`).join('') || emptyState('Nothing here yet', t === 'Warm' ? 'Replies will show up here after you click "Check replies".' : 'All clear for now.')}</section>`;
   return `<div style="display:grid;grid-template-columns:1fr 1fr 1fr 280px;gap:16px;flex:1;min-height:0">${groups.map(col).join('')}
 <aside class="card" style="padding:18px;display:flex;flex-direction:column;gap:8px"><span class="label">Companies with 2+ contacts</span>
 <p style="margin:0 0 6px;font-size:12.5px;color:#4B5457;line-height:1.5">Email one person first so the company doesn't get several cold emails.</p>
 ${multi.map(([o, n]) => `<div style="display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-bottom:1px solid #F1F3F3"><span>${esc(o)}</span><span class="mono" style="font-weight:600">${n}</span></div>`).join('') || '<span style="font-size:13px;color:#6B7477">None.</span>'}
-<div style="margin-top:auto;font-size:12px;color:#6B7477;line-height:1.5">Fit scores with public evidence come in a later version.</div></aside></div>`;
+<div style="margin-top:auto;font-size:12px;color:#6B7477;line-height:1.5">Replies are checked automatically every 10 minutes.</div></aside></div>`;
 }
 
 function ring(pct, size = 120, color = '#2FA36B') {
@@ -953,21 +1002,7 @@ $app.addEventListener('click', async (e) => {
     const v = document.getElementById('sheet').value.trim();
     await W.setSettings({ bridgeUrl: v }); S.settings = await W.getSettings(); S.view = 'country'; sync();
   }
-  if (a === 'replies') {
-    const p = PROJECTS.find((x) => x.id === S.pid); const sent = contactsOf(p).filter((x) => x.status === 'اتبعت');
-    if (!sent.length) return toast('No sent emails to check yet.');
-    toast('Checking Gmail for replies…');
-    try {
-      const got = await W.replies(sent.map((x) => x.email));
-      const bounced = await W.bounces(sent.map((x) => x.email));
-      const today = new Date().toISOString().slice(0, 10);
-      for (const x of sent.filter((y) => bounced.includes(y.email.toLowerCase()))) await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note} | BOUNCED ${today}` });
-      if (bounced.length) toast(`${bounced.length} bounced email${bounced.length > 1 ? 's' : ''} moved to Needs review.`, 5000);
-      for (const x of sent.filter((y) => got.includes(y.email.toLowerCase()))) { const to = lastTouch(x)?.by || S.user.email; await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: 'رد', note: `${x.note} | Replied to ${to} on ${today}` }); }
-      if (!bounced.length) toast(got.length ? `${got.length} new repl${got.length === 1 ? 'y' : 'ies'} found.` : 'No replies yet.');
-      if (got.length || bounced.length) sync(true);
-    } catch (err) { toast(err.message); }
-  }
+  if (a === 'replies') checkReplies(false);
 });
 
 W.onUpdateReady((v) => { S.update = v; render(); });
