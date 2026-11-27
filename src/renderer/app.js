@@ -866,6 +866,7 @@ function render() {
   const viewKey = (S.splash ? 's' : '') + (S.user ? S.view + ':' + (S.pid || '') + ':' + S.ptab : 'login') + (S.loading && !S.tabs ? ':load' : '');
   $app.innerHTML = html;
   if (viewKey !== render.last) { $app.classList.remove('enter'); void $app.offsetWidth; $app.classList.add('enter'); countUp(); render.last = viewKey; }
+  if (S.scrollTo) { const r = [...document.querySelectorAll('[data-contact]')].find((e) => e.dataset.contact === S.scrollTo); if (r) r.scrollIntoView({ block: 'center' }); S.scrollTo = null; }
   if (focusId) { const el = document.getElementById(focusId); if (el) { el.focus(); try { el.setSelectionRange(caret, caret); } catch {} } }
 }
 
@@ -902,7 +903,7 @@ $app.addEventListener('click', async (e) => {
   if (d.goto) { const [pid, email] = d.goto.split('|'); S.pid = pid; S.view = 'project'; S.country = PROJECTS.find((p) => p.id === pid).c; S.active = email; S.ptab = 'contacts'; return render(); }
   if (d.side) { S.side = d.side; S.sel.clear(); S.active = null; return render(); }
   if (d.ptab) { S.ptab = d.ptab; return render(); }
-  if (d.open) { const x = contactsOf(PROJECTS.find((p) => p.id === S.pid)).find((y) => y.email === d.open); S.side = x.sponsor ? 'sponsor' : 'participant'; S.active = d.open; S.ptab = 'contacts'; return render(); }
+  if (d.open) { const x = contactsOf(PROJECTS.find((p) => p.id === S.pid)).find((y) => y.email === d.open); S.side = x.sponsor ? 'sponsor' : 'participant'; S.active = d.open; S.ptab = 'contacts'; S.q = ''; S.onlyNew = false; S.scrollTo = d.open; return render(); }
   if (d.contact) { S.active = d.contact; return render(); }
   if (d.status) {
     const x = contactsOf(PROJECTS.find((p) => p.id === S.pid)).find((y) => y.email === S.active) || filtered(PROJECTS.find((p) => p.id === S.pid))[0];
