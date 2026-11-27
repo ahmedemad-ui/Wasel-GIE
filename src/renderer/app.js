@@ -6,15 +6,15 @@ const $app = document.getElementById('app');
 // ---------- config ----------
 const PROJECTS = [
   { id: 'spna', name: 'SeaPerch North Africa', tab: 'SeaPerch North Africa', c: 'EG', logo: 'assets/logos/spna.png', hint: 'Students build and pilot their own underwater robots, then compete in a regional final.', highlight: "An official qualifier for the International SeaPerch Challenge in the USA", stats: [["8th", "edition"], ["35", "teams in 2026"], ["USA", "international final"]] },
-  { id: 'gr', name: 'Ground Robotics', tab: 'Ground Robotics', c: 'EG', hint: 'School teams design and program ground robots to clear real-world challenge courses.', highlight: "Delivered alongside Egypt's Ministry of Education, with IEEE RAS as technical partner", stats: [["8th", "edition"], ["80", "participants"]] },
+  { id: 'gr', name: 'Ground Robotics', tab: 'Ground Robotics', c: 'EG', logo: 'assets/logos/gr.png', hint: 'School teams design and program ground robots to clear real-world challenge courses.', highlight: "Delivered alongside Egypt's Ministry of Education, with IEEE RAS as technical partner", stats: [["8th", "edition"], ["80", "participants"]] },
   { id: 'afc', name: 'Arab FinTech Challenge', tab: 'Arab FinTech', c: 'EG', logo: 'assets/logos/afc.png', hint: 'Young innovators pitch fintech solutions to banks, investors and regulators.', highlight: "Featuring Egypt's top teams from the Central Bank of Egypt's FinTech Got Talent", stats: [["4", "editions"], ["5+", "countries in each final"]] },
-  { id: 'dt', name: 'Deep Tech Geeks', tab: 'Deep Tech Geeks', c: 'EG', hint: 'A builder program for students working on hard-tech ideas: hardware, biotech, advanced computing.', highlight: "Delivered with the support of ASRT, the Ministry of Education and Misr El Kheir Foundation", stats: [["2026", "Egypt edition"], ["6", "deep-tech tracks"]] },
-  { id: 'aiiot', name: 'Egypt AI & IoT', tab: 'Egypt AI & IoT', c: 'EG', hint: 'Hands-on competition where teams ship connected, AI-powered prototypes.', highlight: "Egypt's path to the Arab AI & IoT Challenge, held with IEEE across 12+ countries", stats: [["10th", "edition"], ["750+", "projects registered"], ["27", "countries in the network"]] },
+  { id: 'dt', name: 'Deep Tech Geeks', tab: 'Deep Tech Geeks', c: 'EG', logo: 'assets/logos/dt.png', hint: 'A builder program for students working on hard-tech ideas: hardware, biotech, advanced computing.', highlight: "Delivered with the support of ASRT, the Ministry of Education and Misr El Kheir Foundation", stats: [["2026", "Egypt edition"], ["6", "deep-tech tracks"]] },
+  { id: 'aiiot', name: 'Egypt AI & IoT', tab: 'Egypt AI & IoT', c: 'EG', logo: 'assets/logos/aiiot.png', hint: 'Hands-on competition where teams ship connected, AI-powered prototypes.', highlight: "Egypt's path to the Arab AI & IoT Challenge, held with IEEE across 12+ countries", stats: [["10th", "edition"], ["750+", "projects registered"], ["27", "countries in the network"]] },
   { id: 'fanni', name: 'Fanni Mobtaker', tab: 'فني مبتكر', c: 'EG', logo: 'assets/logos/fanni.jpg', hint: 'Technical and vocational students turn practical skills into working inventions.', highlight: "Delivered with the support of the Ministry of Education and Technical Education", stats: [["6th", "edition"], ["2020", "running since"]] },
   { id: 'safe', name: 'Safe AI Cup', tab: 'Safe AI Cup', c: 'AE', logo: 'assets/logos/safe.png', hint: 'Students build AI that is useful and responsible, judged on safety as much as performance.', highlight: "Delivered alongside the UAE Cyber Security Council", stats: [["1st", "edition, 2026"], ["UAE", "schools and universities"]] },
   { id: 'nasa', name: 'NASA Space Apps UAE', tab: 'NASA Space Apps UAE', c: 'AE', hint: "The UAE edition of NASA's global hackathon, solving challenges with open space data.", highlight: "The UAE and Oman edition of NASA's global hackathon", stats: [["7", "local hackathons"], ["2", "countries"]] },
   { id: 'hack', name: 'UAE Hackathon', tab: 'UAE Hackathon', c: 'AE', logo: 'assets/logos/hack.jpg', hint: 'A fast-paced hackathon where teams prototype solutions to national challenges.', highlight: "A national hackathon built on the UAE's open government data", stats: [["9th", "edition"], ["18,000+", "participants since 2018"]] },
-  { id: 'spwa', name: 'SeaPerch West Asia', tab: 'SeaPerch West Asia', c: 'AE', logo: 'assets/logos/spwa.jpg', hint: 'The underwater robotics program for schools across West Asia, ending in a live pool final.', highlight: "An official qualifier for the International SeaPerch Challenge in the USA", stats: [["6th", "edition"], ["USA", "international final"]] },
+  { id: 'spwa', name: 'SeaPerch West Asia', tab: 'SeaPerch West Asia', c: 'AE', logo: 'assets/logos/spwa.png', hint: 'The underwater robotics program for schools across West Asia, ending in a live pool final.', highlight: "An official qualifier for the International SeaPerch Challenge in the USA", stats: [["6th", "edition"], ["USA", "international final"]] },
 ];
 // Each project has its own color, used for accents across its pages
 const PCOLOR = { spna: '#0E7C9B', gr: '#C2621A', afc: '#1E8E5A', dt: '#6B4FBB', aiiot: '#2E58A6', fanni: '#B8862B', safe: '#3A6FD8', nasa: '#25358C', hack: '#C23B5A', spwa: '#1F7A8C' };
@@ -159,10 +159,12 @@ function footer() {
 <span style="display:flex;align-items:center;gap:10px"><span class="led ${S.loading ? 'busy' : ''}" style="width:6px;height:6px"></span>${S.loading ? 'SYNCING' : 'ONLINE'} · ${fmtNum(S.tabs ? all().length : 0)} CONTACTS · SENT TODAY ${S.settings.sentToday || 0}/${S.settings.dailyLimit || 40}</span>
 <span>WASEL GIE v${esc(S.settings.version || '')} · ${CREDIT.toUpperCase()}</span></footer>`;
 }
+// One look for every project mark: a white tile, the official logo (or the name), a strip in the project's colour.
 function logo(p, size) {
-  if (p.logo) return `<div style="width:${size}px;height:${size}px;border-radius:12px;background:#fff;border:1px solid #E3E6E7;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0"><img src="${p.logo}" alt="" style="max-width:86%;max-height:86%;object-fit:contain"></div>`;
-  const e = A.emblems[p.id];
-  return `<div style="width:${size}px;height:${size}px;border-radius:12px;background:radial-gradient(circle at 30% 25%,#2A3438,#151B1D);display:flex;align-items:center;justify-content:center;flex-shrink:0"><svg width="${Math.round(size * 0.8)}" height="${Math.round(size * 0.8)}" viewBox="0 0 64 64" fill="none" stroke="#D9DEE0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><style>.acc{stroke:#E0A940}</style>${e || ''}</svg></div>`;
+  const c = PCOLOR[p.id] || '#0E7C9B';
+  const inner = p.logo ? `<img src="${p.logo}" alt="${esc(p.name)}" style="max-width:84%;max-height:${size > 60 ? 62 : 70}%;object-fit:contain">`
+    : `<span class="sg" style="font-weight:700;font-size:${Math.max(8, Math.round(size * 0.15))}px;line-height:1.05;color:${c};text-align:center;padding:0 6%">${esc(p.name)}</span>`;
+  return `<div title="${esc(p.name)}" style="width:${size}px;height:${size}px;border-radius:${Math.round(size * 0.2)}px;background:#fff;border:1px solid #E3E6E7;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;position:relative;box-sizing:border-box">${inner}<span style="position:absolute;left:0;right:0;bottom:0;height:${Math.max(2, Math.round(size * 0.06))}px;background:${c}"></span></div>`;
 }
 function toast(msg, ms = 3500) { const t = document.getElementById('toast'); t.innerHTML = `<span style="display:flex;align-items:center;gap:10px"><span class="led" style="width:7px;height:7px;flex-shrink:0"></span><span></span></span>`; t.querySelector('span span:last-child').textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms); }
 const fmtNum = (n) => n.toLocaleString('en-US');
@@ -264,21 +266,13 @@ ${S.update ? `<button class="btn btn-d" style="height:32px;font-size:13px;backgr
 // Every 2 seconds a signal runs from the hub to one project, which lights up and shows its name.
 function projectNetwork() {
   const W2 = 560, H2 = 370, cx = 280, cy = 175, n = PROJECTS.length, step = 2, cycle = n * step;
-  const nodes = PROJECTS.map((p, i) => { const ang = (i / n) * Math.PI * 2 - Math.PI / 2; return { p, i, x: cx + Math.cos(ang) * 220, y: cy + Math.sin(ang) * 128 }; });
+  const nodes = PROJECTS.map((p, i) => { const ang = (i / n) * Math.PI * 2 - Math.PI / 2; return { p, i, x: cx + Math.cos(ang) * 222, y: cy + Math.sin(ang) * 130 }; });
   const links = nodes.map(({ p, i, x, y }) => `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#2A3639" stroke-width="1.2"/>
 <line class="pnsig" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${PCOLOR[p.id]}" stroke-width="2.2" stroke-linecap="round" pathLength="100" style="animation-delay:${i * step}s;animation-duration:${cycle}s"/>`).join('');
-  const dots = nodes.map(({ p, i, x, y }) => {
-    const c = PCOLOR[p.id]; const below = y >= cy - 10;
-    const label = p.name.length > 20 ? p.name.replace(' Challenge', '').replace('North Africa', 'N. Africa') : p.name;
-    return `<g transform="translate(${x} ${y})">
-<circle class="pnring" r="31" fill="none" stroke="${c}" stroke-width="2" style="animation-delay:${i * step}s;animation-duration:${cycle}s"/>
-<circle r="24" fill="#1B2326" stroke="${c}" stroke-width="1.6"/><circle class="pnfill" r="24" fill="${c}" style="animation-delay:${i * step}s;animation-duration:${cycle}s"/>
-<g transform="translate(-12 -12)" fill="none" stroke="#EEF2F3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${A.icons[p.id]}</g>
-<text class="pnlabel" y="${below ? 46 : -36}" text-anchor="middle" style="animation-delay:${i * step}s;animation-duration:${cycle}s">${esc(label)}</text></g>`;
-  }).join('');
-  return `<svg width="100%" height="100%" viewBox="0 0 ${W2} ${H2}" aria-hidden="true">${links}
-<circle cx="${cx}" cy="${cy}" r="44" fill="none" stroke="#E0A940" stroke-opacity=".18" class="hub-ring"/>
-<g transform="translate(${cx - 28} ${cy - 28})">${logoMark(56)}</g>${dots}</svg>`;
+  const tiles = nodes.map(({ p, i, x, y }) => `<div class="pntile" style="position:absolute;left:${(x / W2) * 100}%;top:${(y / H2) * 100}%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;animation-delay:${i * step}s;animation-duration:${cycle}s">${logo(p, 52)}<span class="pnname" style="font-size:10.5px;color:#9AA3A6;white-space:nowrap">${esc(p.name.replace(' Challenge', ''))}</span></div>`).join('');
+  return `<div style="position:relative;width:100%;height:100%"><svg width="100%" height="100%" viewBox="0 0 ${W2} ${H2}" preserveAspectRatio="none" aria-hidden="true" style="position:absolute;inset:0">${links}
+<circle cx="${cx}" cy="${cy}" r="44" fill="none" stroke="#E0A940" stroke-opacity=".18" class="hub-ring"/></svg>
+<div style="position:absolute;left:50%;top:${(cy / H2) * 100}%;transform:translate(-50%,-50%)">${logoMark(56)}</div>${tiles}</div>`;
 }
 function vLogin() {
   const caps = CAPTIONS.map((c) => `<div class="cap sg" style="font-size:44px;line-height:1.08;font-weight:700;letter-spacing:-1.4px;max-width:560px">${esc(c)}</div>`).join('');
@@ -766,13 +760,22 @@ function vWelcome() {
 <button class="btn wl" data-action="welcomed" style="animation-delay:1.4s;height:50px;padding:0 28px;font-size:15px;background:#E0A940;color:#151B1D;border:none;margin-top:6px">Get started →</button>
 <div class="mono wl" style="animation-delay:1.6s;font-size:11px;letter-spacing:2.5px;color:#7E898C">DEVELOPED BY <span style="color:#E0A940">AHMED EMAD</span></div></div></div>`;
 }
+// Opening: the projects fly in and gather round the W, with real loading progress underneath.
 function vSplash() {
-  return `<div style="flex:1;background:#151B1D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;position:relative;overflow:hidden">
-<svg width="100%" height="100%" style="position:absolute;inset:0;opacity:.45" aria-hidden="true"><defs><pattern id="sd" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#2C3639"/></pattern></defs><rect width="100%" height="100%" fill="url(#sd)"/></svg>
-<div style="position:relative;display:flex;align-items:center;gap:14px">${logoMark(64)}${wordmark(44, '#fff', true)}</div>
-<div style="position:relative;width:200px;height:3px;background:#2C3639;border-radius:2px;overflow:hidden"><div class="bar" style="background:#E0A940"></div></div>
-<div style="position:relative;font-size:15px;color:#7E898C;letter-spacing:.5px" dir="rtl">وَاصِل · بنوصّلك بالشخص الصح</div>
-<div class="mono" style="position:relative;font-size:12px;letter-spacing:2px;color:#9AA3A6">DEVELOPED BY <span style="color:#E0A940">AHMED EMAD</span></div></div>`;
+  const n = PROJECTS.length;
+  const tiles = PROJECTS.map((p, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; const ex = Math.cos(a), ey = Math.sin(a);
+    return `<div class="sptile" style="--ex:${(ex * 560).toFixed(0)}px;--ey:${(ey * 340).toFixed(0)}px;--x:${(ex * 230).toFixed(0)}px;--y:${(ey * 175).toFixed(0)}px;animation-delay:${(i * 0.06).toFixed(2)}s">${logo(p, 64)}<span>${esc(p.name.replace(' Challenge', ''))}</span></div>`; }).join('');
+  const lines = PROJECTS.map((p, i) => { const a = -Math.PI / 2 + (i * 2 * Math.PI) / n; return `<line x1="300" y1="220" x2="${(300 + Math.cos(a) * 190).toFixed(0)}" y2="${(220 + Math.sin(a) * 145).toFixed(0)}" stroke="${PCOLOR[p.id]}" stroke-width="1.6" stroke-dasharray="3 6" class="spline" style="animation-delay:${(1.1 + i * 0.05).toFixed(2)}s"/>`; }).join('');
+  return `<div style="flex:1;background:radial-gradient(circle at 50% 42%,#1F282B,#121718 70%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden">
+<div style="position:relative;width:600px;height:440px">
+<svg width="600" height="440" style="position:absolute;inset:0" aria-hidden="true">${lines}</svg>
+<div class="sphub" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)">${logoMark(96)}</div>
+<div style="position:absolute;left:50%;top:50%">${tiles}</div></div>
+<div class="spname" style="display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:6px">${wordmark(42, '#fff')}
+<div style="font-size:15px;color:#9AA3A6" dir="rtl">وَاصِل · بنوصّلك بالشخص الصح</div>
+<div style="width:220px;height:3px;background:#2C3639;border-radius:2px;overflow:hidden;margin-top:6px"><div class="bar" style="background:#E0A940"></div></div>
+<div class="mono" style="font-size:11.5px;color:#7E898C;letter-spacing:1px">${S.user ? 'Loading ' + n + ' projects…' : 'Starting…'}</div></div>
+<div class="mono" style="position:absolute;bottom:26px;font-size:12px;letter-spacing:2px;color:#9AA3A6">DEVELOPED BY <span style="color:#E0A940">AHMED EMAD</span></div></div>`;
 }
 // Numbers count up when a screen opens
 function countUp() {

@@ -221,3 +221,14 @@ details summary{list-style:none}details summary::before{content:'▸ ';}details[
 
 .pj{border-bottom:1px dashed #9DB4DE;background:#F3F7FD;border-radius:3px;padding:0 2px;cursor:default}
 .stat.locked{opacity:.45}.stat.locked:hover{transform:none}
+/* Splash: tiles fly in from the edges and settle round the W */
+.sptile{position:absolute;display:flex;flex-direction:column;align-items:center;gap:6px;transform:translate(calc(var(--x) - 50%),calc(var(--y) - 50%));animation:spin-tile 1.3s cubic-bezier(.2,.8,.2,1) both}
+.sptile > span{font-size:10.5px;color:#9AA3A6;white-space:nowrap;font-family:Inter,sans-serif}
+@keyframes spin-tile{from{opacity:0;transform:translate(calc(var(--ex) - 50%),calc(var(--ey) - 50%)) scale(1.15)}to{opacity:1}}
+.sphub{animation:sphub .9s .9s ease both}@keyframes sphub{from{opacity:.25;transform:translate(-50%,-50%) scale(.8)}}
+.spline{animation:spline .6s ease both}@keyframes spline{from{opacity:0}}
+.spname{animation:spname .7s 1.4s ease both}@keyframes spname{from{opacity:0;transform:translateY(8px)}}
+/* Login network: the active project lights up */
+.pntile{animation-name:pntile;animation-iteration-count:infinite;animation-timing-function:ease}
+@keyframes pntile{0%,12%{transform:translate(-50%,-50%) scale(1.12)}16%,100%{transform:translate(-50%,-50%) scale(1)}}
+.pntile .pnname{transition:color .3s}
