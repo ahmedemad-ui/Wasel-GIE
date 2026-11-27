@@ -84,13 +84,14 @@ const EXT = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke=
 const GENERIC_MAIL = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'live.com'];
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
 const favicon = (domain, size = 32) => `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=${size}`;
+const coLogo = (domain) => `https://icons.duckduckgo.com/ip3/${encodeURIComponent(domain)}.ico`;
 // Company logo from the email domain (falls back to initials if the image fails)
 function orgLogo(email, org, size = 28) {
   const d = (email.split('@')[1] || '').toLowerCase();
   const ini = esc((org || '?').trim().slice(0, 2).toUpperCase());
   const box = `width:${size}px;height:${size}px;border-radius:7px;flex-shrink:0;border:1px solid #E3E6E7;background:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden`;
   if (!d || GENERIC_MAIL.includes(d)) return `<span class="mono" style="${box};font-size:${Math.round(size * 0.36)}px;font-weight:600;color:#6B7477">${ini}</span>`;
-  return `<span style="${box}"><img class="flogo" data-ini="${ini}" src="${favicon(d, 64)}" alt="" style="width:70%;height:70%;object-fit:contain"></span>`;
+  return `<span style="${box}"><img class="flogo" data-ini="${ini}" src="${coLogo(d)}" alt="" style="width:70%;height:70%;object-fit:contain"></span>`;
 }
 // A link button that shows the brand of the site it opens
 function linkBtn(url, label) {
@@ -100,6 +101,13 @@ function linkBtn(url, label) {
   return `<a class="btn btn-s" href="${esc(url)}" target="_blank" title="${esc(url)}" style="gap:8px">${icon}<span>${esc(label || (isLi ? 'LinkedIn' : h))}</span><span style="color:#6B7477;display:flex">${EXT}</span></a>`;
 }
 const CREDIT = 'Developed by Ahmed Emad';
+// Row of overlapping sponsor company logos
+function logoStrip(list, n = 6, size = 26) {
+  const seen = new Set(); const pick = [];
+  for (const x of list) { const d = (x.email.split('@')[1] || '').toLowerCase(); if (!x.sponsor || x.bounced || !d || GENERIC_MAIL.includes(d) || seen.has(d)) continue; seen.add(d); pick.push(x); if (pick.length >= n) break; }
+  const more = Math.max(0, new Set(list.filter((x) => x.sponsor).map((x) => x.org)).size - pick.length);
+  return `<span class="strip" style="display:flex;align-items:center">${pick.map((x, i) => `<span title="${esc(x.org)}" style="margin-left:${i ? -8 : 0}px;border-radius:8px;box-shadow:0 0 0 2px #fff;display:flex">${orgLogo(x.email, x.org, size)}</span>`).join('')}${more ? `<span class="mono" style="margin-left:6px;font-size:11px;color:#6B7477">+${more}</span>` : ''}</span>`;
+}
 // Small line-drawn robot used for empty and loading states.
 function robot(size = 96, mood = 'idle') {
   const eye = mood === 'scan' ? '<rect class="eye" x="23" y="30" width="18" height="3" rx="1.5" fill="#E0A940"/>' : '<circle cx="26" cy="31" r="2.4" fill="#E0A940"/><circle cx="38" cy="31" r="2.4" fill="#E0A940"/>';
@@ -210,7 +218,7 @@ function projectNetwork() {
   const nodes = ids.map((id, i) => { const ang = (i / ids.length) * Math.PI * 2 - Math.PI / 2; const r = i % 2 ? 128 : 150; return { id, x: cx + Math.cos(ang) * r * 1.55, y: cy + Math.sin(ang) * r * 0.95 }; });
   const links = nodes.map((n, i) => `<line x1="${cx}" y1="${cy}" x2="${n.x}" y2="${n.y}" stroke="#2C3A3E" stroke-width="1"/><line class="pulse-line" style="animation-delay:${(i * 0.45).toFixed(2)}s" x1="${cx}" y1="${cy}" x2="${n.x}" y2="${n.y}" stroke="${i % 3 === 0 ? '#E0A940' : '#5E8FD6'}" stroke-width="1.4"/>`).join('');
   const ring = nodes.map((n, i) => { const m = nodes[(i + 1) % nodes.length]; return `<line x1="${n.x}" y1="${n.y}" x2="${m.x}" y2="${m.y}" stroke="#232E31" stroke-width="1" stroke-dasharray="2 5"/>`; }).join('');
-  const dots = nodes.map((n) => `<g transform="translate(${n.x - 17} ${n.y - 17})"><rect width="34" height="34" rx="9" fill="#1B2326" stroke="#2F3B3F"/><g transform="translate(7 7) scale(0.84)" fill="none" stroke="#C9D1D3" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${A.icons[n.id]}</g></g>`).join('');
+  const dots = nodes.map((n) => { const p = PROJECTS.find((q) => q.id === n.id); const inner = p.logo ? `<rect x="3" y="3" width="36" height="36" rx="9" fill="#fff"/><image href="${p.logo}" x="6" y="6" width="30" height="30" preserveAspectRatio="xMidYMid meet"/>` : `<g transform="translate(5 5) scale(.5)" fill="none" stroke="#E6ECEE" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${A.emblems[n.id] || ''}</g>`; return `<g transform="translate(${n.x - 21} ${n.y - 21})" class="pnode"><title>${esc(p.name)}</title><rect width="42" height="42" rx="11" fill="#1B2326" stroke="#3A484C"/>${inner}</g>`; }).join('');
   return `<svg width="${W2}" height="${H2}" viewBox="0 0 ${W2} ${H2}" aria-hidden="true">${ring}${links}${dots}
 <circle cx="${cx}" cy="${cy}" r="30" fill="#232C2F" stroke="#E0A940" stroke-opacity=".5"/><circle cx="${cx}" cy="${cy}" r="42" fill="none" stroke="#E0A940" stroke-opacity=".15" class="hub-ring"/>
 <g transform="translate(${cx - 13} ${cy - 13}) scale(1.08)" fill="none" stroke="#E0A940" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l4 10 4-8 4 8 4-10"/></g></svg>`;
@@ -219,7 +227,7 @@ function vLogin() {
   const caps = CAPTIONS.map((c) => `<div class="cap sg" style="font-size:50px;line-height:1.08;font-weight:700;letter-spacing:-1.4px;max-width:560px">${esc(c)}</div>`).join('');
   const google = '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.2-2 3.4-5 3.4-8.5z"/><path fill="#34A853" d="M12 23.5c3.1 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.8v3a11.5 11.5 0 0 0 10.2 6.3z"/><path fill="#FBBC05" d="M5.6 14.2a6.9 6.9 0 0 1 0-4.4v-3H1.8a11.5 11.5 0 0 0 0 10.4z"/><path fill="#EA4335" d="M12 4.8c1.7 0 3.2.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.8 6.8l3.8 3C6.5 6.9 9 4.8 12 4.8z"/></svg>';
   return `<div style="flex:1;display:flex;overflow:hidden;background:#fff">
-<section style="width:54%;background:#151B1D;color:#fff;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:52px 60px">
+<section style="width:54%;background:#151B1D;color:#fff;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:52px 60px 26px">
 <svg width="100%" height="100%" style="position:absolute;inset:0;opacity:.5" aria-hidden="true"><defs><pattern id="d" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#2C3639"/></pattern></defs><rect width="100%" height="100%" fill="url(#d)"/>
 <path class="trace" d="M0 610 H300 V500 H540 V360 H900" stroke="#2E58A6" stroke-width="1.5" fill="none"/><path class="trace" d="M0 680 H220 V580 H470 V450 H900" stroke="#E0A940" stroke-width="1.2" fill="none"/></svg>
 <div style="position:absolute;right:-90px;bottom:-10px;transform:scale(.82);transform-origin:right bottom;opacity:.6">${projectNetwork()}</div>
@@ -239,7 +247,7 @@ function vLogin() {
 <button class="btn btn-s" style="height:52px;font-size:15px;border-radius:12px" data-action="signin" ${S.loading ? 'disabled' : ''}>${google}${S.loading ? 'Waiting for Google…' : 'Continue with Google'}</button>
 <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#6B7477;border-top:1px solid #EEF0F0;padding-top:18px">
 <span style="display:flex;align-items:center;gap:8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7477" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Only <span class="mono" style="color:#1E2426">@gie.xyz</span></span>
-<span style="display:flex;gap:6px">${['spna', 'gr', 'aiiot', 'nasa', 'afc'].map((id) => `<span style="width:24px;height:24px;border-radius:6px;background:#F4F5F5;border:1px solid #E3E6E7;display:flex;align-items:center;justify-content:center">${icon(id, 14, '#4B5457')}</span>`).join('')}</span></div>
+<span style="display:flex;align-items:center;gap:6px;font-size:12px;color:#6B7477">${ic('shield', 14, '#1F6B3A')}Secured by Google Workspace</span></div>
 </div></section></div>`;
 }
 
@@ -278,6 +286,7 @@ function vProjects() {
 <div style="display:flex;justify-content:space-between;align-items:flex-start">${logo(p, 60)}
 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><span style="display:flex;align-items:center;gap:6px">${nw ? `<span class="new">+${nw} NEW</span>` : ''}${flag(c, 22, 15)}</span><span style="width:32px;height:32px;border-radius:8px;background:#EEF3FB;display:flex;align-items:center;justify-content:center">${icon(p.id)}</span></div></div>
 <div><div class="sg" style="font-size:20px;font-weight:700">${esc(p.name)}</div><p style="margin:6px 0 0;font-size:13.5px;line-height:1.55;color:#4B5457;min-height:42px">${esc(p.hint)}</p></div>
+${S.tabs ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span class="label" style="font-size:10px">Sponsor leads</span>${logoStrip(list, 6, 26)}</div>` : ''}
 <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px dashed #E3E6E7;padding-top:12px"><span style="font-size:13px;color:#4B5457"><span class="mono" style="color:#1E2426;font-weight:600">${S.tabs ? list.length : '—'}</span> contacts</span>
 <span style="font-size:12px;color:#4B5457"><span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => x.sponsor).length}</span> sponsors · <span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => !x.sponsor).length}</span> participants</span></div></div>`;
   }).join('');
@@ -311,14 +320,14 @@ function vProject() {
 <div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors · ${list.filter((x) => x.sponsor).length}</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants · ${list.filter((x) => !x.sponsor).length}</button></div>
 <div style="display:flex;gap:8px;align-items:center"><button class="btn btn-s" style="height:34px;font-size:13px;${S.onlyNew ? 'background:#FBF3E2;border-color:#E0A940' : ''}" data-action="onlynew">New only</button>
 <input id="q" class="input" style="height:34px;width:220px" placeholder="Search name, company, email" value="${esc(S.q)}"></div></div>
-<div class="label" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:10px 18px;border-bottom:1px solid #EEF0F0;font-size:10.5px"><input type="checkbox" data-action="selall" ${rows.length && rows.every((x) => S.sel.has(x.email)) ? 'checked' : ''}><span>Name</span><span>Organization</span><span>Email</span><span>Outreach</span></div>
+<div class="label trow" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:10px 18px;border-bottom:1px solid #EEF0F0;font-size:10.5px"><input type="checkbox" data-action="selall" ${rows.length && rows.every((x) => S.sel.has(x.email)) ? 'checked' : ''}><span>Name</span><span class="c-org">Organization</span><span>Email</span><span>Outreach</span></div>
 <div class="scroll" style="flex:1">${rows.map((x) => {
     const st = statusOf(x.status);
-    return `<div class="row ${S.sel.has(x.email) ? 'sel' : ''} ${active && active.email === x.email ? 'active' : ''}" data-contact="${esc(x.email)}" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:11px 18px;align-items:center;font-size:13px;border-bottom:1px solid #F1F3F3">
+    return `<div class="row trow ${S.sel.has(x.email) ? 'sel' : ''} ${active && active.email === x.email ? 'active' : ''}" data-contact="${esc(x.email)}" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:11px 18px;align-items:center;font-size:13px;border-bottom:1px solid #F1F3F3">
 <input type="checkbox" data-pick="${esc(x.email)}" ${S.sel.has(x.email) ? 'checked' : ''}>
-<div style="min-width:0"><div style="font-weight:600;display:flex;align-items:center;gap:8px">${esc(x.name || x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.role)}</div></div>
-<span style="display:flex;align-items:center;gap:10px;min-width:0">${orgLogo(x.email, x.org, 26)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.org)}</span></span>
-<span style="display:flex;align-items:flex-start;gap:8px;min-width:0"><span style="margin-top:2px">${CHECK}</span><span style="min-width:0"><span class="mono" style="font-size:12px;overflow-wrap:anywhere;display:block">${esc(x.email)}</span>${x.date ? `<span style="font-size:11px;color:#6B7477">Updated ${fmtDate(x.date)}${x.via ? ' · ' + esc(x.via) : ''}</span>` : ''}</span></span>
+<div style="min-width:0"><div style="font-weight:600;display:flex;align-items:center;gap:8px">${esc(x.name || x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.role)}</div><div class="org-inline" style="font-size:12px;color:#1E2426;font-weight:500">${esc(x.org)}</div></div>
+<span class="c-org" style="display:flex;align-items:center;gap:10px;min-width:0">${orgLogo(x.email, x.org, 28)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.org)}</span></span>
+<span class="c-email" style="display:flex;flex-direction:column;gap:5px;min-width:0"><span class="mono" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.email)}">${esc(x.email)}</span>${x.date ? `<span class="upd" title="Email checked ${fmtDate(x.date)}${x.via ? ' with ' + esc(x.via) : ''}">${CHECK.replace(/14/g, '11')}<span>${x.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>${x.via ? `<span class="sep"></span><span>${esc(x.via)}</span>` : ''}</span>` : ''}</span>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start"><span class="chip" style="color:${st.c};background:${st.b};display:flex;align-items:center;gap:4px">${ic(STATUS_IC[x.status] || 'clock', 11)}${st.en}</span>${followUpDue(x) ? `<span style="font-size:11px;color:#A86A00;display:flex;align-items:center;gap:4px">${ic('clock', 11)}Follow-up due</span>` : ''}</div>
 <button class="quick" data-action="composeone" data-email="${esc(x.email)}" title="Email ${esc(firstName(x.name) || x.org)}">${ic('send', 14)}</button></div></div>`;
   }).join('') || (S.ptab === 'review' ? emptyState('Nothing to review', 'No bounced emails. When Gmail reports a bounce, the contact moves here automatically.') : emptyState('No contacts match', 'Try another search, or turn off "New only".'))}</div>
@@ -408,7 +417,7 @@ function vPipeline(p, list) {
   const col = ([t, c, d, items]) => `<section class="card scroll" style="padding:18px;display:flex;flex-direction:column;min-height:0">
 <div style="display:flex;justify-content:space-between"><span style="display:flex;align-items:center;gap:8px"><span style="width:10px;height:10px;border-radius:3px;background:${c}"></span><span class="sg" style="font-size:18px;font-weight:700">${t}</span></span><span class="mono" style="font-size:12px;color:#6B7477">${String(items.length).padStart(2, '0')}</span></div>
 <p style="margin:6px 0 8px;font-size:12.5px;color:#4B5457">${d}</p>${t === 'Follow up' && items.some(followUpDue) ? `<button class="btn btn-s" style="height:32px;font-size:12.5px;margin-bottom:6px;border-color:#EBD9B0;color:#7A4B00" data-action="followupall">${ic('send', 13)}Follow up all due (${items.filter(followUpDue).length})</button>` : ''}
-${items.slice(0, 40).map((x) => `<div class="row" data-open="${esc(x.email)}" style="padding:10px 0;border-bottom:1px solid #F1F3F3"><div style="font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center">${esc(x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}${t === 'Follow up' && followUpDue(x) ? '<span class="chip" style="background:#FBEED5;color:#7A4B00">due</span>' : ''}</div><div style="font-size:12px;color:#6B7477;margin-top:2px">${esc(x.name)} · ${esc(x.role)}</div></div>`).join('') || emptyState('Nothing here yet', t === 'Warm' ? 'Replies will show up here after you click "Check replies".' : 'All clear for now.')}</section>`;
+${items.slice(0, 40).map((x) => `<div class="row" data-open="${esc(x.email)}" style="padding:10px 0;border-bottom:1px solid #F1F3F3;display:flex;gap:10px;align-items:flex-start">${orgLogo(x.email, x.org, 30)}<div style="min-width:0;flex:1"><div style="font-size:14px;font-weight:600;display:flex;gap:8px;align-items:center">${esc(x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}${t === 'Follow up' && followUpDue(x) ? '<span class="chip" style="background:#FBEED5;color:#7A4B00">due</span>' : ''}</div><div style="font-size:12px;color:#6B7477;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)} · ${esc(x.role)}</div></div></div>`).join('') || emptyState('Nothing here yet', t === 'Warm' ? 'Replies will show up here after you click "Check replies".' : 'All clear for now.')}</section>`;
   return `<div style="display:grid;grid-template-columns:1fr 1fr 1fr 280px;gap:16px;flex:1;min-height:0">${groups.map(col).join('')}
 <aside class="card" style="padding:18px;display:flex;flex-direction:column;gap:8px"><span class="label">Companies with 2+ contacts</span>
 <p style="margin:0 0 6px;font-size:12.5px;color:#4B5457;line-height:1.5">Email one person first so the company doesn't get several cold emails.</p>
@@ -425,7 +434,7 @@ function vDashboard() {
   const interested = list.filter((x) => x.status === 'مهتم').length;
   const fun = [['Verified contacts', list.length], ['Emailed', sent], ['Replied', replied], ['Interested', interested]];
   const kpi = (l, v, s, c = '#1E2426') => `<div class="card brk" style="padding:18px 20px"><div class="label">${l}</div><div class="mono" style="font-size:32px;font-weight:600;margin:8px 0 4px;color:${c}">${v}</div><div style="font-size:12.5px;color:#4B5457">${s}</div></div>`;
-  const recent = list.filter((x) => x.isNew).sort((a, b) => b.date - a.date).slice(0, 7);
+  const seenR = new Set(); const recent = list.filter((x) => x.isNew && x.sponsor && !seenR.has(x.email) && seenR.add(x.email)).sort((a, b) => b.date - a.date).slice(0, 8);
   const name = firstName(S.user?.name) || '';
   const good = list.filter((x) => !x.bounced);
   const fresh = good.filter((x) => x.date && daysAgo(x.date) <= 30).length;
@@ -457,7 +466,7 @@ ${health}
 <div style="display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:16px;min-height:420px">
 <section class="card" style="padding:20px;display:flex;flex-direction:column;gap:6px"><span class="label">Contacts by project</span><div style="display:flex;flex-direction:column;justify-content:space-around;flex:1">${bars}</div></section>
 <section class="card" style="padding:20px;display:flex;flex-direction:column;gap:22px"><span class="label">Outreach funnel</span>${fun.map(([l, v]) => `<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;font-size:13px"><span>${l}</span><span class="mono" style="font-weight:600">${fmtNum(v)}</span></div><div style="height:8px;border-radius:3px;background:#F1F3F3"><div style="width:${list.length ? Math.max(1, (v / list.length) * 100) : 0}%;height:100%;border-radius:3px;background:#1E2426"></div></div></div>`).join('')}</section>
-<section class="card scroll" style="padding:20px"><span class="label">Newest contacts</span>${recent.map((x) => `<div class="row" data-goto="${x.p.id}|${esc(x.email)}" style="display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid #F1F3F3"><span class="new" style="margin-top:2px">NEW</span><div style="flex:1;font-size:13px"><div style="font-weight:500">${esc(x.name || x.org)} · ${esc(x.org)}</div><div style="color:#6B7477;font-size:12px;margin-top:2px">${esc(x.p.name)}</div></div></div>`).join('') || emptyState('No new contacts yet', 'New verified contacts added this month will show up here with a NEW badge.')}</section>
+<section class="card scroll" style="padding:20px"><span class="label">Newest contacts</span>${recent.map((x) => `<div class="row" data-goto="${x.p.id}|${esc(x.email)}" style="display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #F1F3F3">${orgLogo(x.email, x.org, 32)}<div style="flex:1;font-size:13px"><div style="font-weight:500">${esc(x.name || x.org)} · ${esc(x.org)}</div><div style="color:#6B7477;font-size:12px;margin-top:2px;display:flex;gap:6px;align-items:center"><span class="new">NEW</span>${esc(x.p.name)}</div></div></div>`).join('') || emptyState('No new contacts yet', 'New verified contacts added this month will show up here with a NEW badge.')}</section>
 </div></main></div>`;
 }
 

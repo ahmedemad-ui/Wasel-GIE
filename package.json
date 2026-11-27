@@ -1,7 +1,7 @@
 {
   "name": "wasel-gie",
   "productName": "Wasel GIE",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Wasel GIE – outreach app for GIE projects. Developed by Ahmed Emad.",
   "main": "src/main.js",
   "author": {
@@ -42,11 +42,21 @@
       "target": [
         "nsis"
       ],
-      "artifactName": "Wasel-GIE-Setup.${ext}"
+      "artifactName": "Wasel-GIE-Setup.${ext}",
+      "icon": "build/icon.png"
     },
     "nsis": {
-      "oneClick": true,
-      "perMachine": false
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Wasel GIE",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
     },
     "mac": {
       "target": [
@@ -64,7 +74,8 @@
         }
       ],
       "category": "public.app-category.business",
-      "artifactName": "Wasel-GIE-mac.${ext}"
+      "artifactName": "Wasel-GIE-mac.${ext}",
+      "icon": "build/icon.png"
     },
     "copyright": "Developed by Ahmed Emad · GIE"
   }

@@ -103,3 +103,18 @@ details summary{list-style:none}details summary::before{content:'▸ ';}details[
 .brand:hover .wword span:not(.wdot){display:inline-block;animation:wbounce .5s ease}
 .brand:hover .wword span:nth-child(2){animation-delay:.04s}.brand:hover .wword span:nth-child(3){animation-delay:.08s}.brand:hover .wword span:nth-child(4){animation-delay:.12s}.brand:hover .wword span:nth-child(5){animation-delay:.16s}
 @keyframes wbounce{40%{transform:translateY(-3px)}}
+
+/* --- email check badge + responsive table --- */
+.upd{display:inline-flex;align-items:center;gap:5px;align-self:flex-start;font-size:11px;color:#1F6B3A;background:#EEF7F1;border:1px solid #D5ECDD;border-radius:999px;padding:2px 8px 2px 6px;white-space:nowrap}
+.upd .sep{width:3px;height:3px;border-radius:50%;background:#9CC9AC}
+.org-inline{display:none}
+.pnode{transition:transform .2s}
+@media (max-width:1380px){
+  .trow{grid-template-columns:32px 1.4fr 1.5fr 150px !important}
+  .trow .c-org{display:none !important}
+  .org-inline{display:block}
+}
+@media (max-width:1180px){ aside.card{width:280px !important} }
+@media (max-height:820px){ .stat{padding:4px 6px !important;font-size:10.5px !important} }
+
+.scroll > *{flex-shrink:0}
