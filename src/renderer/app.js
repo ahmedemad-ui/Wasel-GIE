@@ -17,8 +17,8 @@ const PROJECTS = [
   { id: 'spwa', name: 'SeaPerch West Asia', tab: 'SeaPerch West Asia', c: 'AE', logo: 'assets/logos/spwa.jpg', hint: 'The underwater robotics program for schools across West Asia, ending in a live pool final.' },
 ];
 const REGION = {
-  EG: { name: 'Egypt', sub: 'Cairo · Alexandria · Hurghada', bg: '#1B1813', acc: '#D9B26A', art: A.artEG },
-  AE: { name: 'United Arab Emirates', sub: 'Abu Dhabi · Dubai · Sharjah', bg: '#0F1B17', acc: '#9FD3B4', art: A.artAE },
+  EG: { name: 'Egypt', sub: 'Cairo · Alexandria · Hurghada', bg: '#151B1D', acc: '#D9B26A', art: A.artEG },
+  AE: { name: 'United Arab Emirates', sub: 'Abu Dhabi · Dubai · Sharjah', bg: '#151B1D', acc: '#9FD3B4', art: A.artAE },
 };
 // Status values used in the sheet (column I) → English labels
 const STATUS = {
@@ -38,7 +38,45 @@ const S = { splash: true, user: null, settings: {}, tabs: null, loading: false, 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const flag = (c, w = 30, h = 20) => (c === 'EG' ? A.flagEG : A.flagAE).replace('{w}', w).replace('{h}', h);
 const icon = (pid, size = 18, color = '#2E58A6') => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${A.icons[pid] || A.icons.hack}</svg>`;
-const MARK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E0A940" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7l4 10 4-8 4 8 4-10"/></svg>';
+// Wasel mark: a "W" drawn as a route between 5 connection nodes, with a gold signal travelling along it.
+function logoMark(size = 34, dark = true) {
+  const bg = dark ? '#151B1D' : '#1E2426';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 40 40" aria-hidden="true" class="wmark">
+<rect width="40" height="40" rx="11" fill="${bg}"/><rect x=".5" y=".5" width="39" height="39" rx="10.5" fill="none" stroke="#2F3B3F"/>
+<path d="M8 13 L14 28 L20 17 L26 28 L32 13" fill="none" stroke="#3B4A4F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path class="wsig" d="M8 13 L14 28 L20 17 L26 28 L32 13" fill="none" stroke="#E0A940" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" pathLength="100"/>
+<circle class="wn n1" cx="8" cy="13" r="2.3"/><circle class="wn n2" cx="14" cy="28" r="2.3"/><circle class="wn n3" cx="20" cy="17" r="2.3"/><circle class="wn n4" cx="26" cy="28" r="2.3"/><circle class="wn n5" cx="32" cy="13" r="2.6"/></svg>`;
+}
+// "Wasel" wordmark: letters rise in one by one, gold dot pulses like a live connection.
+function wordmark(fs = 20, color = '#1E2426', animate = false) {
+  const letters = 'Wasel'.split('').map((ch, i) => `<span class="${animate ? 'wl' : ''}" style="animation-delay:${0.08 * i + 0.15}s">${ch}</span>`).join('');
+  return `<span class="sg wword" style="font-size:${fs}px;font-weight:700;letter-spacing:-.4px;color:${color};display:inline-flex;align-items:baseline">${letters}<span class="wdot" style="width:${Math.max(5, fs * 0.22)}px;height:${Math.max(5, fs * 0.22)}px;margin-left:${fs * 0.08}px"></span></span>`;
+}
+const MARK = logoMark(26);
+
+// Animated "robot fleet" scene: robots from the region's projects travel along circuit routes
+// and ping a central hub. No flags, no landmarks — the projects themselves are the identity.
+function fleetScene(ids, acc, w = 640, h = 230, seed = 1) {
+  const routes = [
+    `M-20 ${h * 0.78} H${w * 0.22} V${h * 0.5} H${w * 0.52}`,
+    `M${w + 20} ${h * 0.3} H${w * 0.78} V${h * 0.5} H${w * 0.52}`,
+    `M${w * 0.1} -20 V${h * 0.25} H${w * 0.38} V${h * 0.5} H${w * 0.52}`,
+    `M${w * 0.9} ${h + 20} V${h * 0.75} H${w * 0.66} V${h * 0.5} H${w * 0.52}`,
+    `M-20 ${h * 0.2} H${w * 0.3} V${h * 0.5} H${w * 0.52}`,
+    `M${w + 20} ${h * 0.86} H${w * 0.72} V${h * 0.5} H${w * 0.52}`,
+  ];
+  const cx = w * 0.52, cy = h * 0.5;
+  const tracks = routes.map((d) => `<path d="${d}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="1.2"/><path d="${d}" fill="none" stroke="${acc}" stroke-opacity=".22" stroke-width="1.2" stroke-dasharray="2 8"/>`).join('');
+  const bots = ids.slice(0, routes.length).map((id, i) => {
+    const dur = 7 + ((i * 1.7 + seed) % 4); const begin = -(i * 1.3);
+    return `<g><animateMotion dur="${dur}s" begin="${begin}s" repeatCount="indefinite" path="${routes[i]}" keyPoints="0;1;1" keyTimes="0;.8;1" calcMode="linear"/>
+<g transform="translate(-14 -14)"><rect width="28" height="28" rx="8" fill="#1B2326" stroke="${acc}" stroke-opacity=".55"/><g transform="translate(5 5) scale(.75)" fill="none" stroke="#E6ECEE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${A.icons[id]}</g></g>
+<circle r="2" cx="0" cy="0" fill="${acc}"><animate attributeName="r" values="2;14;2" dur="${dur}s" begin="${begin}s" keyTimes="0;.85;1" repeatCount="indefinite"/><animate attributeName="opacity" values="0;0;.0;.9;0" keyTimes="0;.7;.79;.81;1" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/></circle></g>`;
+  }).join('');
+  return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${tracks}
+<circle cx="${cx}" cy="${cy}" r="26" fill="none" stroke="${acc}" stroke-opacity=".25"><animate attributeName="r" values="22;40;22" dur="3.2s" repeatCount="indefinite"/><animate attributeName="stroke-opacity" values=".35;0;.35" dur="3.2s" repeatCount="indefinite"/></circle>
+<g transform="translate(${cx - 20} ${cy - 20})">${logoMark(40)}</g>${bots}</svg>`;
+}
 const SYNC = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>';
 const CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2FA36B" stroke-width="2.6" stroke-linecap="round" aria-label="Verified"><path d="M20 6L9 17l-5-5"/></svg>';
 const LINKEDIN = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="4" fill="#0A66C2"/><path fill="#fff" d="M7.1 9.6h2.6V18H7.1zM8.4 5.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM11.3 9.6h2.5v1.2c.4-.7 1.2-1.4 2.6-1.4 2.7 0 3.2 1.8 3.2 4.1V18H17v-4c0-1 0-2.2-1.4-2.2s-1.6 1.1-1.6 2.1V18h-2.6z"/></svg>';
@@ -151,7 +189,7 @@ function topbar(active, crumb) {
   const initials = (S.user?.name || S.user?.email || '?').split(/\s+/).map((x) => x[0]).slice(0, 2).join('').toUpperCase();
   return `<header style="height:64px;flex-shrink:0;background:#fff;border-bottom:1px solid #E3E6E7;display:flex;align-items:center;justify-content:space-between;padding:0 24px">
 <div style="display:flex;align-items:center;gap:14px;min-width:0">
-<a data-go="country" style="display:flex;align-items:center;gap:10px;color:#1E2426"><span style="width:34px;height:34px;border-radius:9px;background:#1E2426;display:flex;align-items:center;justify-content:center">${MARK}</span><span class="sg" style="font-size:20px;font-weight:700">Wasel</span></a>
+<a data-go="country" class="brand" style="display:flex;align-items:center;gap:10px;color:#1E2426">${logoMark(34)}${wordmark(20)}</a>
 <span style="color:#B5BCBE">/</span><a data-go="projects" style="color:#4B5457;font-size:14px;display:flex;align-items:center;gap:8px">${flag(c, 18, 12)}${REGION[c].name === 'United Arab Emirates' ? 'UAE' : 'Egypt'}</a>
 ${crumb ? `<span style="color:#B5BCBE">/</span><span style="font-size:14px;font-weight:600;white-space:nowrap">${esc(crumb)}</span>` : ''}
 </div>
@@ -185,7 +223,7 @@ function vLogin() {
 <svg width="100%" height="100%" style="position:absolute;inset:0;opacity:.5" aria-hidden="true"><defs><pattern id="d" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#2C3639"/></pattern></defs><rect width="100%" height="100%" fill="url(#d)"/>
 <path class="trace" d="M0 610 H300 V500 H540 V360 H900" stroke="#2E58A6" stroke-width="1.5" fill="none"/><path class="trace" d="M0 680 H220 V580 H470 V450 H900" stroke="#E0A940" stroke-width="1.2" fill="none"/></svg>
 <div style="position:absolute;right:-90px;bottom:-10px;transform:scale(.82);transform-origin:right bottom;opacity:.6">${projectNetwork()}</div>
-<div style="position:relative;display:flex;align-items:center;gap:12px"><span style="width:42px;height:42px;border-radius:11px;background:#232C2F;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px #2C3639">${MARK}</span><span class="sg" style="font-size:25px;font-weight:700">Wasel</span><span class="mono" style="margin-left:6px;font-size:11px;color:#7E898C;border:1px solid #2C3639;border-radius:6px;padding:3px 8px">by GIE</span></div>
+<div style="position:relative;display:flex;align-items:center;gap:12px">${logoMark(44)}${wordmark(26, '#fff', true)}<span class="mono" style="margin-left:6px;font-size:11px;color:#7E898C;border:1px solid #2C3639;border-radius:6px;padding:3px 8px">by GIE</span></div>
 <div style="position:relative;display:flex;flex-direction:column;gap:26px">
 <div style="position:relative;height:170px">${caps}</div>
 <div style="display:flex;gap:38px"><div><div class="mono" style="font-size:26px;font-weight:600;color:#E0A940">${PROJECTS.length}</div><div class="label" style="color:#7E898C">Projects</div></div><div><div class="mono" style="font-size:26px;font-weight:600;color:#8FB3EA">100%</div><div class="label" style="color:#7E898C">Verified sponsors</div></div><div><div class="mono" style="font-size:26px;font-weight:600">Weekly</div><div class="label" style="color:#7E898C">Fresh data</div></div></div></div>
@@ -215,8 +253,8 @@ function vCountry() {
     const icons = ps.map((p) => `<span title="${esc(p.name)}" style="width:36px;height:36px;border-radius:9px;background:#F4F5F5;border:1px solid #E3E6E7;display:flex;align-items:center;justify-content:center">${icon(p.id, 18, '#1E2426')}</span>`).join('');
     return `<div class="card brk lift" data-country="${code}" data-then="projects" style="width:540px;overflow:hidden;display:flex;flex-direction:column">
 <div class="hero-grid" style="position:relative;height:220px;background-color:${r.bg};overflow:hidden"><div class="scan"></div>
-<div class="art" style="position:absolute;right:-20px;bottom:-6px;width:560px;height:200px">${r.art}</div>
-<div style="position:absolute;left:24px;top:22px;display:flex;align-items:center;gap:10px">${flag(code, 36, 24)}<span class="mono" style="font-size:11px;color:${r.acc};letter-spacing:1.5px;border:1px solid ${r.acc}55;border-radius:5px;padding:3px 8px">${code} · ${ps.length} PROJECTS</span></div></div>
+<div style="position:absolute;inset:0">${fleetScene(ps.map((p) => p.id), r.acc, 540, 220, code === 'EG' ? 1 : 3)}</div>
+<div style="position:absolute;left:24px;top:22px;display:flex;align-items:center;gap:10px"><span class="mono" style="font-size:11px;color:${r.acc};letter-spacing:1.5px;border:1px solid ${r.acc}55;border-radius:5px;padding:3px 8px;background:rgba(0,0,0,.25)">${code} · ${ps.length} PROJECTS</span></div></div>
 <div style="padding:24px 28px;display:flex;flex-direction:column;gap:18px">
 <div style="display:flex;justify-content:space-between;align-items:center"><div><div class="sg" style="font-size:30px;font-weight:700;letter-spacing:-.8px">${r.name}</div><div style="font-size:14px;color:#4B5457;margin-top:4px">${r.sub}</div></div>
 <span style="width:44px;height:44px;border-radius:50%;background:#1E2426;display:flex;align-items:center;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
@@ -238,16 +276,16 @@ function vProjects() {
     const list = contactsOf(p); const nw = list.filter((x) => x.isNew).length;
     return `<div class="card brk lift" data-project="${p.id}" style="padding:20px;display:flex;flex-direction:column;gap:14px">
 <div style="display:flex;justify-content:space-between;align-items:flex-start">${logo(p, 60)}
-<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><span style="display:flex;align-items:center;gap:6px">${nw ? `<span class="new">+${nw} NEW</span>` : ''}${flag(c, 22, 15)}</span><span style="width:32px;height:32px;border-radius:8px;background:#EEF3FB;display:flex;align-items:center;justify-content:center">${icon(p.id)}</span></div></div>
+<div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><span style="display:flex;align-items:center;gap:6px">${nw ? `<span class="new">+${nw} NEW</span>` : ''}</span><span style="width:32px;height:32px;border-radius:8px;background:#EEF3FB;display:flex;align-items:center;justify-content:center">${icon(p.id)}</span></div></div>
 <div><div class="sg" style="font-size:20px;font-weight:700">${esc(p.name)}</div><p style="margin:6px 0 0;font-size:13.5px;line-height:1.55;color:#4B5457;min-height:42px">${esc(p.hint)}</p></div>
 <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px dashed #E3E6E7;padding-top:12px"><span style="font-size:13px;color:#4B5457"><span class="mono" style="color:#1E2426;font-weight:600">${S.tabs ? list.length : '—'}</span> contacts</span>
 <span style="font-size:12px;color:#4B5457"><span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => x.sponsor).length}</span> sponsors · <span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => !x.sponsor).length}</span> participants</span></div></div>`;
   }).join('');
   return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${topbar('projects')}
 <div class="hero-grid" style="position:relative;height:220px;flex-shrink:0;background-color:${r.bg};overflow:hidden;color:#fff"><div class="scan"></div>
-<div class="art" style="position:absolute;right:40px;bottom:0;width:640px;height:230px">${r.art}</div>
+<div style="position:absolute;right:0;top:0;bottom:0;width:62%">${fleetScene(ps.map((p) => p.id), r.acc, 760, 260, 2)}</div>
 <div style="position:absolute;left:40px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:12px">
-<div style="display:flex;align-items:center;gap:12px">${flag(c, 42, 28)}<span class="mono" style="font-size:11px;letter-spacing:1.6px;color:${r.acc}">REGION · ${c}</span></div>
+<div style="display:flex;align-items:center;gap:12px"><span class="mono" style="font-size:11px;letter-spacing:1.6px;color:${r.acc}">REGION · ${c}</span></div>
 <h1 class="sg" style="margin:0;font-size:40px;letter-spacing:-1px">${r.name}</h1>
 <div style="display:flex;gap:24px;font-size:13px;color:#B7C0C2"><span><span class="mono" style="color:#fff;font-weight:600">${ps.length}</span> projects</span><span><span class="mono" style="color:#fff;font-weight:600">${S.tabs ? fmtNum(st.n) : '—'}</span> contacts</span><span><span class="mono" style="color:${r.acc};font-weight:600">+${st.nw}</span> new this month</span></div></div></div>
 <main style="padding:24px 40px;display:flex;flex-direction:column;gap:18px"><span class="label">Pick a project</span>
@@ -293,7 +331,7 @@ ${S.sel.size ? `<div class="selbar"><span class="mono" style="font-weight:600">$
   return `<div style="flex:1;display:flex;flex-direction:column;overflow:hidden">${topbar('projects', p.name)}
 <main style="flex:1;min-height:0;padding:22px 28px;display:flex;flex-direction:column;gap:16px">
 <div class="card" style="padding:18px 22px;display:flex;align-items:center;gap:20px;overflow:hidden;border-top:3px solid ${REGION[p.c].acc}">
-<div class="art" style="position:absolute;right:250px;top:-10px;width:420px;height:150px;opacity:.13;pointer-events:none;filter:grayscale(1) brightness(.2)">${REGION[p.c].art}</div>${logo(p, 68)}
+${logo(p, 68)}
 <div style="flex:1;min-width:0"><div class="label" style="display:flex;align-items:center;gap:8px">${flag(p.c, 18, 12)} ${REGION[p.c].name}</div><h1 class="sg" style="margin:6px 0 4px;font-size:28px;letter-spacing:-.6px">${esc(p.name)}</h1><p style="margin:0;font-size:13.5px;color:#4B5457">${esc(p.hint)}</p></div>
 <div style="display:flex;gap:28px;padding:0 16px;border-left:1px dashed #D5DADB;border-right:1px dashed #D5DADB">
 <div><div class="mono" style="font-size:22px;font-weight:600">${list.length}</div><div class="label">Contacts</div></div>
@@ -558,8 +596,9 @@ function vSettings() {
 function vSplash() {
   return `<div style="flex:1;background:#151B1D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;position:relative;overflow:hidden">
 <svg width="100%" height="100%" style="position:absolute;inset:0;opacity:.45" aria-hidden="true"><defs><pattern id="sd" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#2C3639"/></pattern></defs><rect width="100%" height="100%" fill="url(#sd)"/></svg>
-<div style="position:relative;display:flex;align-items:center;gap:14px"><span style="width:56px;height:56px;border-radius:14px;background:#232C2F;display:flex;align-items:center;justify-content:center">${MARK.replace('width="18" height="18"', 'width="28" height="28"')}</span><span class="sg" style="font-size:40px;font-weight:700;letter-spacing:-1px">Wasel</span></div>
+<div style="position:relative;display:flex;align-items:center;gap:14px">${logoMark(64)}${wordmark(44, '#fff', true)}</div>
 <div style="position:relative;width:200px;height:3px;background:#2C3639;border-radius:2px;overflow:hidden"><div class="bar" style="background:#E0A940"></div></div>
+<div style="position:relative;font-size:15px;color:#7E898C;letter-spacing:.5px" dir="rtl">وَاصِل · بنوصّلك بالشخص الصح</div>
 <div class="mono" style="position:relative;font-size:12px;letter-spacing:2px;color:#9AA3A6">DEVELOPED BY <span style="color:#E0A940">AHMED EMAD</span></div></div>`;
 }
 // Numbers count up when a screen opens
@@ -580,7 +619,7 @@ function render() {
   else if (!S.user) html = vLogin();
   else if (S.loading && !S.tabs) html = vLoading();
   else html = ({ country: vCountry, projects: vProjects, project: vProject, dashboard: vDashboard, settings: vSettings }[S.view] || vCountry)();
-  if (S.user) html += footer();
+  if (S.user && !S.splash) html += footer();
   if (S.compose) html += vCompose();
   const viewKey = (S.splash ? 's' : '') + (S.user ? S.view + ':' + (S.pid || '') + ':' + S.ptab : 'login') + (S.loading && !S.tabs ? ':load' : '');
   $app.innerHTML = html;
