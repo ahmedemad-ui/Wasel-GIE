@@ -21,11 +21,49 @@
   "build": {
     "appId": "xyz.gie.wasel",
     "productName": "Wasel GIE",
-    "files": ["src/**/*", "package.json"],
-    "directories": { "buildResources": "build", "output": "dist" },
-    "publish": [{ "provider": "github", "owner": "ahmedemad-ui", "repo": "Wasel-GIE" }],
-    "win": { "target": ["nsis"], "artifactName": "Wasel-GIE-Setup-${version}.${ext}" },
-    "nsis": { "oneClick": true, "perMachine": false },
-    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }, { "target": "zip", "arch": ["universal"] }], "category": "public.app-category.business", "artifactName": "Wasel-GIE-${version}-mac.${ext}" }
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "ahmedemad-ui",
+        "repo": "Wasel-GIE",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "artifactName": "Wasel-GIE-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.business",
+      "artifactName": "Wasel-GIE-${version}-mac.${ext}"
+    }
   }
 }

@@ -1,8 +1,10 @@
 name: Build and release
 
+# A new release is built whenever the version in package.json changes on main.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['package.json']
   workflow_dispatch:
 
 permissions:

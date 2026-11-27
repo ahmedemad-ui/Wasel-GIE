@@ -9,5 +9,5 @@ Desktop app (Windows + Mac) for GIE outreach: verified sponsor and participant c
 
 ## Release a new version
 1. Bump `version` in `package.json`.
-2. Push a tag: `git tag v0.1.1 && git push origin v0.1.1`.
+2. Push to `main`.
 3. GitHub Actions builds the Windows installer and the Mac app and publishes them. Installed apps update themselves.
