@@ -1,10 +1,13 @@
 {
   "name": "wasel-gie",
   "productName": "Wasel GIE",
-  "version": "0.1.6",
-  "description": "Outreach app for GIE projects in Egypt and the UAE",
+  "version": "0.1.7",
+  "description": "Wasel GIE – outreach app for GIE projects. Developed by Ahmed Emad.",
   "main": "src/main.js",
-  "author": "GIE",
+  "author": {
+    "name": "Ahmed Emad",
+    "email": "ahmed.emad@gie.xyz"
+  },
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
@@ -64,6 +67,7 @@
       ],
       "category": "public.app-category.business",
       "artifactName": "Wasel-GIE-mac.${ext}"
-    }
+    },
+    "copyright": "Developed by Ahmed Emad · GIE"
   }
 }

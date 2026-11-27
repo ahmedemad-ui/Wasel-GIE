@@ -32,7 +32,7 @@ const CAPTIONS = ['Reach the right person. Every time.', 'Every partnership star
 const NEW_DAYS = 30, FOLLOW_UP_DAYS = 5;
 
 // ---------- state ----------
-const S = { user: null, settings: {}, tabs: null, loading: false, view: 'login', country: 'EG', pid: null, side: 'sponsor', ptab: 'contacts', q: '', onlyNew: false, sel: new Set(), active: null, compose: null, update: null, lastSync: null };
+const S = { splash: true, user: null, settings: {}, tabs: null, loading: false, view: 'login', country: 'EG', pid: null, side: 'sponsor', ptab: 'contacts', q: '', onlyNew: false, sel: new Set(), active: null, compose: null, update: null, lastSync: null };
 
 // ---------- helpers ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -207,7 +207,8 @@ function vCountry() {
 <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding:24px">
 <div style="text-align:center"><div class="label">Choose a region</div><h1 class="sg" style="margin:12px 0 8px;font-size:42px;letter-spacing:-1.2px">Where are we working today?</h1><p style="margin:0;font-size:16px;color:#4B5457">10 projects across two countries. Switch any time from the top bar.</p></div>
 <div style="display:flex;gap:28px;flex-wrap:wrap;justify-content:center">${card('EG')}${card('AE')}</div>
-<a data-go="dashboard" style="font-size:14px;font-weight:500">Or open the all-projects dashboard →</a></div></div>`;
+<a data-go="dashboard" style="font-size:14px;font-weight:500">Or open the all-projects dashboard →</a>
+<div class="mono" style="font-size:11px;letter-spacing:2px;color:#9AA3A6">DEVELOPED BY <span style="color:#1E2426">AHMED EMAD</span></div></div></div>`;
 }
 
 function vProjects() {
@@ -488,10 +489,18 @@ function vSettings() {
 }
 
 // ---------- render & events ----------
+function vSplash() {
+  return `<div style="flex:1;background:#151B1D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;position:relative;overflow:hidden">
+<svg width="100%" height="100%" style="position:absolute;inset:0;opacity:.45" aria-hidden="true"><defs><pattern id="sd" width="28" height="28" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#2C3639"/></pattern></defs><rect width="100%" height="100%" fill="url(#sd)"/></svg>
+<div style="position:relative;display:flex;align-items:center;gap:14px"><span style="width:56px;height:56px;border-radius:14px;background:#232C2F;display:flex;align-items:center;justify-content:center">${MARK.replace('width="18" height="18"', 'width="28" height="28"')}</span><span class="sg" style="font-size:40px;font-weight:700;letter-spacing:-1px">Wasel</span></div>
+<div style="position:relative;width:200px;height:3px;background:#2C3639;border-radius:2px;overflow:hidden"><div class="bar" style="background:#E0A940"></div></div>
+<div class="mono" style="position:relative;font-size:12px;letter-spacing:2px;color:#9AA3A6">DEVELOPED BY <span style="color:#E0A940">AHMED EMAD</span></div></div>`;
+}
 function render() {
   const focusId = document.activeElement?.id; const caret = document.activeElement?.selectionStart;
   let html;
-  if (!S.user) html = vLogin();
+  if (S.splash) html = vSplash();
+  else if (!S.user) html = vLogin();
   else if (S.loading && !S.tabs) html = vLoading();
   else html = ({ country: vCountry, projects: vProjects, project: vProject, dashboard: vDashboard, settings: vSettings }[S.view] || vCountry)();
   if (S.user) html += footer();
@@ -582,6 +591,7 @@ $app.addEventListener('click', async (e) => {
 
 W.onUpdateReady((v) => { S.update = v; render(); });
 
+setTimeout(() => { S.splash = false; render(); }, 1800);
 (async function start() {
   try { S.user = await W.session(); } catch { S.user = null; }
   if (S.user) { S.settings = await W.getSettings(); S.view = 'country'; render(); await sync(true); setInterval(() => sync(true), 10 * 60 * 1000); }

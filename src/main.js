@@ -28,7 +28,7 @@ let win;
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1180, minHeight: 760,
-    backgroundColor: '#151B1D', title: 'Wasel GIE', show: false,
+    backgroundColor: '#151B1D', title: 'Wasel GIE — by Ahmed Emad', show: false,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.removeMenu();
