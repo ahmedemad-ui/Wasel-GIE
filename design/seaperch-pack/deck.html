@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+@page{size:1920px 1080px;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--navy:#062B4A;--blue:#0D5287;--sea:#0E7C9B;--green:#62BB46;--ink:#14212B;--mut:#5B6B76;--line:#E2E8EC;--bg:#F5F8FA}
+body{font-family:Inter,sans-serif;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+h1,h2,h3,.m{font-family:Montserrat,sans-serif}
+.s{width:1920px;height:1080px;position:relative;overflow:hidden;page-break-after:always;background:#fff;padding:110px 130px}
+.dark{background:radial-gradient(1200px 700px at 80% 10%,#0E5C86 0,transparent 60%),linear-gradient(160deg,#08385F 0%,#041F36 100%);color:#fff}
+.kick{font-family:Montserrat;font-weight:700;font-size:22px;letter-spacing:.22em;text-transform:uppercase;color:var(--green)}
+h2{font-size:72px;line-height:1.05;font-weight:800;letter-spacing:-.02em;margin-top:18px;color:var(--navy)}
+.dark h2{color:#fff}
+.lead{font-size:30px;line-height:1.5;color:var(--mut);margin-top:26px;max-width:1250px}
+.dark .lead{color:#C7D9E6}
+.foot{position:absolute;left:130px;right:130px;bottom:56px;display:flex;justify-content:space-between;align-items:center;font-size:18px;color:#8A99A3;font-family:Montserrat;font-weight:600;letter-spacing:.06em}
+.dark .foot{color:#7FA3BD}
+.foot img{height:34px}
+.waves{position:absolute;left:0;right:0;bottom:0;height:260px;opacity:.9}
+.bar{position:absolute;left:0;top:0;bottom:0;width:18px;background:linear-gradient(var(--green),var(--sea))}
+.grid{display:grid;gap:28px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:22px;padding:36px 38px}
+.card h3{font-size:30px;font-weight:700;color:var(--navy);margin-bottom:12px}
+.card p{font-size:23px;line-height:1.5;color:var(--mut)}
+.ic{width:62px;height:62px;border-radius:16px;background:linear-gradient(135deg,var(--sea),var(--blue));display:flex;align-items:center;justify-content:center;margin-bottom:22px}
+.ic svg{width:34px;height:34px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.num{font-family:Montserrat;font-weight:800;font-size:104px;line-height:1;color:#fff;letter-spacing:-.03em}
+.num small{font-size:56px;color:var(--green)}
+.nl{font-size:24px;color:#A9C4D8;margin-top:12px;font-weight:500}
+.tier{display:grid;grid-template-columns:520px 1fr;gap:70px;height:100%}
+.tl{border-radius:28px;padding:56px 50px;color:#fff;display:flex;flex-direction:column}
+.tl .tn{font-family:Montserrat;font-weight:800;font-size:54px;line-height:1.08;margin-top:16px}
+.tl .pr{font-family:Montserrat;font-weight:800;font-size:68px;margin-top:auto}
+.tl .pr span{font-size:30px;font-weight:600;opacity:.8}
+.tl .tg{font-size:24px;line-height:1.45;opacity:.88;margin-top:22px}
+.ben{display:grid;grid-template-columns:1fr 1fr;gap:26px 50px;align-content:start}
+.ben h4{font-family:Montserrat;font-size:21px;letter-spacing:.14em;text-transform:uppercase;color:var(--sea);margin-bottom:12px}
+.ben ul{list-style:none}
+.ben li{font-size:22.5px;line-height:1.4;padding:7px 0 7px 34px;position:relative;color:#26343E}
+.ben li:before{content:"";position:absolute;left:0;top:15px;width:18px;height:18px;border-radius:50%;background:var(--green);box-shadow:inset 0 0 0 5px #DDF1D6}
+.pill{display:inline-block;font-family:Montserrat;font-weight:700;font-size:18px;letter-spacing:.12em;text-transform:uppercase;padding:9px 18px;border-radius:99px;background:rgba(255,255,255,.16)}
+.tl2{display:flex;justify-content:space-between;position:relative;margin-top:120px}
+.tl2:before{content:"";position:absolute;left:30px;right:30px;top:29px;height:4px;background:linear-gradient(90deg,var(--sea),var(--green))}
+.st{position:relative;width:300px;text-align:center}
+.st .dot{width:62px;height:62px;border-radius:50%;margin:0 auto;background:#fff;border:6px solid var(--sea);position:relative;z-index:1}
+.st.hi .dot{border-color:var(--green);background:var(--green)}
+.st .d{font-family:Montserrat;font-weight:800;font-size:30px;color:var(--navy);margin-top:28px}
+.st .t{font-size:22px;color:var(--mut);margin-top:10px;line-height:1.4}
+.logos{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin-top:56px}
+.lg{height:150px;border:1px solid var(--line);border-radius:20px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;background:#fff}
+.lg b{font-family:Montserrat;font-size:27px;color:var(--navy);line-height:1.2}
+.lg span{font-size:17px;color:var(--mut);margin-top:8px;letter-spacing:.04em}
+</style></head><body>
+
+<!-- 1 COVER -->
+<section class="s dark">
+  <div style="display:flex;justify-content:space-between;align-items:center"><img src="spna_w.png" style="height:92px"><img src="gie_w.png" style="height:56px;opacity:.9"></div>
+  <div style="margin-top:170px">
+    <span class="pill">8th Edition · 2027</span>
+    <h1 style="font-size:118px;line-height:1.02;font-weight:800;letter-spacing:-.03em;margin-top:34px">Partner with<br>SeaPerch North Africa</h1>
+    <p class="lead" style="font-size:34px;margin-top:34px">Help the region's young engineers build underwater robots — and carry your brand all the way to the international finals in the USA.</p>
+  </div>
+  <svg class="waves" viewBox="0 0 1920 260" preserveAspectRatio="none"><path d="M0 120 C 320 60 640 180 960 120 S 1600 60 1920 120 V260 H0Z" fill="#0E7C9B" opacity=".35"/><path d="M0 170 C 380 110 700 230 1060 170 S 1660 120 1920 170 V260 H0Z" fill="#62BB46" opacity=".25"/><path d="M0 215 C 420 170 820 260 1200 210 S 1720 185 1920 215 V260 H0Z" fill="#041F36"/></svg>
+  <div class="foot" style="bottom:40px;z-index:2"><span>PARTNERSHIP OPPORTUNITIES</span><span>SEAPERCHNORTHAFRICA.ORG</span></div>
+</section>
+
+<!-- 2 WHAT -->
+<section class="s"><div class="bar"></div>
+  <div class="kick">The challenge</div>
+  <h2>North Africa's underwater<br>robotics challenge for schools</h2>
+  <p class="lead">Students aged 10–16 design, build and pilot their own underwater robot (ROV), then compete in pool missions, technical reports and judge interviews. The best teams qualify for the International SeaPerch Challenge in the USA.</p>
+  <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-top:70px">
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 15c2-3 5-4 8-4s6 1 8 4"/><circle cx="12" cy="7" r="3"/></svg></div><h3>Ages 10–16</h3><p>Primary, preparatory and high-school classes, plus an open class.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></div><h3>5 countries</h3><p>Egypt, Morocco, Algeria, Tunisia and Libya.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M14 4l6 6-9 9H5v-6z"/><path d="M12 6l6 6"/></svg></div><h3>Real engineering</h3><p>Mechanical design, electronics, technical writing and teamwork.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M5 21V4h11l-2 4 2 4H5"/></svg></div><h3>Path to the USA</h3><p>Winners represent the region at the international finals.</p></div>
+  </div>
+  <div class="foot"><span>SEAPERCH NORTH AFRICA · 8TH EDITION 2027</span><img src="spna.png"></div>
+</section>
+
+<!-- 3 IMPACT -->
+<section class="s dark">
+  <div class="kick">Seven editions of impact</div>
+  <h2>Proven reach, year after year</h2>
+  <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:70px 60px;margin-top:90px">
+    <div><div class="num">560<small>+</small></div><div class="nl">teams have competed</div></div>
+    <div><div class="num">5,500<small>+</small></div><div class="nl">students reached</div></div>
+    <div><div class="num">190<small>+</small></div><div class="nl">schools taken part</div></div>
+    <div><div class="num">5</div><div class="nl">North African countries</div></div>
+    <div><div class="num">15</div><div class="nl">teams sent to the USA finals</div></div>
+    <div><div class="num">8<small>th</small></div><div class="nl">edition in 2027</div></div>
+  </div>
+  <div class="foot"><span>FIGURES ACROSS EDITIONS 1–7</span><img src="spna_w.png"></div>
+</section>
+
+<!-- 4 ROAD TO USA -->
+<section class="s"><div class="bar"></div>
+  <div style="display:grid;grid-template-columns:1.1fr .9fr;gap:90px;align-items:center;height:100%">
+    <div>
+      <div class="kick">The road to the USA</div>
+      <h2>From a school lab in<br>North Africa to the<br>world stage</h2>
+      <p class="lead">The International SeaPerch Challenge is invitation-only: only teams that win a registered regional challenge earn a place. Our winners have represented the region 15 times — and bring home cash awards.</p>
+    </div>
+    <div class="grid" style="gap:24px">
+      <div class="card" style="background:var(--navy);border:none"><p style="color:#9EC1DA;font-size:20px;letter-spacing:.14em;font-family:Montserrat;font-weight:700">INTERNATIONAL FINALS</p><h3 style="color:#fff;font-size:44px;margin-top:10px">June 5–6, 2027</h3><p style="color:#C7D9E6">University of Maryland, USA</p></div>
+      <div class="card"><h3>8th of 148 teams worldwide</h3><p>A North Africa champion team's international result in 2023.</p></div>
+      <div class="card"><h3>Your brand on the journey</h3><p>Partners can travel with the region's winners — from the regional stage to the international finals.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>SEAPERCH NORTH AFRICA · 8TH EDITION 2027</span><img src="spna.png"></div>
+</section>
+
+<!-- 5 WHY PARTNER -->
+<section class="s"><div class="bar"></div>
+  <div class="kick">Why partner with us</div>
+  <h2>What your company gains</h2>
+  <div class="grid" style="grid-template-columns:repeat(2,1fr);margin-top:60px;gap:30px">
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div><h3>Visibility that lasts</h3><p>Your brand in front of students, parents, teachers and school leaders across five countries — before, during and after the event.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M7 11v5c3 2 7 2 10 0v-5"/></svg></div><h3>The next engineers</h3><p>Meet tomorrow's engineering talent early. Your experts can judge, mentor and lead sessions.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.5-7-11a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 6.5-7 11-7 11z"/></svg></div><h3>CSR with clear impact</h3><p>Supports quality education (SDG 4), life below water (SDG 14) and Egypt Vision 2030 — with a post-event impact report.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 21h18M6 21V10l6-6 6 6v11"/></svg></div><h3>A proven program</h3><p>Seven editions backed by leading institutions, and an official path into RoboNation's international SeaPerch network.</p></div>
+  </div>
+  <div class="foot"><span>SEAPERCH NORTH AFRICA · 8TH EDITION 2027</span><img src="spna.png"></div>
+</section>
+
+<!-- 6 PARTNERS -->
+<section class="s"><div class="bar"></div>
+  <div class="kick">Our track record</div>
+  <h2>Past sponsors and partners</h2>
+  <p class="lead">Previous editions were held under the auspices of the Prime Minister of Egypt and supported by:</p>
+  <div class="logos">
+    <div class="lg"><b>Misr El Kheir</b><span>Previous editions</span></div>
+    <div class="lg"><b>Orascom</b><span>Previous editions</span></div>
+    <div class="lg"><b>Arab Academy for Science, Technology &amp; Maritime Transport</b><span>Previous editions</span></div>
+    <div class="lg"><b>Academy of Scientific Research &amp; Technology</b><span>Previous editions</span></div>
+    <div class="lg"><b>Ministry of Higher Education &amp; Scientific Research</b><span>Previous editions</span></div>
+    <div class="lg"><b>IVY STEM International School</b><span>7th edition host</span></div>
+    <div class="lg"><b>Underwater Robotics Challenges</b><span>Previous editions</span></div>
+    <div class="lg" style="background:var(--bg)"><b style="color:var(--sea)">Your company</b><span>8th edition sponsor</span></div>
+  </div>
+  <div class="foot"><span>ORGANIZED BY GLOBAL INNOVATION &amp; ENTREPRENEURSHIP (GIE)</span><img src="gie.png" style="height:30px"></div>
+</section>
+
+<!-- 7 TIMELINE -->
+<section class="s"><div class="bar"></div>
+  <div class="kick">2027 season</div>
+  <h2>Key dates</h2>
+  <div class="tl2">
+    <div class="st"><div class="dot"></div><div class="d">Nov 2026</div><div class="t">Registration opens</div></div>
+    <div class="st"><div class="dot"></div><div class="d">Dec 2026 – Jan 2027</div><div class="t">Workshops &amp; mentorship</div></div>
+    <div class="st"><div class="dot"></div><div class="d">Jan 30, 2027</div><div class="t">Registration closes</div></div>
+    <div class="st"><div class="dot"></div><div class="d">March 2027</div><div class="t">Regional Challenge</div></div>
+    <div class="st hi"><div class="dot"></div><div class="d">June 5–6, 2027</div><div class="t">International finals, USA</div></div>
+  </div>
+  <div class="card" style="margin-top:110px;display:flex;gap:30px;align-items:center;background:#EEF7EA;border-color:#D3EBC9"><div class="ic" style="margin:0;background:var(--green)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><p style="font-size:26px;color:#24482A"><b>Confirm by January 2027</b> to appear on all registration, workshop and pre-event materials.</p></div>
+  <div class="foot"><span>SEAPERCH NORTH AFRICA · 8TH EDITION 2027</span><img src="spna.png"></div>
+</section>
+
+<!-- 8 TIER 1 -->
+<section class="s" style="padding:90px 110px">
+  <div class="tier">
+    <div class="tl" style="background:linear-gradient(160deg,#0D5287,#062B4A)"><span class="pill">Tier 1</span><div class="tn">Title Partner</div><p class="tg">Your name on the whole challenge — the strongest presence on stage, in media and in every material.</p><div class="pr">250,000 <span>EGP</span></div></div>
+    <div class="ben">
+      <div><h4>Visibility &amp; branding</h4><ul><li>National representation of SeaPerch North Africa</li><li>International exposure story</li><li>Logo on the official website homepage</li><li>Logo on all printed &amp; digital materials</li><li>Logo on main stage visuals and backdrops</li><li>Logo on team certificates and awards</li><li>Brand in the official recap / documentary video</li></ul></div>
+      <div><h4>Program involvement</h4><ul><li>Participation in the closing ceremony</li><li>5-minute speech at the closing ceremony</li><li>On-stage award handover</li><li>Nominate 2 judges to the evaluation committee</li><li>Brand presence in technical / educational sessions</li></ul></div>
+      <div><h4>Media &amp; PR</h4><ul><li>Featured in pre- and post-event press releases</li><li>Newsletter and edition booklet mentions</li><li>Partner quote in official communications</li><li>Brand in the post-event impact report</li></ul></div>
+      <div><h4>Access &amp; recognition</h4><ul><li>15 VIP invitations to the ceremony</li><li>Official appreciation certificate</li><li>Recognition trophy</li><li>Linked to the international qualification pathway</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 TIER 2 -->
+<section class="s" style="padding:90px 110px">
+  <div class="tier">
+    <div class="tl" style="background:linear-gradient(160deg,#0E7C9B,#0B4F6C)"><span class="pill">Tier 2</span><div class="tn">Road to the USA Partner</div><p class="tg">Sponsor of the winning teams travelling to the International SeaPerch Finals — your brand travels with them.</p><div class="pr">150,000 <span>EGP</span></div></div>
+    <div class="ben">
+      <div><h4>Visibility &amp; branding</h4><ul><li>Sponsor of the winning teams travelling to the USA finals</li><li>Sponsor of the competition awards</li><li>Award handover on stage</li><li>Logo on the event website</li><li>Logo on the official booklet and partner materials</li><li>Logo on stage screens</li></ul></div>
+      <div><h4>Program involvement</h4><ul><li>Branding in 1–2 technical / educational sessions</li><li>Nominate 1 judge or mentor</li><li>On-stage award participation</li></ul></div>
+      <div><h4>Media &amp; PR</h4><ul><li>2 social media posts</li><li>Mention in grouped press releases</li><li>Inclusion in official newsletters</li><li>Short appearance in the official recap video</li></ul></div>
+      <div><h4>Access &amp; recognition</h4><ul><li>10 VIP invitations to the closing ceremony</li><li>Recognition during awards distribution</li><li>Inclusion in the post-event summary report</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 TIER 3 -->
+<section class="s" style="padding:90px 110px">
+  <div class="tier">
+    <div class="tl" style="background:linear-gradient(160deg,#4E9E35,#2F6B21)"><span class="pill">Tier 3</span><div class="tn">Awards Partner</div><p class="tg">Your name on the prizes that celebrate the region's best young engineers.</p><div class="pr">85,000 <span>EGP</span></div></div>
+    <div class="ben">
+      <div><h4>Visibility &amp; branding</h4><ul><li>Sponsor of the competition awards</li><li>Logo in the website partner section</li><li>Logo on the official booklet and partner wall</li><li>Logo on the main screen during the event</li><li>Logo on awards-related materials</li><li>On-stage award handover at the closing ceremony</li></ul></div>
+      <div><h4>Program involvement</h4><ul><li>Branding in 1 technical session</li><li>Nominate 1 judge or mentor</li></ul></div>
+      <div><h4>Media &amp; PR</h4><ul><li>Name in the official press release</li><li>Mention in the final event report</li><li>1 social media post announcing the award sponsorship</li></ul></div>
+      <div><h4>Access &amp; recognition</h4><ul><li>10 VIP invitations</li><li>On-stage acknowledgment at the closing ceremony</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 OTHER WAYS -->
+<section class="s"><div class="bar"></div>
+  <div class="kick">More ways to take part</div>
+  <h2>Flexible support options</h2>
+  <p class="lead">Not ready for a full package? We'll shape a partnership around what your company can offer.</p>
+  <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:60px">
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M15 15c3 0 6 1.5 6 4.5"/></svg></div><h3>Sponsor a team</h3><p>Cover the participation of one or more school teams, with your name on their journey.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 7h18v13H3zM8 7V4h8v3"/></svg></div><h3>In-kind support</h3><p>Venue, ROV kits, tools, prizes, travel or media coverage.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 19l5-5 4 4 7-8"/><path d="M15 10h5v5"/></svg></div><h3>Expertise</h3><p>Engineers as judges and mentors, or a technical workshop for the teams.</p></div>
+  </div>
+  <div class="foot"><span>SEAPERCH NORTH AFRICA · 8TH EDITION 2027</span><img src="spna.png"></div>
+</section>
+
+<!-- 12 CONTACT -->
+<section class="s dark">
+  <div class="kick">Let's talk</div>
+  <h2 style="font-size:92px">Be part of the<br>8th edition</h2>
+  <div class="grid" style="grid-template-columns:repeat(2,1fr);margin-top:80px;max-width:1500px">
+    <div style="border-left:4px solid var(--green);padding-left:30px"><p style="font-family:Montserrat;font-weight:800;font-size:38px">Mohammad Essam</p><p style="font-size:24px;color:#A9C4D8;margin-top:6px">Project Manager, SeaPerch North Africa</p><p style="font-size:26px;margin-top:22px">mohammad.essam@gie.xyz</p><p style="font-size:26px;margin-top:6px">+20 111 143 6187</p></div>
+    <div style="border-left:4px solid var(--green);padding-left:30px"><p style="font-family:Montserrat;font-weight:800;font-size:38px">Ahmed Emad</p><p style="font-size:24px;color:#A9C4D8;margin-top:6px">Project Coordinator, SeaPerch MENA</p><p style="font-size:26px;margin-top:22px">ahmed.emad@gie.xyz</p><p style="font-size:26px;margin-top:6px">+20 108 080 0428</p></div>
+  </div>
+  <p style="font-size:26px;color:#C7D9E6;margin-top:70px">info@seaperchnorthafrica.org · seaperchnorthafrica.org</p>
+  <svg class="waves" viewBox="0 0 1920 260" preserveAspectRatio="none"><path d="M0 150 C 320 90 640 210 960 150 S 1600 90 1920 150 V260 H0Z" fill="#0E7C9B" opacity=".3"/><path d="M0 205 C 420 160 820 250 1200 200 S 1720 175 1920 205 V260 H0Z" fill="#041F36"/></svg>
+  <div class="foot" style="z-index:2"><img src="spna_w.png" style="height:50px"><img src="gie_w.png" style="height:36px"></div>
+</section>
+</body></html>
