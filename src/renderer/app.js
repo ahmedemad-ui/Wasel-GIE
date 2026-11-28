@@ -20,7 +20,7 @@ const $app = document.getElementById('app');
 
 // ---------- config ----------
 const PROJECTS = [
-  { id: 'spna', name: 'SeaPerch North Africa', tab: 'SeaPerch North Africa', c: 'EG', logo: 'assets/logos/spna.png', hint: 'Students build and pilot their own underwater robots, then compete in a regional final.', highlight: "An official qualifier for the International SeaPerch Challenge in the USA", stats: [["8th", "edition"], ["35", "teams in 2026"], ["USA", "international final"]] },
+  { id: 'spna', name: 'SeaPerch North Africa', tab: 'SeaPerch North Africa', c: 'EG', logo: 'assets/logos/spna.png', pack: 'SeaPerch-North-Africa-2027-Partner-Pack.pdf', hint: 'Students build and pilot their own underwater robots, then compete in a regional final.', highlight: "8th edition · an official qualifier for the International SeaPerch Challenge in the USA", stats: [["560+", "teams so far"], ["5,500+", "students"], ["15", "teams sent to the USA"]] },
   { id: 'gr', name: 'Ground Robotics', tab: 'Ground Robotics', c: 'EG', logo: 'assets/logos/gr.png', hint: 'School teams design and program ground robots to clear real-world challenge courses.', highlight: "Delivered alongside Egypt's Ministry of Education, with IEEE RAS as technical partner", stats: [["8th", "edition"], ["80", "participants"]] },
   { id: 'afc', name: 'Arab FinTech Challenge', tab: 'Arab FinTech', c: 'EG', logo: 'assets/logos/afc.png', hint: 'Young innovators pitch fintech solutions to banks, investors and regulators.', highlight: "Featuring Egypt's top teams from the Central Bank of Egypt's FinTech Got Talent", stats: [["4", "editions"], ["5+", "countries in each final"]] },
   { id: 'dt', name: 'Deep Tech Geeks', tab: 'Deep Tech Geeks', c: 'EG', logo: 'assets/logos/dt.png', hint: 'A builder program for students working on hard-tech ideas: hardware, biotech, advanced computing.', highlight: "Delivered with the support of ASRT, the Ministry of Education and Misr El Kheir Foundation", stats: [["2026", "Egypt edition"], ["6", "deep-tech tracks"]] },
@@ -718,11 +718,22 @@ function openCompose(emails, pids, followup) {
   const tplB = stripSignoff(followup ? (S.settings.fuBodyR || FU_BODY) : (S.settings.bodyR || toRich(S.settings.body) || DEFAULT_BODY));
   S.compose = { followup: !!followup, pids: ids, to, subject: fillProject(tplS, ids), body: fillProject(tplB, ids), attachment: null, sending: false, done: 0 };
   render();
+  autoPack();
+}
+// Each project's partner pack is attached automatically to sponsor emails (participants get none for now).
+async function autoPack() {
+  const C = S.compose; if (!C || !W.pack) return;
+  const p = C.pids.length === 1 && PROJECTS.find((x) => x.id === C.pids[0]);
+  const want = p && p.pack && C.to.every((x) => x.sponsor) ? p.pack : null;
+  if (!want) { if (C.autoPack) { C.attachment = null; C.autoPack = false; render(); } return; }
+  if (C.autoPack && C.attachment && C.attachment.name === want) return;
+  if (C.attachment && !C.autoPack) return;
+  try { const f = await W.pack(want); if (f && S.compose === C) { C.attachment = f; C.autoPack = true; render(); } } catch {}
 }
 function setProjects(ids) {
   const C = S.compose; if (!ids.length) return;
   readEditors();
-  C.subject = swapProjectSpans(C.subject, ids); C.body = swapProjectSpans(C.body, ids); C.pids = ids; render();
+  C.subject = swapProjectSpans(C.subject, ids); C.body = swapProjectSpans(C.body, ids); C.pids = ids; render(); autoPack();
 }
 function readEditors() { const s = document.getElementById('c-subject'), b = document.getElementById('c-body'); if (s && S.compose) S.compose.subject = s.innerHTML; if (b && S.compose) S.compose.body = b.innerHTML; }
 function refreshPreview() {
@@ -990,7 +1001,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'followup') openCompose([d.email], null, true);
   if (a === 'followupall') { const p = PROJECTS.find((q) => q.id === S.pid); openCompose(contactsOf(p).filter((x) => !x.bounced && followUpDue(x)).map((x) => x.email), null, true); }
   if (a === 'closecompose') { S.compose = null; render(); }
-  if (a === 'attach') { try { const f = await W.pickFile(); if (f) { S.compose.attachment = f; render(); } } catch (err) { toast(err.message); } }
+  if (a === 'attach') { try { const f = await W.pickFile(); if (f) { S.compose.attachment = f; S.compose.autoPack = false; render(); } } catch (err) { toast(err.message); } }
   if (a === 'send') sendAll();
   if (a === 'schedopen' && S.compose) { readEditors(); S.compose.scheduling = true; render(); }
   if (a === 'schedcancel' && S.compose) { readEditors(); S.compose.scheduling = false; render(); }

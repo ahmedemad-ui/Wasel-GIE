@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('wasel', {
   replies: (addresses) => call('mail:replies', addresses),
   bounces: (addresses) => call('mail:bounces', addresses),
   pickFile: () => call('file:pick'),
+  pack: (name) => call('pack:get', name),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   onUpdateReady: (fn) => ipcRenderer.on('update-ready', (_e, v) => fn(v)),

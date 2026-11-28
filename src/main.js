@@ -99,6 +99,11 @@ handle('mail:draft', (msg) => google.createDraft(msg));
 handle('mail:signature', () => google.signature());
 handle('mail:replies', (addresses) => google.repliesFrom(addresses));
 handle('mail:bounces', (addresses) => google.bouncesFor(addresses));
+handle('pack:get', (name) => {
+  if (!/^[\w.-]+\.pdf$/.test(String(name))) throw new Error('Bad pack name');
+  const buf = fs.readFileSync(path.join(__dirname, 'renderer', 'assets', 'packs', name));
+  return { name, type: 'application/pdf', base64: buf.toString('base64'), size: buf.length };
+});
 handle('file:pick', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
