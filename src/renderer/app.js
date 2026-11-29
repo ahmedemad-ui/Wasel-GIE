@@ -908,7 +908,15 @@ const keyOf = (C, x) => (C.followup ? 'fu' : C.tpl === 'auto' ? sectorOf(x) : C.
 function bodyFor(C, k) { if (!(k in C.bodies)) C.bodies[k] = fillProject(stripSignoff(savedBody(k)), C.pids); return C.bodies[k]; }
 function subjFor(C, k) { if (!(k in C.subjects)) C.subjects[k] = fillProject(savedSubject(k), C.pids); return C.subjects[k]; }
 // Combine: a sponsor who is also a lead (not emailed yet) in other projects gets one email covering all of them.
-const mergeExtra = (C, x) => (C.followup || !x.sponsor ? [] : elsewhere(x).filter((y) => y.sponsor && !y.bounced && y.status === 'لسه متبعتلوش' && !C.pids.includes(y.p.id)).map((y) => y.p.id));
+const mergeRows = (C, x) => (C.followup || !x.sponsor ? [] : elsewhere(x).filter((y) => y.sponsor && !y.bounced && y.status === 'لسه متبعتلوش' && !C.pids.includes(y.p.id) && !C.mergeOff.has(`${x.email}|${y.p.id}`)));
+const mergeExtra = (C, x) => mergeRows(C, x).map((y) => y.p.id);
+// "Why you" picked inside the email: reasons whose proof was opened, turned into one sentence the sender can edit.
+const lowerFirst = (t) => (AR.test(t) ? t : t[0].toLowerCase() + t.slice(1));
+function whySentence(x, idxs) { const rs = idxs.map((i) => x.fit.reasons[i].text.replace(/[.\s]+$/, '')).map(lowerFirst); return `I came across ${x.org}'s work (${joinNames(rs)}), and thought of you.`; }
+const whyPicked = (C, x) => C.whySel[x.email] || [];
+// The line this person gets: a reason picked here, else one approved earlier, else the role line.
+function whyOf(C, x) { if (!C.why) return roleLine(x); const t = (C.whyText[x.email] || '').trim(); if (whyPicked(C, x).length && t) return t; return whyFor(x, true); }
+const hasReason = (C, x) => C.why && ((whyPicked(C, x).length && (C.whyText[x.email] || '').trim()) || approvedWhy(x));
 const pidsFor = (C, x) => (C.merge ? [...new Set([...C.pids, ...mergeExtra(C, x)])] : C.pids);
 // Emailed before from another project (date, project, who)
 const sentElsewhere = (x) => elsewhere(x).map((y) => ({ y, t: lastTouch(y) })).filter((o) => o.t);
@@ -916,7 +924,7 @@ function emailFor(C, x, preview) {
   const k = keyOf(C, x); const ps = pidsFor(C, x);
   const subj = ps.length > 1 ? C.subjMulti : swapProjectSpans(subjFor(C, k), ps);
   const body = swapProjectSpans(bodyFor(C, k), ps);
-  return { k, pids: ps, subject: merge(subj, x, true), inner: merge(body, x, false, C.followup ? '' : whyFor(x, C.why), preview) };
+  return { k, pids: ps, subject: merge(subj, x, true), inner: merge(body, x, false, C.followup ? '' : whyOf(C, x), preview) };
 }
 const curKey = (C) => keyOf(C, C.to[C.cur] || C.to[0]);
 function openCompose(emails, pids, followup, fromPid) {
@@ -938,7 +946,7 @@ function openCompose(emails, pids, followup, fromPid) {
     }
   }
   const ids = pids && pids.length ? pids : [p.id];
-  S.compose = { followup: !!followup, pids: ids, to, tpl: 'auto', bodies: {}, subjects: {}, subjMulti: subjectRich(MULTI_SUBJECT), dirty: new Set(), cur: 0, why: true, card: to.every((x) => x.sponsor), merge: false, attachment: null, sending: false, done: 0 };
+  S.compose = { followup: !!followup, pids: ids, to, tpl: 'auto', bodies: {}, subjects: {}, subjMulti: subjectRich(MULTI_SUBJECT), dirty: new Set(), cur: 0, why: true, whySel: {}, whyText: {}, mergeOff: new Set(), card: to.every((x) => x.sponsor), merge: false, attachment: null, sending: false, done: 0 };
   render();
   autoPack();
 }
@@ -977,7 +985,7 @@ function vCompose() {
   // Chosen projects as removable chips; the rest behind "+ Add project"
   const projChips = C.pids.map((id) => { const q = PROJECTS.find((p) => p.id === id); const c = PCOLOR[id]; return `<span class="pchipc" style="--c:${c};--ct:${tint(c, 0.1)}">${logo(q, 20)}${esc(q.name)}${C.pids.length > 1 ? `<button data-projx="${id}" title="Remove">×</button>` : ''}</span>`; }).join('');
   const addMenu = C.pickProj ? `<div class="pmenu">${['EG', 'AE'].map((c) => `<div class="label" style="font-size:9.5px;padding:6px 10px 2px;display:flex;align-items:center;gap:6px">${flag(c, 14, 10)}${REGION[c].name}</div>${byCountry(c).filter((q) => !C.pids.includes(q.id)).map((q) => `<button data-proj="${q.id}"><span style="width:8px;height:8px;border-radius:2px;background:${PCOLOR[q.id]}"></span>${esc(q.name)}</button>`).join('')}`).join('')}</div>` : '';
-  const recips = C.to.slice(0, 60).map((y, i) => { const ok = !C.followup && C.why && approvedWhy(y); const also = C.merge && mergeExtra(C, y).length; return `<button class="rcp ${i === C.cur ? 'on' : ''}" data-rcp="${i}" title="${esc(y.email)} · ${esc(TPL_NAME[keyOf(C, y)])}${ok ? ' · approved reason' : ' · role line'}">${ok ? '<span class="whyok">✓</span>' : ''}${esc(firstName(y.name) || y.org)}${also ? `<span class="rcpn">+${also}</span>` : ''}</button>`; }).join('') + (C.to.length > 60 ? `<span style="font-size:12px;color:#6B7477">+${C.to.length - 60} more</span>` : '');
+  const recips = C.to.slice(0, 60).map((y, i) => { const ok = !C.followup && hasReason(C, y); const also = C.merge && mergeExtra(C, y).length; return `<button class="rcp ${i === C.cur ? 'on' : ''}" data-rcp="${i}" title="${esc(y.email)} · ${esc(TPL_NAME[keyOf(C, y)])}${ok ? ' · approved reason' : ' · role line'}">${ok ? '<span class="whyok">✓</span>' : ''}${esc(firstName(y.name) || y.org)}${also ? `<span class="rcpn">+${also}</span>` : ''}</button>`; }).join('') + (C.to.length > 60 ? `<span style="font-size:12px;color:#6B7477">+${C.to.length - 60} more</span>` : '');
   const tplSel = C.followup ? `<select class="input tplsel" disabled><option>Follow-up</option></select>` : `<select id="c-tpl" class="input tplsel" title="Email template"><option value="auto" ${C.tpl === 'auto' ? 'selected' : ''}>Auto · matched to each person's sector</option>${TPL_KEYS.map((t) => `<option value="${t}" ${C.tpl === t ? 'selected' : ''}>${TPL_NAME[t]}</option>`).join('')}</select>`;
   const tb = (cmd, html, title, val) => `<button class="tbtn" data-cmd="${cmd}" ${val ? `data-val="${val}"` : ''} title="${title}">${html}</button>`;
   const toolbar = `<div class="toolbar">
@@ -992,7 +1000,8 @@ ${tb('createLink', '🔗', 'Add link')}${tb('removeFormat', '⨯', 'Clear format
   const prev = C.followup ? [] : C.to.map((y) => ({ y, o: sentElsewhere(y) })).filter((r) => r.o.length);
   const canMerge = C.followup ? [] : C.to.filter((y) => mergeExtra(C, y).length);
   const warn = `${prev.length ? `<div class="cwarn">${ic('info', 15, '#8A2A1F')}<div><b>Emailed before from another project:</b> ${prev.slice(0, 4).map((r) => `${esc(firstName(r.y.name) || r.y.org)} (${esc(r.o[0].t.who)}, ${fmtDate(r.o[0].t.date)}, ${esc(r.o[0].y.p.name)})`).join(' · ')}${prev.length > 4 ? ` · +${prev.length - 4} more` : ''}</div></div>` : ''}
-${canMerge.length ? `<div class="cinfo">${ic('layers', 15, '#1F3F7A')}<div style="flex:1"><b>${canMerge.length} ${canMerge.length === 1 ? 'person is' : 'people are'} also a lead in other projects.</b> ${C.merge ? 'Each gets one email covering all their projects.' : 'Send each one email that covers all their projects?'}</div><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="togglemerge">${C.merge ? 'Undo' : 'Combine'}</button></div>` : ''}`;
+${canMerge.length || (C.merge && C.mergeOff.size) ? `<div class="cinfo" style="flex-direction:column;align-items:stretch"><div style="display:flex;gap:10px;align-items:center">${ic('layers', 15, '#1F3F7A')}<div style="flex:1"><b>${canMerge.length} ${canMerge.length === 1 ? 'person is' : 'people are'} also a lead in other projects.</b> ${C.merge ? 'These projects are added to their email. Remove any with ×.' : 'Combine to send each one email covering their projects:'}</div><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="togglemerge">${C.merge ? 'Undo' : 'Combine'}</button></div>
+<div class="mlist">${C.to.filter((y) => mergeRows(C, y).length || [...C.mergeOff].some((k) => k.startsWith(y.email + '|'))).slice(0, 12).map((y) => `<div class="mrow"><b>${esc(firstName(y.name) || y.org)}</b><span style="color:#6B7477">${C.merge ? '+' : 'also in'}</span>${elsewhere(y).filter((z) => z.sponsor && !z.bounced && z.status === 'لسه متبعتلوش' && !C.pids.includes(z.p.id)).map((z) => { const off = C.mergeOff.has(`${y.email}|${z.p.id}`); return `<span class="mchip ${off ? 'off' : ''}" style="--c:${PCOLOR[z.p.id]}">${esc(z.p.name)}<i>Fit ${z.fit ? z.fit.score : '—'}</i>${C.merge ? `<button data-mx="${esc(y.email)}|${z.p.id}" title="${off ? 'Add back' : 'Leave this project out'}">${off ? '+' : '×'}</button>` : ''}</span>`; }).join('')}</div>`).join('')}</div></div>` : ''}`;
   const opt = (key, label, on, hint) => `<button class="optrow" data-action="${key}" title="${esc(hint)}"><span><b>${label}</b><span>${esc(hint)}</span></span><span class="sw ${on ? 'on' : ''}"><i></i></span></button>`;
   const options = C.opts ? `<div class="omenu">
 ${opt('togglecard', 'Numbers card', C.card !== false, 'GIE in numbers and what partners gain, under your message')}
@@ -1015,6 +1024,7 @@ ${warn}
 <div style="font-size:11.5px;color:#6B7477">${ic('info', 12, '#7A4B00')} Gold tags fill in by themselves for each person. ${C.followup ? '' : '<b>Why you</b> = their role from LinkedIn, or a reason someone approved in the Fit window.'}</div>
 </div>
 <div class="scroll" style="padding:14px 20px;display:flex;flex-direction:column;gap:10px;background:#FAFBFB">
+${C.followup ? '' : whyPanel(C, x)}
 <span class="label">Preview · exactly what ${esc(x.name || x.org)} receives${!C.followup ? ` · ${esc(TPL_NAME[k])}` : ''}</span>
 <div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">To: ${esc(x.email)}${C.attachment ? ` · 📎 ${esc(C.attachment.name)}` : ''}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(emailFor(C, x, true).subject)}</div><div id="pv-body" class="pv">${previewHtml(C, x)}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
 ${xs.length ? `<div style="font-size:12px;color:#8A2A1F">${ic('info', 12, '#8A2A1F')} ${esc(firstName(x.name) || x.org)} was emailed by ${esc(xs[0].t.who)} on ${fmtDate(xs[0].t.date)} from ${esc(xs[0].y.p.name)}.</div>` : ''}
@@ -1023,7 +1033,7 @@ ${xs.length ? `<div style="font-size:12px;color:#8A2A1F">${ic('info', 12, '#8A2A
 ${C.followup ? `<div>${ic('mail', 12)} Follow-up to people the team already emailed</div>` : `<div>${CHECK} Nobody on the team has emailed ${C.to.length > 1 ? 'these people' : 'this person'} from this project yet</div>`}
 <div style="color:#6B7477">Each person gets their own email, one by one, from your Gmail.</div></div>
 </div></div>
-<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #EEF0F0;position:relative"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : `${C.card !== false ? 'Numbers card on' : 'Numbers card off'} · ${C.followup ? '' : `Why you ${C.why ? 'on' : 'off'} · `}${C.attachment ? '1 attachment' : 'No attachment'}`}</span>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #EEF0F0;position:relative"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : `${C.card !== false ? 'Numbers card on' : 'Numbers card off'} · ${C.followup ? '' : `Why you ${C.why ? `on (${C.to.filter((y) => hasReason(C, y)).length}/${C.to.length} reasons)` : 'off'} · `}${C.attachment ? '1 attachment' : 'No attachment'}`}</span>
 <div style="display:flex;gap:8px;align-items:center">${C.scheduling ? `<input id="c-when" type="datetime-local" class="input" style="height:38px;width:220px" value="${esc(C.when || defaultWhen())}" min="${esc(localNow())}"><button class="btn btn-s" data-action="schedcancel">Cancel</button><button class="btn btn-p" data-action="schedule" ${C.sending ? 'disabled' : ''}>${ic('clock', 15, '#fff')}Schedule ${Math.min(C.to.length, 40)}</button>` : `<span style="position:relative"><button class="btn btn-s" data-action="opts" ${C.sending ? 'disabled' : ''}>⚙ Options ▾</button>${options}</span><button class="btn btn-p" data-action="send" ${C.sending || left <= 0 ? 'disabled' : ''}>${ic('send', 15, '#fff')}Send ${Math.min(C.to.length, Math.max(left, 0))} email${C.to.length > 1 ? 's' : ''}</button>`}</div></div>
 </div></div>`;
 }
@@ -1034,6 +1044,23 @@ const pad2 = (n) => String(n).padStart(2, '0');
 const localStamp = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 const localNow = () => localStamp(new Date());
 function defaultWhen() { const d = new Date(); d.setDate(d.getDate() + 1); while ([5, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return localStamp(d); }
+function whyPanel(C, x) {
+  const n = C.to.filter((y) => hasReason(C, y)).length;
+  const head = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="label" style="font-size:10px;display:flex;gap:6px;align-items:center">${ic('star', 13)}Why you · ${esc(firstName(x.name) || x.org)}</span><span style="font-size:12px;color:#4B5457"><b>${n}</b> of ${C.to.length} have a reason${C.why ? '' : ' · <b style="color:#8A2A1F">Why you is off</b>'}</span></div>`;
+  if (!C.why) return `<div class="whyp">${head}<div style="font-size:12.5px;color:#6B7477">Everyone gets the line from their role. Turn Why you on under Options to use reasons.</div></div>`;
+  const rs = x.fit && !x.fit.rejected ? x.fit.reasons : [];
+  const sel = whyPicked(C, x); const ok = approvedWhy(x);
+  const rows = rs.map((r, i) => { const opened = S.opened.has(proofKey(x, i)); const on = sel.includes(i); return `<div class="whyr"><button class="wbox ${on ? 'on' : ''}" data-whypick="${i}" ${r.url && opened ? '' : 'disabled'} title="${!r.url ? 'No proof link, so it can\'t go in an email' : opened ? 'Use this reason' : 'Open the proof first'}">${on ? '✓' : ''}</button><div style="flex:1;min-width:0"><div style="font-size:12.5px;line-height:1.45">${esc(r.text)}</div>${r.url ? `<a href="${esc(r.url)}" target="_blank" data-proof="${esc(proofKey(x, i))}" style="font-size:11.5px;color:#0E7C9B">${opened ? '✓ Opened · ' : 'Open proof · '}${esc(hostOf(r.url))} ↗</a>` : '<span class="muted">No proof link</span>'}</div></div>`; }).join('');
+  return `<div class="whyp">${head}
+${rs.length ? `<div style="font-size:11.5px;color:#6B7477">Open a proof, check it, then tick the reasons to use (one or more).</div>${rows}` : `<div style="font-size:12.5px;color:#6B7477">No Fit reasons for ${esc(firstName(x.name) || x.org)} yet, so the email uses their role.</div>`}
+${sel.length ? `<label class="label" style="font-size:10px">Sentence in the email (edit freely)</label><textarea id="c-why" class="input" style="height:64px;padding:8px;resize:vertical;font-size:13px">${esc(C.whyText[x.email] || '')}</textarea>` : ok ? `<div style="font-size:12px;color:#1F6B3A;background:#EEF7F1;border-radius:8px;padding:8px 10px">✓ Approved earlier by ${esc(shortName(ok.by))}: “${esc(ok.text)}”</div>` : `<div style="font-size:12px;color:#6B7477">Nothing ticked: ${esc(firstName(x.name) || x.org)} gets the role line.</div>`}</div>`;
+}
+// A reason picked in the email is saved with the send, so the team sees it was checked.
+function whyNote(C, x) {
+  const sel = whyPicked(C, x); const t = (C.whyText[x.email] || '').replace(/[|\n\r]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!C.why || !sel.length || !t) return '';
+  return `Why approved [${hashText(x.fit.reasons[sel[0]].text)}] by ${S.user?.email} on ${today10()}: ${t} | `;
+}
 // Save the templates the sender edited (per sector), so next time they start from their version.
 function saveTemplates(C) {
   const tpl = { ...(S.settings.tpl || {}) }, tplS = { ...(S.settings.tplS || {}) };
@@ -1068,7 +1095,7 @@ async function scheduleAll() {
       ids.push(await W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true))), attachment: C.attachment }));
       for (const pid of e.pids) {
         const y = findRow(pid, x.email);
-        if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${day} (scheduled ${hm})` });
+        if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${day} (scheduled ${hm})` });
       }
       C.done++; render();
     } catch (e) {
@@ -1098,7 +1125,7 @@ async function sendAll() {
       await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true))), attachment: C.attachment });
       for (const pid of e.pids) {
         const y = findRow(pid, x.email);
-        if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}` });
+        if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}` });
       }
       C.done++; render();
       await new Promise((r) => setTimeout(r, 4000 + Math.random() * 4000));
@@ -1207,6 +1234,7 @@ $app.addEventListener('change', (e) => {
 });
 $app.addEventListener('input', (e) => {
   if (e.target.id === 'q') { S.q = e.target.value; render(); }
+  if (e.target.id === 'c-why' && S.compose) { const C = S.compose; const x = C.to[C.cur] || C.to[0]; C.whyText[x.email] = e.target.value; refreshPreview(); document.querySelectorAll('[data-rcp]').forEach((b) => {}); return; }
   if (e.target.id === 'c-subject' || e.target.id === 'c-body') { readEditors(); if (S.compose) S.compose.dirty.add(curKey(S.compose)); refreshPreview(); }
   if (e.target.dataset && e.target.dataset.cmd === 'foreColor') { document.execCommand('foreColor', false, e.target.value); readEditors(); refreshPreview(); }
 });
@@ -1224,7 +1252,11 @@ $app.addEventListener('click', async (e) => {
   const fc = e.target.closest('[data-fit]');
   if (fc && !S.compose) { e.stopPropagation(); S.fitPop = { pid: S.pid, email: fc.dataset.fit }; return render(); }
   const pr = e.target.closest('[data-proof]');
-  if (pr) { S.opened.add(pr.dataset.proof); setTimeout(render, 150); return; }
+  if (pr) { S.opened.add(pr.dataset.proof); if (S.compose) readEditors(); setTimeout(render, 150); return; }
+  const wp = e.target.closest('[data-whypick]');
+  if (wp && S.compose) { const C = S.compose; readEditors(); const x = C.to[C.cur] || C.to[0]; const i = Number(wp.dataset.whypick); const cur = whyPicked(C, x); const next = cur.includes(i) ? cur.filter((k) => k !== i) : [...cur, i].sort((a, b) => a - b); C.whySel[x.email] = next; C.whyText[x.email] = next.length ? whySentence(x, next) : ''; render(); return; }
+  const mx = e.target.closest('[data-mx]');
+  if (mx && S.compose) { readEditors(); const k = mx.dataset.mx; S.compose.mergeOff.has(k) ? S.compose.mergeOff.delete(k) : S.compose.mergeOff.add(k); render(); return; }
   if (S.fitPop) {
     const x = findRow(S.fitPop.pid, S.fitPop.email);
     const use = e.target.closest('[data-whyuse]');
