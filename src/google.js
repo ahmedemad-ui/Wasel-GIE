@@ -12,7 +12,7 @@ const SCOPES = [
   'https://www.googleapis.com/auth/gmail.readonly',
   'https://www.googleapis.com/auth/gmail.compose', // drafts, for scheduled emails
 ];
-const ALLOWED_DOMAINS = ['gie.xyz', 'dsqr.xyz'];
+const ALLOWED_DOMAINS = ['gie.xyz', 'gie.ae', 'dsqr.xyz'];
 
 const tokenFile = () => path.join(app.getPath('userData'), 'session.bin');
 let tokens = null;
@@ -59,7 +59,7 @@ function signIn() {
         tokens = { ...t, expires_at: Date.now() + (t.expires_in - 60) * 1000 };
         const me = await profile();
         const domain = (me.email || '').split('@')[1];
-        if (!ALLOWED_DOMAINS.includes(domain)) { signOut(); throw new Error('Please use your @gie.xyz account.'); }
+        if (!ALLOWED_DOMAINS.includes(domain)) { signOut(); throw new Error('Please use your GIE account (@gie.xyz or @gie.ae).'); }
         tokens.email = me.email; tokens.name = me.name; tokens.picture = me.picture;
         save();
         resolve(me);
@@ -72,7 +72,8 @@ function signIn() {
         client_id, response_type: 'code', scope: SCOPES.join(' '), state,
         code_challenge: challenge, code_challenge_method: 'S256',
         redirect_uri: `http://127.0.0.1:${port}/callback`,
-        access_type: 'offline', prompt: 'consent', hd: 'gie.xyz',
+        // No "hd" here: it allows only one domain, and Wasel accepts gie.xyz, gie.ae and dsqr.xyz (checked after sign-in).
+        access_type: 'offline', prompt: 'consent',
       });
       shell.openExternal(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
     });
@@ -130,16 +131,24 @@ function session() {
 
 // ---- Gmail ----
 function encodeHeader(s) { return /^[\x00-\x7F]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s).toString('base64')}?=`; }
-function buildRaw({ to, subject, html, attachment }) {
+const wrap76 = (b64) => b64.replace(/.{1,76}/g, '$&\r\n').trim();
+function buildRaw({ to, subject, html, attachment, inline }) {
   const boundary = 'wasel_' + crypto.randomBytes(8).toString('hex');
+  const rel = 'wasel_rel_' + crypto.randomBytes(8).toString('hex');
+  const htmlPart = ['Content-Type: text/html; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', wrap76(Buffer.from(html).toString('base64'))];
   const mime = [
     `To: ${to}`,
     `Subject: ${encodeHeader(subject)}`,
     'MIME-Version: 1.0',
     `Content-Type: multipart/mixed; boundary="${boundary}"`, '',
-    `--${boundary}`, 'Content-Type: text/html; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '',
-    Buffer.from(html).toString('base64'),
+    `--${boundary}`,
   ];
+  if (inline && inline.length) {
+    // HTML + the project logos it shows (multipart/related), so the logos appear inside the email.
+    mime.push(`Content-Type: multipart/related; boundary="${rel}"`, '', `--${rel}`, ...htmlPart);
+    for (const im of inline) mime.push(`--${rel}`, `Content-Type: ${im.type}; name="${im.name}"`, 'Content-Transfer-Encoding: base64', `Content-ID: <${im.cid}>`, `Content-Disposition: inline; filename="${im.name}"`, '', wrap76(im.base64));
+    mime.push(`--${rel}--`);
+  } else mime.push(...htmlPart);
   if (attachment) {
     mime.push(`--${boundary}`, `Content-Type: ${attachment.type || 'application/pdf'}; name="${attachment.name}"`,
       'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${attachment.name}"`, '', attachment.base64);

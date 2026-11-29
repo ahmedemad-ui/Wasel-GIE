@@ -1,8 +1,8 @@
 {
   "name": "wasel-gie",
   "productName": "Wasel GIE",
-  "version": "0.1.26",
-  "description": "Wasel GIE – outreach app for GIE projects. Developed by Ahmed Emad.",
+  "version": "0.1.27",
+  "description": "Wasel GIE \u2013 outreach app for GIE projects. Developed by Ahmed Emad.",
   "main": "src/main.js",
   "author": {
     "name": "Ahmed Emad",
@@ -86,7 +86,7 @@
       "artifactName": "Wasel-GIE-mac.${ext}",
       "icon": "build/icon.png"
     },
-    "copyright": "Developed by Ahmed Emad · GIE",
+    "copyright": "Developed by Ahmed Emad \u00b7 GIE",
     "dmg": {
       "background": "build/background.png",
       "iconSize": 96,
@@ -108,6 +108,7 @@
         }
       ],
       "title": "Wasel GIE"
-    }
+    },
+    "compression": "normal"
   }
 }

@@ -4,7 +4,7 @@
  * Every request must carry a Google ID token from a signed-in @gie.xyz user of the Wasel app.
  */
 var CLIENT_ID = '67607896076-7c0qeu4u42et05n5314vel81rup8emqv.apps.googleusercontent.com';
-var ALLOWED_DOMAINS = ['gie.xyz', 'dsqr.xyz'];
+var ALLOWED_DOMAINS = ['gie.xyz', 'gie.ae', 'dsqr.xyz'];
 var SKIP_TABS = ['Dropdown options'];
 
 function doPost(e) {

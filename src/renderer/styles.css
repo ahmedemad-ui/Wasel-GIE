@@ -242,3 +242,76 @@ details summary{list-style:none}details summary::before{content:'▸ ';}details[
 .fitcell i{display:block;height:3px;background:#EEF0F0;border-radius:2px;overflow:hidden}
 .fitcell em{display:block;height:100%}
 .fitcell.none{color:#B4BBBD;font-size:15px}
+
+/* ---------- 0.1.27 ---------- */
+.pstats > button{background:none;border:none;padding:4px 6px;margin:-4px -6px;border-radius:8px;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.pstats > button:hover{background:rgba(255,255,255,.1)}
+.pstats > button > div:first-child{font-size:24px;font-weight:600;color:#fff}
+.pstats > button > div:last-child{font-family:'JetBrains Mono',monospace;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:rgba(255,255,255,.6);margin-top:2px}
+.pstats{gap:18px}
+/* Selected row: clearer, without touching the Fit or status colours */
+.pview .row.active,.row.active{background:#E9F1FD;box-shadow:inset 4px 0 0 #2E58A6}
+.pview .row.active{background:color-mix(in srgb,var(--pc) 9%,#EEF4FD);box-shadow:inset 4px 0 0 var(--pc)}
+.row.active .nm{font-weight:800;color:#10161A}
+.row.active.sel{background:color-mix(in srgb,var(--pc,#2E58A6) 13%,#EEF4FD)}
+.rdot{width:8px;height:8px;border-radius:50%;flex-shrink:0;display:inline-block}
+.alsoin{font-size:10.5px;font-weight:600;color:#1F3F7A;background:#EAF0FA;border:1px solid #D3DFF2;border-radius:999px;padding:1px 7px;white-space:nowrap;max-width:170px;overflow:hidden;text-overflow:ellipsis}
+.tot{white-space:nowrap}
+.fpill{height:30px;border-radius:999px;border:1px solid var(--pc,#2E58A6);background:var(--pct,#EEF3FB);color:var(--pc,#1F3F7A);font-size:12.5px;font-weight:600;padding:0 12px;cursor:pointer;white-space:nowrap}
+[data-fit]{cursor:pointer}
+.fitcell:hover b{text-decoration:underline}
+.fitbox:hover{border-color:#B9C7DD !important;background:#FBFCFE}
+.wfilt{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px}
+.wfilt button{height:26px;border-radius:999px;border:1px solid #E3E6E7;background:#fff;color:#4B5457;font-size:12px;padding:0 10px;cursor:pointer}
+.wfilt button.on{background:#1E2426;color:#fff;border-color:#1E2426}
+.dtile.click{cursor:pointer;transition:transform .15s,box-shadow .15s}
+.dtile.click:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(21,27,29,.08)}
+.dtile .dsub b{font-family:'JetBrains Mono',monospace}
+/* Small windows */
+.overlay.pop{align-items:center;padding-top:0;z-index:45}
+.popcard{padding:20px 22px;max-height:calc(100vh - 80px);overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.28);animation:rise .2s ease-out both}
+.xbtn{width:32px;height:32px;border-radius:9px;border:1px solid #E3E6E7;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#4B5457;flex-shrink:0}
+.xbtn:hover{background:#F4F5F5}
+.fitr{padding:10px 0;border-bottom:1px solid #F1F3F3}
+.fitr:last-child{border-bottom:none}
+.muted{font-size:11.5px;color:#9AA3A6}
+.lnk{background:none;border:none;color:#0E7C9B;font-size:12px;cursor:pointer;padding:0 4px}
+.lnk:hover{text-decoration:underline}
+/* Lists behind the dashboard numbers */
+.lrow{display:grid;gap:16px;align-items:center;padding:12px 18px;border-bottom:1px solid #F1F3F3}
+.lgroup{border-bottom:1px solid #E3E6E7}
+/* Compose */
+.pchipc{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 6px 0 4px;border-radius:999px;background:var(--ct);border:1px solid color-mix(in srgb,var(--c) 35%,#fff);color:color-mix(in srgb,var(--c) 80%,#000);font-size:12.5px;font-weight:600;white-space:nowrap}
+.pchipc > div{border-radius:50% !important}
+.pchipc button{width:20px;height:20px;border-radius:50%;border:none;background:rgba(0,0,0,.06);color:inherit;cursor:pointer;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center}
+.pchipc button:hover{background:rgba(0,0,0,.14)}
+.addp{height:30px;border-radius:999px;border:1px dashed #B5BCBE;background:#fff;color:#4B5457;font-size:12.5px;padding:0 12px;cursor:pointer;white-space:nowrap}
+.addp:hover{border-color:#2E58A6;color:#2E58A6}
+.pmenu,.omenu{position:absolute;z-index:60;background:#fff;border:1px solid #E3E6E7;border-radius:12px;box-shadow:0 18px 44px rgba(21,27,29,.18);padding:6px;animation:rise .15s ease-out both}
+.pmenu{top:36px;left:0;width:250px;max-height:360px;overflow:auto}
+.pmenu button{display:flex;align-items:center;gap:8px;width:100%;border:none;background:none;padding:7px 10px;border-radius:8px;font-size:13px;color:#1E2426;cursor:pointer;text-align:left}
+.pmenu button:hover{background:#F3F7FD}
+.omenu{bottom:46px;right:0;width:380px;display:flex;flex-direction:column}
+.optrow{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;border:none;background:none;padding:10px 12px;border-radius:9px;text-align:left;cursor:pointer;font:inherit;color:#1E2426}
+.optrow:hover{background:#F6F8F8}
+.optrow > span:first-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.optrow b{font-size:13px}
+.optrow > span:first-child > span{font-size:11.5px;color:#6B7477;line-height:1.35}
+.sw{width:34px;height:20px;border-radius:999px;background:#D5DADB;position:relative;flex-shrink:0;transition:background .15s}
+.sw i{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
+.sw.on{background:#2FA36B}.sw.on i{left:16px}
+.rcps{display:flex;flex-wrap:wrap;gap:6px;max-height:84px;overflow:auto}
+.rcp{height:28px;border-radius:999px;border:1px solid #E3E6E7;background:#fff;font-size:12.5px;padding:0 10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;color:#1E2426}
+.rcp.on{border-color:#2E58A6;background:#EEF3FB;color:#1F3F7A;font-weight:600}
+.rcpn{font-size:10.5px;color:#2E58A6;font-weight:700}
+.whyok{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#2FA36B;color:#fff;font-size:10px;font-weight:700}
+.whymark{background:#FFF1BF;box-shadow:0 0 0 2px #FFF1BF;border-radius:3px}
+.tplsel{height:34px;flex:1;min-width:0;padding:0 8px}
+.cwarn,.cinfo{display:flex;gap:10px;align-items:flex-start;border-radius:10px;padding:9px 12px;font-size:12.5px;line-height:1.45}
+.cwarn{background:#FBEDEA;color:#7A2A1F}
+.cinfo{background:#EEF3FB;color:#1F3F7A;align-items:center}
+.toolbar .tokbtn{height:26px;font-size:11px;padding:0 7px}
+/* UAE Hackathon: the site's charcoal with the flag's red and green */
+.pview.pv-hack .phead{background:linear-gradient(120deg,#3A3A3A 0%,#262626 50%,#181818 100%);box-shadow:0 14px 34px rgba(0,0,0,.22);border-top:none}
+.pview.pv-hack .phead::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#00843D 0 33%,#FFFFFF 33% 66%,#D22630 66%)}
+.pview.pv-hack .phead-logo{background:#fff;padding:6px}

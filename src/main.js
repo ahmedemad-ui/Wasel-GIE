@@ -26,7 +26,13 @@ function addSent(n) {
   s.sentCount += n; writeSettings(s);
 }
 
-let win;
+let win, splash;
+// A small window that shows right away while the app loads (so a second click doesn't feel needed).
+function createSplash() {
+  splash = new BrowserWindow({ width: 360, height: 240, frame: false, resizable: false, movable: true, show: true, center: true, skipTaskbar: false, backgroundColor: '#151B1D', title: 'Wasel GIE', webPreferences: { sandbox: true, contextIsolation: true } });
+  splash.loadFile(path.join(__dirname, 'renderer', 'splash.html'));
+  splash.on('closed', () => { splash = null; });
+}
 function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1180, minHeight: 760,
@@ -35,7 +41,7 @@ function createWindow() {
   });
   win.removeMenu();
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
-  win.once('ready-to-show', () => win.show());
+  win.once('ready-to-show', () => { win.show(); win.focus(); if (splash) setTimeout(() => { try { splash.close(); } catch {} }, 150); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
 }
 
@@ -72,6 +78,15 @@ function setupUpdates() {
   } catch (e) { console.error('updater', e); }
 }
 
+// Project logos travel inside the email (cid:logo-<file>), so they show without loading anything.
+function inlineLogos(html) {
+  const out = []; const seen = new Set();
+  for (const m of String(html).matchAll(/cid:logo-([\w-]+\.(?:png|jpe?g))/g)) {
+    if (seen.has(m[1])) continue; seen.add(m[1]);
+    try { const buf = fs.readFileSync(path.join(__dirname, 'renderer', 'assets', 'logos', m[1])); out.push({ cid: `logo-${m[1]}`, name: m[1], type: /png$/.test(m[1]) ? 'image/png' : 'image/jpeg', base64: buf.toString('base64') }); } catch {}
+  }
+  return out;
+}
 const handle = (name, fn) => ipcMain.handle(name, async (_e, ...args) => {
   try { return { ok: true, data: await fn(...args) }; }
   catch (e) { return { ok: false, error: e.message }; }
@@ -90,12 +105,12 @@ handle('data:load', async () => {
 handle('data:setStatus', ({ tab, row, email, status, note }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note }));
 handle('mail:send', async ({ to, subject, html, attachment }) => {
   if (sentToday() >= DAILY_LIMIT) throw new Error(`Daily limit reached (${DAILY_LIMIT}). This protects the gie.xyz domain from spam filters.`);
-  const r = await google.sendEmail({ to, subject, html, attachment });
+  const r = await google.sendEmail({ to, subject, html, attachment, inline: inlineLogos(html) });
   addSent(1);
   return r;
 });
 handle('open:url', (url) => { if (/^https:\/\/script\.google\.com\//.test(url)) shell.openExternal(url); });
-handle('mail:draft', (msg) => google.createDraft(msg));
+handle('mail:draft', (msg) => google.createDraft({ ...msg, inline: inlineLogos(msg.html) }));
 handle('mail:signature', () => google.signature());
 handle('mail:replies', (addresses) => google.repliesFrom(addresses));
 handle('mail:bounces', (addresses) => google.bouncesFor(addresses));
@@ -115,8 +130,8 @@ handle('file:pick', async () => {
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 else {
-  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
-  app.whenReady().then(() => { createWindow(); setupUpdates(); });
+  app.on('second-instance', () => { const w = win && win.isVisible() ? win : splash || win; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } });
+  app.whenReady().then(() => { createSplash(); createWindow(); setupUpdates(); });
 }
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
