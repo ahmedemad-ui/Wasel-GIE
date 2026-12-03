@@ -20,16 +20,16 @@ const $app = document.getElementById('app');
 
 // ---------- config ----------
 const PROJECTS = [
-  { id: 'spna', edition: '8th Edition · 2027', tag: 'Underwater robotics', key: 1,  name: 'SeaPerch North Africa', tab: 'SeaPerch North Africa', c: 'EG', logo: 'assets/logos/spna.png', pack: 'SeaPerch-North-Africa-2027-Partner-Pack.pdf', hint: 'Students build and pilot their own underwater robots, then compete in a regional final.', highlight: "8th edition · an official qualifier for the International SeaPerch Challenge in the USA", stats: [["560+", "teams so far"], ["5,500+", "students"], ["15", "teams sent to the USA"]] },
-  { id: 'gr', edition: '8th Edition', tag: 'Ground robotics', key: 1,  name: 'Ground Robotics', tab: 'Ground Robotics', c: 'EG', logo: 'assets/logos/gr.png', hint: 'School teams design and program ground robots to clear real-world challenge courses.', highlight: "Delivered alongside Egypt's Ministry of Education, with IEEE RAS as technical partner", stats: [["8th", "edition"], ["80", "participants"]] },
-  { id: 'afc', edition: '', tag: 'Fintech innovation', key: 1,  name: 'Arab FinTech Challenge', tab: 'Arab FinTech', c: 'EG', logo: 'assets/logos/afc.png', hint: 'Young innovators pitch fintech solutions to banks, investors and regulators.', highlight: "Featuring Egypt's top teams from the Central Bank of Egypt's FinTech Got Talent", stats: [["4", "editions"], ["5+", "countries in each final"]] },
-  { id: 'dt', edition: '2026 Edition', tag: 'Deep-tech builders', key: 1,  name: 'Deep Tech Geeks', tab: 'Deep Tech Geeks', c: 'EG', logo: 'assets/logos/dt.png', hint: 'A builder program for students working on hard-tech ideas: hardware, biotech, advanced computing.', highlight: "Delivered with the support of ASRT, the Ministry of Education and Misr El Kheir Foundation", stats: [["2026", "Egypt edition"], ["6", "deep-tech tracks"]] },
-  { id: 'aiiot', edition: '10th Edition', tag: 'AI & IoT', key: 1,  name: 'Egypt AI & IoT', tab: 'Egypt AI & IoT', c: 'EG', logo: 'assets/logos/aiiot.png', hint: 'Hands-on competition where teams ship connected, AI-powered prototypes.', highlight: "Egypt's path to the Arab AI & IoT Challenge, held with IEEE across 12+ countries", stats: [["10th", "edition"], ["750+", "projects registered"], ["27", "countries in the network"]] },
-  { id: 'fanni', edition: '6th Edition', tag: 'Vocational innovation', key: 0,  name: 'Fanni Mobtaker', tab: 'فني مبتكر', c: 'EG', logo: 'assets/logos/fanni.jpg', hint: 'Technical and vocational students turn practical skills into working inventions.', highlight: "Delivered with the support of the Ministry of Education and Technical Education", stats: [["6th", "edition"], ["2020", "running since"]] },
-  { id: 'safe', edition: '1st Edition · 2026', tag: 'Responsible AI', key: 0,  name: 'Safe AI Cup', tab: 'Safe AI Cup', c: 'AE', logo: 'assets/logos/safe.png', hint: 'Students build AI that is useful and responsible, judged on safety as much as performance.', highlight: "Delivered alongside the UAE Cyber Security Council", stats: [["1st", "edition, 2026"], ["UAE", "schools and universities"]] },
-  { id: 'nasa', edition: '', tag: 'Space data hackathon', key: 0,  name: 'NASA Space Apps UAE', tab: 'NASA Space Apps UAE', c: 'AE', logo: 'assets/logos/nasa.png', hint: "The UAE edition of NASA's global hackathon, solving challenges with open space data.", highlight: "The UAE and Oman edition of NASA's global hackathon", stats: [["7", "local hackathons"], ["2", "countries"]] },
-  { id: 'hack', edition: '9th Edition', tag: 'Open-data hackathon', key: 1,  name: 'UAE Hackathon', tab: 'UAE Hackathon', c: 'AE', logo: 'assets/logos/hack-mark.png', hint: 'A fast-paced hackathon where teams prototype solutions to national challenges.', highlight: "A national hackathon built on the UAE's open government data", stats: [["9th", "edition"], ["18,000+", "participants since 2018"]] },
-  { id: 'spwa', edition: '6th Edition', tag: 'Underwater robotics', key: 0,  name: 'SeaPerch West Asia', tab: 'SeaPerch West Asia', c: 'AE', logo: 'assets/logos/spwa.png', hint: 'The underwater robotics program for schools across West Asia, ending in a live pool final.', highlight: "An official qualifier for the International SeaPerch Challenge in the USA", stats: [["6th", "edition"], ["USA", "international final"]] },
+  { id: 'spna', edition: '8th Edition · 2027', tag: 'Underwater robotics', key: 1,  name: 'SeaPerch North Africa', tab: 'SeaPerch North Africa', c: 'EG', logo: 'assets/logos/spna.png', pack: 'SeaPerch-North-Africa-2027-Partner-Pack.pdf', hint: 'Students build and pilot their own underwater robots, then compete in a regional final.', highlight: "Its winners qualify to represent the region at the International SeaPerch Challenge in Maryland, USA", stats: [["560+", "teams so far"], ["5,500+", "students"], ["15", "teams sent to the USA"]] },
+  { id: 'gr', edition: '8th Edition', tag: 'Ground robotics', key: 1,  name: 'Ground Robotics', tab: 'Ground Robotics', c: 'EG', logo: 'assets/logos/gr.png', hint: 'School teams design and program ground robots to clear real-world challenge courses.', highlight: "It includes Minesweepers, the first international outdoor robotics competition on humanitarian demining, with IEEE RAS as technical partner", stats: [["8th", "edition"], ["80", "participants"]] },
+  { id: 'afc', edition: '', tag: 'Fintech innovation', key: 1,  name: 'Arab FinTech Challenge', tab: 'Arab FinTech', c: 'EG', logo: 'assets/logos/afc.png', hint: 'Young innovators pitch fintech solutions to banks, investors and regulators.', highlight: "Egypt's teams come through the Central Bank of Egypt's FinTech Got Talent, and the 2026 final ran inside the Jordan FinTech Festival with teams from six Arab countries", stats: [["4", "editions"], ["5+", "countries in each final"]] },
+  { id: 'dt', edition: '2026 Edition', tag: 'Deep-tech builders', key: 1,  name: 'Deep Tech Geeks', tab: 'Deep Tech Geeks', c: 'EG', logo: 'assets/logos/dt.png', hint: 'A builder program for students working on hard-tech ideas: hardware, biotech, advanced computing.', highlight: "It is sponsored by the Academy of Scientific Research and Technology, with the Ministry of Education and Misr El Kheir Foundation", stats: [["2026", "Egypt edition"], ["6", "deep-tech tracks"]] },
+  { id: 'aiiot', edition: '10th Edition', tag: 'AI & IoT', key: 1,  name: 'Egypt AI & IoT', tab: 'Egypt AI & IoT', c: 'EG', logo: 'assets/logos/aiiot.png', hint: 'Hands-on competition where teams ship connected, AI-powered prototypes.', highlight: "It is organized by the Ministry of Education and the NTRA and delivered by GIE, and the 10th edition drew 350+ university projects and 400 STEM-school projects", stats: [["10th", "edition"], ["750+", "projects registered"], ["27", "countries in the network"]] },
+  { id: 'fanni', edition: '6th Edition', tag: 'Vocational innovation', key: 0,  name: 'Fanni Mobtaker', tab: 'فني مبتكر', c: 'EG', logo: 'assets/logos/fanni.jpg', hint: 'Technical and vocational students turn practical skills into working inventions.', highlight: "It is Egypt's leading platform for vocational innovation, backed by the Academy of Scientific Research and Technology", stats: [["6th", "edition"], ["2020", "running since"]] },
+  { id: 'safe', edition: '1st Edition · 2026', tag: 'Responsible AI', key: 0,  name: 'Safe AI Cup', tab: 'Safe AI Cup', c: 'AE', logo: 'assets/logos/safe.png', hint: 'Students build AI that is useful and responsible, judged on safety as much as performance.', highlight: "The 2026 edition ran in partnership with the UAE Cyber Security Council, with DP World and The Walt Disney Company as sponsors", stats: [["1st", "edition, 2026"], ["UAE", "schools and universities"]] },
+  { id: 'nasa', edition: '', tag: 'Space data hackathon', key: 0,  name: 'NASA Space Apps UAE', tab: 'NASA Space Apps UAE', c: 'AE', logo: 'assets/logos/nasa.png', hint: "The UAE edition of NASA's global hackathon, solving challenges with open space data.", highlight: "It is the UAE and Oman edition of NASA's global hackathon, and a UAE team won NASA's global Most Inspirational Team award in 2024", stats: [["7", "local hackathons"], ["2", "countries"]] },
+  { id: 'hack', edition: '9th Edition', tag: 'Open-data hackathon', key: 1,  name: 'UAE Hackathon', tab: 'UAE Hackathon', c: 'AE', logo: 'assets/logos/hack-mark.png', hint: 'A fast-paced hackathon where teams prototype solutions to national challenges.', highlight: "It is the national hackathon launched by the UAE's TDRA, now in its 9th edition and built on government open data", stats: [["9th", "edition"], ["18,000+", "participants since 2018"]] },
+  { id: 'spwa', edition: '6th Edition', tag: 'Underwater robotics', key: 0,  name: 'SeaPerch West Asia', tab: 'SeaPerch West Asia', c: 'AE', logo: 'assets/logos/spwa.png', hint: 'The underwater robotics program for schools across West Asia, ending in a live pool final.', highlight: "Its winning team qualifies for the International SeaPerch Challenge in Maryland, USA, and the 2026 finals were hosted by Sharjah Maritime Academy", stats: [["6th", "edition"], ["USA", "international final"]] },
 ];
 // Each project has its own color, used for accents across its pages
 const PCOLOR = { spna: '#0E7C9B', gr: '#C2621A', afc: '#1E8E5A', dt: '#6B4FBB', aiiot: '#2E58A6', fanni: '#B8862B', safe: '#3A6FD8', nasa: '#25358C', hack: '#D22630', spwa: '#1F7A8C' };
@@ -48,6 +48,12 @@ const STATUS = {
 };
 const CAPTIONS = ['Reach the right person. Every time.', 'Every partnership starts with one good email.', 'Verified contacts. Real conversations.', 'Small steps, sent daily, build big programs.', "The best sponsor is the one you haven't asked yet."];
 const NEW_DAYS = 30, FOLLOW_UP_DAYS = 5;
+// One send = 40 people at most (and never more than what is left of today's limit).
+const BATCH = 40;
+const batchCap = () => Math.max(0, Math.min(BATCH, (S.settings.dailyLimit || 40) - (S.settings.sentToday || 0)));
+const capMsg = (cap) => (cap <= 0 ? "Today's sending limit is used up. Pick again tomorrow." : `${cap} people is the most for one send. Send these first, then use "Select next ${BATCH}" to continue after them.`);
+// Whose turn is it: people in this list (same order you see) we haven't emailed yet.
+const notSentYet = (x) => x.status === 'لسه متبعتلوش' && !x.bounced && !history(x).length && !replyAnywhere(x);
 
 // ---------- state ----------
 const S = { opened: new Set(), pf: '', showAll: false, warmF: '', list: 'replies', tagF: '', splash: true, user: null, settings: {}, tabs: null, loading: false, view: 'login', country: 'EG', pid: null, side: 'sponsor', ptab: 'contacts', q: '', onlyNew: false, sel: new Set(), active: null, compose: null, update: null, lastSync: null };
@@ -302,7 +308,7 @@ function roleLine(x) {
   const r = String(x.role || '').split(/\s[|–—-]\s|,|\s@\s|\sat\s|\s\|\s/i)[0].replace(/\s+/g, ' ').trim();
   if (!r || AR.test(r) || r.length > 70) return '';
   const co = String(x.org || '').trim();
-  return co && !AR.test(co) ? `Given your role as ${r} at ${co}, I wanted to reach out to you personally.` : `Given your role as ${r}, I wanted to reach out to you personally.`;
+  return co && !AR.test(co) ? `I'm writing to you directly because of your role as ${r} at ${co}.` : `I'm writing to you directly because of your role as ${r}.`;
 }
 function approvedWhy(x) {
   const n = String(x.note); let last = null;
@@ -531,9 +537,9 @@ function vProject() {
 <section class="card" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden">
 <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #EEF0F0;gap:10px">
 <div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors · ${uniqCount(list.filter((x) => x.sponsor))}</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants · ${list.filter((x) => !x.sponsor).length}</button></div>
-<div style="display:flex;gap:8px;align-items:center">${S.side === 'sponsor' ? `<span style="font-size:12px;color:#4B5457;white-space:nowrap">${totalsLine(sideList)}</span>` : ''}${S.pf ? `<button class="fpill" data-action="clearpf" title="Show everyone">${esc(PF[S.pf][0])} ×</button>` : ''}${S.side === 'sponsor' && (hidden > 0 || S.showAll) && !S.pf ? `<button class="btn btn-s" style="height:34px;font-size:12.5px;${S.showAll ? 'background:#EEF0F0' : ''}" data-action="showall" title="People whose role is not right for sponsorship are hidden, not deleted">${S.showAll ? 'Hide wrong roles' : `Show all · ${hidden} hidden`}</button>` : ''}<button class="btn btn-s" style="height:34px;font-size:13px;${S.onlyNew ? 'background:#FBF3E2;border-color:#E0A940' : ''}" data-action="onlynew">New only</button>
+<div style="display:flex;gap:8px;align-items:center">${S.side === 'sponsor' ? `<span style="font-size:12px;color:#4B5457;white-space:nowrap">${totalsLine(sideList)}</span>` : ''}${S.pf ? `<button class="fpill" data-action="clearpf" title="Show everyone">${esc(PF[S.pf][0])} ×</button>` : ''}${S.side === 'sponsor' && (hidden > 0 || S.showAll) && !S.pf ? `<button class="btn btn-s" style="height:34px;font-size:12.5px;${S.showAll ? 'background:#EEF0F0' : ''}" data-action="showall" title="People whose role is not right for sponsorship are hidden, not deleted">${S.showAll ? 'Hide wrong roles' : `Show all · ${hidden} hidden`}</button>` : ''}<button class="btn btn-p" style="height:34px;font-size:13px;white-space:nowrap" data-action="selnext" title="Picks the next people in this list (top to bottom) that nobody has emailed yet, up to ${BATCH}">Select next ${BATCH}</button><button class="btn btn-s" style="height:34px;font-size:13px;${S.onlyNew ? 'background:#FBF3E2;border-color:#E0A940' : ''}" data-action="onlynew">New only</button>
 <input id="q" class="input" style="height:34px;width:220px" placeholder="Search name, company, email" value="${esc(S.q)}"></div></div>
-<div class="label trow" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:10px 18px;border-bottom:1px solid #EEF0F0;font-size:10.5px"><input type="checkbox" data-action="selall" ${rows.length && rows.every((x) => S.sel.has(x.email)) ? 'checked' : ''}><span>Name</span><button class="fithead" data-action="byfit" title="Fit score: how well they match this project. Click to sort.">Fit ${S.byFit ? '↓' : '⇅'}</button><span class="c-org">Organization</span><span>Email</span><span>Outreach</span></div>
+<div class="label trow" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:10px 18px;border-bottom:1px solid #EEF0F0;font-size:10.5px"><input type="checkbox" data-action="selall" title="Select up to ${BATCH}" ${S.sel.size && (rows.every((x) => S.sel.has(x.email)) || S.sel.size >= batchCap()) ? 'checked' : ''}><span>Name</span><button class="fithead" data-action="byfit" title="Fit score: how well they match this project. Click to sort.">Fit ${S.byFit ? '↓' : '⇅'}</button><span class="c-org">Organization</span><span>Email</span><span>Outreach</span></div>
 <div class="scroll" style="flex:1">${rows.map((x) => {
     const st = statusOf(x.status);
     return `<div class="row trow ${S.sel.has(x.email) ? 'sel' : ''} ${active && active.email === x.email ? 'active' : ''}" data-contact="${esc(x.email)}" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:11px 18px;align-items:center;font-size:13px;border-bottom:1px solid #F1F3F3">
@@ -548,7 +554,7 @@ function vProject() {
 </section>
 ${active ? vDetail(active) : ''}
 </div>
-${S.sel.size ? `<div class="selbar"><span class="mono" style="font-weight:600">${S.sel.size}</span><span>selected</span><span style="width:1px;height:20px;background:#3A4548"></span>
+${S.sel.size ? `<div class="selbar"><span class="mono" style="font-weight:600">${S.sel.size}</span><span>selected <span style="color:#8E999C">(max ${batchCap()})</span></span><span style="width:1px;height:20px;background:#3A4548"></span>
 <button class="btn btn-p" style="height:34px;font-size:13px" data-action="compose">${ic('send', 14, '#fff')}Email ${S.sel.size}</button>
 <button class="btn" style="height:34px;font-size:13px;background:none;color:#C9D1D3;border:1px solid #3A4548" data-action="clearsel">Clear</button></div>` : ''}`;
   return `<div class="pview pv-${p.id}" style="flex:1;display:flex;flex-direction:column;overflow:hidden;--pc:${PCOLOR[p.id]};--pct:${tint(PCOLOR[p.id], 0.07)};--pct2:${tint(PCOLOR[p.id], 0.14)}">${topbar('projects', p.name)}
@@ -798,27 +804,31 @@ ${l.map((x) => { const t = lastTouch(x); return `<div class="row lrow" data-goto
 const FIELDS = [['first', 'First name'], ['full', 'Full name'], ['company', 'Company'], ['why', 'Why you'], ['me', 'Your name']];
 const FIELD_LABEL = Object.fromEntries(FIELDS);
 const chip = (k) => `<span class="tok" data-tok="${k}" contenteditable="false" title="${k === 'why' ? 'A line about this person: their role, or a reason someone approved in the Fit window' : 'Filled in automatically for each person'}">${FIELD_LABEL[k]}</span>`;
-const STD_SUBJECT = 'Partnering with GIE on {PROJECT}';
+const STD_SUBJECT = 'Partnership invitation: [Company] x {PROJECT}';
 const PART_SUBJECT = 'Invitation to take part in {PROJECT}';
 const MULTI_SUBJECT = 'STEM partnership opportunities with GIE';
 const FU_SUBJECT = `Following up: GIE x {PROJECT}`;
 const FU_BODY = `<p>Hi ${chip('first')},</p><p>Just following up on my note about <b>{PROJECT}</b>. I know inboxes get busy, so I wanted to bring it back to the top.</p><p>We'd love to have ${chip('company')} on board, and I'm happy to share more details or adjust the partnership to fit your plans.</p><p>Would a quick 15-minute call this week or next work for you?</p><p>Best regards,</p>`;
 const INTRO = `<p>I'm with Global Innovation &amp; Entrepreneurship (GIE), and we run <b>{PROJECT}</b>. {HINT}</p>`;
-const ASK = `<p>Here is a short look at what we offer:</p><p>Would you be open to a 20-minute call next week? I'd be glad to walk you through the options.</p><p>Best regards,</p>`;
-const OPEN = `<p>Dear ${chip('first')},</p><p>${chip('why')}</p>${INTRO}`;
+// Sponsors: the ask comes first (what we want from them), then why the program is worth it.
+const ASKFIRST = `<p><b>We'd like ${chip('company')} to join {PROJECT} as a lead partner for the coming edition.</b> {HINT}</p>`;
+const ASK = `<p>What a partnership gives you:</p><p>Could we have 15 minutes next week? I'll walk you through the partner tiers and shape one around ${chip('company')}'s CSR goals.</p><p>Best regards,</p>`;
+const OPEN = `<p>Dear ${chip('first')},</p><p>${chip('why')}</p>${ASKFIRST}`;
 // One standard email per sector. The app picks one for each person; the sender can pick another.
 const TPL = {
-  bank: `${OPEN}<p>The students in our programs are the engineers, analysts and founders that banks and fintech companies will be hiring in a few years. A partnership puts ${chip('company')} in front of them early, and gives your team clear STEM and youth impact to report on.</p>${ASK}`,
-  energy: `${OPEN}<p>Our students spend months designing, building and testing real machines, the same hands-on engineering that energy, marine and port operations run on. A partnership puts ${chip('company')} in front of the region's next engineers early, with clear STEM and youth impact for your reporting.</p>${ASK}`,
-  tech: `${OPEN}<p>Telecom and technology companies are where many of our students hope to work one day. A partnership gives ${chip('company')} an early connection with that talent, visibility with schools, universities and government partners, and clear STEM impact for your CSR reporting.</p>${ASK}`,
-  csr: `${OPEN}<p>We work with companies that want their CSR budget to reach young people in a practical, visible way. A partnership gives ${chip('company')} direct involvement with students, schools and universities, and clear results for your CSR and ESG reporting.</p>${ASK}`,
-  part: `<p>Dear ${chip('first')},</p>${INTRO}<p>We'd love to see a team from ${chip('company')} take part this year, and I'd be happy to share the details on registration and dates.</p><p>Would you have 15 minutes for a quick call this week or next?</p><p>Best regards,</p>`,
+  bank: `${OPEN}<p>For a bank, this is youth and STEM impact you can put real numbers on in your CSR and ESG report, and your name in front of the engineers, analysts and founders you'll be hiring in a few years.</p>${ASK}`,
+  energy: `${OPEN}<p>Our teams spend months designing, building and testing real machines, the same hands-on engineering your operations run on. Your name goes on the program the region's next engineers grow up in, with clear STEM impact for your CSR and ESG report.</p>${ASK}`,
+  tech: `${OPEN}<p>Many of these students want to work in telecom and technology one day. A partnership gives ${chip('company')} an early link to that talent, visibility with schools, universities and government partners, and STEM impact you can report.</p>${ASK}`,
+  csr: `${OPEN}<p>It's a CSR program that is already running and proven: your budget reaches students directly, your brand is on every stage of the competition, and you get clear results for your CSR and ESG report.</p>${ASK}`,
+  part: `<p>Dear ${chip('first')},</p><p><b>We'd like a team from ${chip('company')} to compete in {PROJECT} this year.</b> {HINT}</p><p>I'm with Global Innovation &amp; Entrepreneurship (GIE), the organizer, and I'd be glad to send you the dates and how to register.</p><p>Would you have 15 minutes for a quick call this week or next?</p><p>Best regards,</p>`,
   fu: FU_BODY,
 };
 const TPL_KEYS = ['bank', 'energy', 'tech', 'csr', 'part'];
 const joinNames = (ns) => (ns.length < 2 ? ns[0] || '' : ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1]);
 // With 2+ projects the programs get their own rows in the email, so the hint line stays empty.
-const projText = (pids) => { const ps = pids.map((id) => PROJECTS.find((p) => p.id === id)).filter(Boolean); return { name: esc(joinNames(ps.map((p) => p.name))), hint: ps.length === 1 ? esc(ps[0].hint) : '' }; };
+const projText = (pids) => { const ps = pids.map((id) => PROJECTS.find((p) => p.id === id)).filter(Boolean); return { name: esc(joinNames(ps.map((p) => p.name))), hint: ps.length === 1 ? esc(ps[0].hint + (proofOf(ps[0]) ? ' ' + proofOf(ps[0]) : '')) : '' }; };
+// The project's strongest fact (e.g. official qualifier for the USA finals), as a sentence.
+function proofOf(p) { const h = String(p.highlight || '').replace(/^\s*\d+(st|nd|rd|th) edition\s*·\s*/i, '').trim(); return h ? h[0].toUpperCase() + h.slice(1).replace(/\.?$/, '.') : ''; }
 function subjectRich(t) { let h = esc(t || ''); for (const [k, v] of Object.entries({ '[First name]': 'first', '[Full name]': 'full', '[Company]': 'company', '[Your name]': 'me' })) h = h.split(esc(k)).join(chip(v)); return h; }
 const pjSpan = (k, html) => `<span class="pj" data-k="${k}" contenteditable="false" title="Changes with the project you pick">${html}</span>`;
 function fillProject(h, pids) { const pt = projText(pids); return h.replace(/{PROJECT}/g, pjSpan('name', pt.name)).replace(/{HINT}/g, pjSpan('hint', pt.hint)); }
@@ -857,14 +867,17 @@ function factsCard() {
   const attached = !!(S.compose && S.compose.attachment);
   const cell = ([n, l]) => `<td valign="top" style="padding:14px 12px;width:33%"><div style="font-family:Georgia,'Times New Roman',serif;font-size:26px;font-weight:bold;color:#B8862B;line-height:1">${n}</div><div style="font-size:12px;color:#5B6568;line-height:1.4;margin-top:6px">${l}</div></td>`;
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#F6F8F8;border:1px solid #E6EAEB;border-radius:12px;margin:22px 0 18px;font-family:Arial,Helvetica,sans-serif">
-<tr><td style="padding:16px 16px 0"><div style="font-size:11px;letter-spacing:2px;color:#0E7C9B;font-weight:bold">GIE AT A GLANCE</div></td></tr>
-<tr><td style="padding:0 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${GIE_FACTS.map(cell).join('')}</tr></table></td></tr>
-<tr><td style="padding:4px 16px 0"><div style="font-size:11px;letter-spacing:2px;color:#0E7C9B;font-weight:bold">WHAT PARTNERS GAIN</div></td></tr>
+<tr><td style="padding:16px 16px 0"><div style="font-size:11px;letter-spacing:2px;color:#0E7C9B;font-weight:bold">WHAT PARTNERS GAIN</div></td></tr>
 <tr><td style="padding:0 4px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${GAINS.map(([t, d]) => `<td valign="top" style="padding:10px 12px;width:33%"><div style="font-size:14px;font-weight:bold;color:#151B1D;border-top:2px solid #E0A940;padding-top:8px">${t}</div><div style="font-size:12px;color:#5B6568;line-height:1.45;margin-top:4px">${d}</div></td>`).join('')}</tr></table></td></tr>
+<tr><td style="padding:4px 16px 0"><div style="font-size:11px;letter-spacing:2px;color:#0E7C9B;font-weight:bold">WHO YOU'D BE WORKING WITH</div></td></tr>
+<tr><td style="padding:0 4px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${GIE_FACTS.map(cell).join('')}</tr></table></td></tr>
 <tr><td style="padding:4px 16px 16px;font-size:12.5px;color:#4B5457"><span style="color:#B8862B;font-weight:bold">&#9656;</span> ${attached ? 'Packages, benefits and options are detailed in the <b>attached partner pack</b>.' : 'Packages, benefits and options are detailed in our <b>partner pack</b>, which we would be glad to share.'}</td></tr>
 </table>`;
 }
 // Logos: the app shows its own files; a sent email carries them inline (cid), so they show without loading anything.
+const LOGO_WH = { afc: [2501, 904], aiiot: [700, 254], dt: [342, 135], fanni: [554, 554], gr: [600, 482], hack: [507, 390], nasa: [1148, 320], safe: [1609, 740], spna: [1501, 349], spwa: [1000, 188] };
+function logoBox(p, h, maxW) { const [w0, h0] = LOGO_WH[p.id] || [1, 1]; let w = Math.round((h * w0) / h0); if (w > maxW) { w = maxW; h = Math.round((maxW * h0) / w0); } return { w, h }; }
+const logoImg = (p, forSend, h, maxW, alt) => { const b = logoBox(p, h, maxW); return `<img src="${esc(logoSrc(p, forSend))}" alt="${esc(alt)}" width="${b.w}" height="${b.h}" style="display:block;width:${b.w}px;height:${b.h}px;max-width:${b.w}px;border:0">`; };
 const logoSrc = (p, forSend) => (forSend ? `cid:logo-${p.logo.split('/').pop()}` : p.logo);
 const editionOf = (p) => p.edition || '';
 const numbersOf = (p) => (p.stats || []).filter(([n, l]) => !(p.edition && /edition/i.test(l))).map(([n, l]) => `<b style="color:#151B1D">${esc(n)}</b> ${esc(l)}`).join(' &nbsp;·&nbsp; ');
@@ -873,14 +886,14 @@ function headerB(p, forSend) {
   const c = PCOLOR[p.id] || '#0E7C9B';
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px;font-family:Arial,Helvetica,sans-serif">
 <tr><td colspan="2" height="3" style="background:${c};font-size:0;line-height:0">&nbsp;</td></tr>
-<tr><td width="1" valign="middle" style="padding:14px 16px 14px 0"><img src="${esc(logoSrc(p, forSend))}" alt="${esc(p.name)}" height="44" style="display:block;height:44px;width:auto;max-width:130px;border:0"></td>
+<tr><td width="1" valign="middle" style="padding:14px 16px 14px 0">${logoImg(p, forSend, 40, 150, p.name)}</td>
 <td valign="middle" style="padding:14px 0">${editionOf(p) ? `<div style="font-size:10.5px;letter-spacing:1.6px;color:${c};font-weight:bold;text-transform:uppercase">${esc(editionOf(p))}</div>` : ''}<div style="font-size:16px;font-weight:bold;color:#151B1D;margin-top:2px">${esc(p.name)}</div>${numbersOf(p) ? `<div style="font-size:12.5px;color:#5B6568;margin-top:4px">${numbersOf(p)}</div>` : ''}</td></tr>
 <tr><td colspan="2" height="1" style="background:#E6EAEB;font-size:0;line-height:0">&nbsp;</td></tr></table>`;
 }
 // Several projects in one email: a strip of their colours on top, and one row per project.
 const multiBand = (ps) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-bottom:20px"><tr>${ps.map((p) => `<td height="3" style="background:${PCOLOR[p.id] || '#0E7C9B'};font-size:0;line-height:0">&nbsp;</td>`).join('')}</tr></table>`;
 function programRows(ps, forSend) {
-  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:16px 0 18px;font-family:Arial,Helvetica,sans-serif;border-top:1px solid #E6EAEB">${ps.map((p) => { const c = PCOLOR[p.id] || '#0E7C9B'; const k = (p.stats || [])[p.key || 0] || ['', '']; return `<tr><td width="1" valign="middle" style="padding:10px 14px 10px 0;border-bottom:1px solid #E6EAEB"><img src="${esc(logoSrc(p, forSend))}" alt="" height="30" style="display:block;height:30px;width:auto;max-width:80px;border:0"></td><td valign="middle" style="padding:10px 0;border-bottom:1px solid #E6EAEB"><div style="font-size:14px;font-weight:bold;color:#151B1D">${esc(p.name)}</div><div style="font-size:12px;color:#5B6568;margin-top:2px">${esc(p.tag || '')}</div></td><td valign="middle" align="right" style="padding:10px 0 10px 12px;border-bottom:1px solid #E6EAEB;white-space:nowrap"><div style="font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:bold;color:${c};line-height:1">${esc(k[0])}</div><div style="font-size:11px;color:#5B6568;margin-top:3px">${esc(k[1])}</div></td></tr>`; }).join('')}</table>`;
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:16px 0 18px;font-family:Arial,Helvetica,sans-serif;border-top:1px solid #E6EAEB">${ps.map((p) => { const c = PCOLOR[p.id] || '#0E7C9B'; const k = (p.stats || [])[p.key || 0] || ['', '']; return `<tr><td width="1" valign="middle" style="padding:10px 14px 10px 0;border-bottom:1px solid #E6EAEB">${logoImg(p, forSend, 30, 96, '')}</td><td valign="middle" style="padding:10px 0;border-bottom:1px solid #E6EAEB"><div style="font-size:14px;font-weight:bold;color:#151B1D">${esc(p.name)}</div><div style="font-size:12px;color:#5B6568;margin-top:2px">${esc(p.tag || '')}</div></td><td valign="middle" align="right" style="padding:10px 0 10px 12px;border-bottom:1px solid #E6EAEB;white-space:nowrap"><div style="font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:bold;color:${c};line-height:1">${esc(k[0])}</div><div style="font-size:11px;color:#5B6568;margin-top:3px">${esc(k[1])}</div></td></tr>`; }).join('')}</table>`;
 }
 // The whole email: header (look B, or the multi-project strip), the message, the program rows / numbers card.
 function emailDoc(inner, pids, withCard, forSend) {
@@ -896,14 +909,15 @@ function placeBlock(inner, block) {
   return m ? inner.slice(0, m.index) + block + inner.slice(m.index) : inner + block;
 }
 // Without a block, drop the line that introduces it.
-const noCard = (inner) => String(inner).replace(/<p>\s*Here is a short look at what we offer:\s*<\/p>/g, '').replace(/\s*Here is a short look at what we offer:/g, '');
+const noCard = (inner) => String(inner).replace(/<p>\s*(Here is a short look at what we offer|What a partnership gives you):\s*<\/p>/g, '').replace(/\s*(Here is a short look at what we offer|What a partnership gives you):/g, '');
 const emailHtml = (inner) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1E2426;max-width:640px">${inner}</div>`;
 const stripSignoff = (h) => String(h).replace(/(Best regards,)\s*<br>\s*<span class="tok"[^>]*data-tok="me"[^>]*>[^<]*<\/span>\s*(<br>\s*GIE\s*)?(?=<\/p>)/i, '$1');
 
 // ---- templates per person ----
 const stdBody = (k) => TPL[k] || TPL.csr;
-const savedBody = (k) => ((S.settings.tpl || {})[k]) || stdBody(k);
-const savedSubject = (k) => ((S.settings.tplS || {})[k]) || subjectRich(k === 'fu' ? FU_SUBJECT : k === 'part' ? PART_SUBJECT : STD_SUBJECT);
+const TPL_V = 2; // bump when the standard emails change, so old saved copies don't hide the new text
+const savedBody = (k) => (S.settings.tplV === TPL_V && (S.settings.tpl || {})[k]) || stdBody(k);
+const savedSubject = (k) => (S.settings.tplV === TPL_V && (S.settings.tplS || {})[k]) || subjectRich(k === 'fu' ? FU_SUBJECT : k === 'part' ? PART_SUBJECT : STD_SUBJECT);
 const keyOf = (C, x) => (C.followup ? 'fu' : C.tpl === 'auto' ? sectorOf(x) : C.tpl);
 function bodyFor(C, k) { if (!(k in C.bodies)) C.bodies[k] = fillProject(stripSignoff(savedBody(k)), C.pids); return C.bodies[k]; }
 function subjFor(C, k) { if (!(k in C.subjects)) C.subjects[k] = fillProject(savedSubject(k), C.pids); return C.subjects[k]; }
@@ -1063,9 +1077,9 @@ function whyNote(C, x) {
 }
 // Save the templates the sender edited (per sector), so next time they start from their version.
 function saveTemplates(C) {
-  const tpl = { ...(S.settings.tpl || {}) }, tplS = { ...(S.settings.tplS || {}) };
+  const old = S.settings.tplV !== TPL_V; const tpl = old ? {} : { ...(S.settings.tpl || {}) }, tplS = old ? {} : { ...(S.settings.tplS || {}) };
   for (const k of C.dirty) { if (C.bodies[k]) tpl[k] = swapProjectSpans(C.bodies[k], C.pids, true); if (C.subjects[k]) tplS[k] = swapProjectSpans(C.subjects[k], C.pids, true); }
-  if (C.dirty.size) { W.setSettings({ tpl, tplS }); S.settings.tpl = tpl; S.settings.tplS = tplS; }
+  if (C.dirty.size) { W.setSettings({ tpl, tplS, tplV: TPL_V }); S.settings.tpl = tpl; S.settings.tplS = tplS; S.settings.tplV = TPL_V; }
 }
 // Before the first emails go out: warn about people emailed before from another project.
 function confirmElsewhere(C) {
@@ -1281,7 +1295,7 @@ $app.addEventListener('click', async (e) => {
   if (d.tagf !== undefined) { S.tagF = d.tagf; return render(); }
   if (d.fuall) { const p = PROJECTS.find((q) => q.id === d.fuall); return openCompose(contactsOf(p).filter((x) => !x.bounced && x.sponsor && followUpDue(x)).map((x) => x.email), null, true, p.id); }
   if (d.pf !== undefined) { S.ptab = 'contacts'; S.q = ''; S.onlyNew = d.pf === 'new'; S.pf = d.pf === 'new' ? '' : d.pf; if (S.pf) S.side = 'sponsor'; S.sel.clear(); return render(); }
-  if (d.pick) { e.stopPropagation(); S.sel.has(d.pick) ? S.sel.delete(d.pick) : S.sel.add(d.pick); return render(); }
+  if (d.pick) { e.stopPropagation(); if (S.sel.has(d.pick)) S.sel.delete(d.pick); else { const cap = batchCap(); if (S.sel.size >= cap) { toast(capMsg(cap), 6000); return render(); } S.sel.add(d.pick); } return render(); }
   if (d.go) { S.view = d.go; return render(); }
   if (d.country) { S.country = d.country; S.view = d.then || (S.view === 'project' || S.view === 'country' ? 'projects' : S.view); return render(); }
   if (d.project) { S.pid = d.project; S.view = 'project'; S.sel.clear(); S.active = null; S.q = ''; S.ptab = 'contacts'; S.pf = ''; S.onlyNew = false; S.showAll = false; S.warmF = ''; S.country = PROJECTS.find((p) => p.id === d.project).c; return render(); }
@@ -1319,7 +1333,8 @@ $app.addEventListener('click', async (e) => {
   if (a === 'byfit') { S.byFit = !S.byFit; render(); }
   if (a === 'clearsel') { S.sel.clear(); render(); }
   if (a === 'welcomed') { await W.setSettings({ welcomed: true }); S.settings = await W.getSettings(); S.settingsLoaded = true; render(); }
-  if (a === 'selall') { const rows = filtered(PROJECTS.find((p) => p.id === S.pid)); const allOn = rows.every((x) => S.sel.has(x.email)); rows.forEach((x) => (allOn ? S.sel.delete(x.email) : S.sel.add(x.email))); render(); }
+  if (a === 'selall') { const rows = filtered(PROJECTS.find((p) => p.id === S.pid)); const allOn = rows.length && rows.every((x) => S.sel.has(x.email)); if (allOn || S.sel.size) { S.sel.clear(); return render(); } const cap = batchCap(); rows.slice(0, cap).forEach((x) => S.sel.add(x.email)); if (rows.length > cap) toast(capMsg(cap), 6000); render(); }
+  if (a === 'selnext') { const rows = filtered(PROJECTS.find((p) => p.id === S.pid)).filter(notSentYet); const cap = batchCap(); S.sel.clear(); if (cap <= 0) { toast(capMsg(cap), 6000); return render(); } if (!rows.length) { toast('Everyone in this list has been emailed already.'); return render(); } rows.slice(0, cap).forEach((x) => S.sel.add(x.email)); toast(`Selected the next ${S.sel.size} people nobody has emailed yet${rows.length > cap ? ` · ${rows.length - cap} still waiting after them` : ''}.`, 5000); render(); }
   if (a === 'compose') openCompose([...S.sel]);
   if (a === 'composeone') openCompose([d.email]);
   if (a === 'groupoffer') openCompose([d.email], d.pids.split(','));
