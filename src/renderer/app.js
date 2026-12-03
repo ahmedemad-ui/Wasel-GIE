@@ -875,7 +875,7 @@ function factsCard() {
 </table>`;
 }
 // Logos: the app shows its own files; a sent email carries them inline (cid), so they show without loading anything.
-const LOGO_WH = { afc: [2501, 904], aiiot: [700, 254], dt: [342, 135], fanni: [554, 554], gr: [600, 482], hack: [507, 390], nasa: [1148, 320], safe: [1609, 740], spna: [1501, 349], spwa: [1000, 188] };
+const LOGO_WH = { afc: [2501, 904], aiiot: [700, 254], dt: [342, 135], fanni: [421, 229], gr: [600, 482], hack: [507, 390], nasa: [1148, 320], safe: [1609, 740], spna: [1501, 349], spwa: [1000, 188] };
 function logoBox(p, h, maxW) { const [w0, h0] = LOGO_WH[p.id] || [1, 1]; if (w0 / h0 < 1.6) h = Math.round(h * 1.35); let w = Math.round((h * w0) / h0); if (w > maxW) { w = maxW; h = Math.round((maxW * h0) / w0); } return { w, h }; }
 const logoImg = (p, forSend, h, maxW, alt) => { const b = logoBox(p, h, maxW); return `<img src="${esc(logoSrc(p, forSend))}" alt="${esc(alt)}" width="${b.w}" height="${b.h}" style="display:block;width:${b.w}px;height:${b.h}px;max-width:${b.w}px;border:0">`; };
 const logoSrc = (p, forSend) => (forSend ? `cid:logo-${p.logo.split('/').pop()}` : p.logo);
