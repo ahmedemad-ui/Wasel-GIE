@@ -676,7 +676,7 @@ function exportResults(p) {
   const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
   const head = ['Company', 'Name', 'Role', 'Email / phone', 'Channels', 'Last sent', 'Follow-ups', 'Result', 'Reply tag', 'Reply'];
   const lines = rows.map((o) => { const x = o.x; const t = lastTouch(x); return [x.org, x.name, x.role, x.noEmail ? x.phone : x.email, [history(x).length ? 'Email' : '', waSent(x) ? 'WhatsApp' : ''].filter(Boolean).join(' + '), t ? t.date.toISOString().slice(0, 10) : '', followUps(x), o.state === 'failed' ? 'Failed' : o.r ? 'Replied' : 'No reply', o.r ? o.r.tag : '', o.r ? o.r.text : ''].map(q).join(','); });
-  const blob = new Blob(['﻿' + [head.map(q).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const blob = new Blob(['\ufeff' + [head.map(q).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
   a.download = `${p.name.replace(/[^A-Za-z0-9]+/g, '-')}-results-${S.side}-${new Date().toISOString().slice(0, 10)}.csv`;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
