@@ -194,7 +194,7 @@ const firstName = (n) => (n || '').trim().split(/\s+/)[0] || '';
 const daysAgo = (d) => (Date.now() - d.getTime()) / 864e5;
 function lastDate(note) {
   // date the contact was added/verified = first date in the note (later dates are send logs)
-  const m = String(note || '').split('Sent by')[0].match(/\d{4}-\d{2}-\d{2}/);
+  const m = String(note || '').split(/Sent by|WhatsApp /)[0].match(/\d{4}-\d{2}-\d{2}/);
   return m ? new Date(m[0]) : null;
 }
 
@@ -556,7 +556,7 @@ function vProject() {
 ${active ? vDetail(active) : ''}
 </div>
 ${S.sel.size ? `<div class="selbar"><span class="mono" style="font-weight:600">${S.sel.size}</span><span>selected <span style="color:#8E999C">(max ${batchCap()})</span></span><span style="width:1px;height:20px;background:#3A4548"></span>
-<button class="btn btn-p" style="height:34px;font-size:13px" data-action="compose">${ic('send', 14, '#fff')}Email ${S.sel.size}</button>
+<button class="btn btn-p" style="height:34px;font-size:13px" data-action="compose">${ic('send', 14, '#fff')}Email ${S.sel.size}</button>${WA_TPL[p.id] && S.side === 'participant' ? `<button class="btn" style="height:34px;font-size:13px;background:#1F8F55;color:#fff;border:none" data-action="wasend">${ic('send', 14, '#fff')}WhatsApp ${S.sel.size}</button>` : ''}
 <button class="btn" style="height:34px;font-size:13px;background:none;color:#C9D1D3;border:1px solid #3A4548" data-action="clearsel">Clear</button></div>` : ''}`;
   return `<div class="pview pv-${p.id}" style="flex:1;display:flex;flex-direction:column;overflow:hidden;--pc:${PCOLOR[p.id]};--pct:${tint(PCOLOR[p.id], 0.07)};--pct2:${tint(PCOLOR[p.id], 0.14)}">${topbar('projects', p.name)}
 <main style="flex:1;min-height:0;padding:22px 28px;display:flex;flex-direction:column;gap:16px">
@@ -571,7 +571,7 @@ ${S.sel.size ? `<div class="selbar"><span class="mono" style="font-weight:600">$
 <button data-pf="new" title="Added in the last ${NEW_DAYS} days"><div class="mono" style="color:#F3D58A">+${list.filter((x) => x.isNew).length}</div><div>New</div></button>
 <button data-pf="replied" title="Replied (in this or another project)"><div class="mono" style="color:#9FE3C2">${replied}</div><div>Replied</div></button>
 <button data-pf="due" title="No reply after ${FOLLOW_UP_DAYS} days"><div class="mono" style="color:#FFC58A">${due}</div><div>Follow-up</div></button></div>
-<div style="display:flex;flex-direction:column;gap:8px;position:relative"><button class="btn pbtn" data-action="compose" ${S.sel.size ? '' : 'disabled'}>${ic('send', 15, 'currentColor')}Email ${S.sel.size || ''} selected</button><button class="btn pbtn2" data-action="replies">${SYNC}Check replies</button></div></div>
+<div style="display:flex;flex-direction:column;gap:8px;position:relative"><button class="btn pbtn" data-action="compose" ${S.sel.size ? '' : 'disabled'}>${ic('send', 15, 'currentColor')}Email ${S.sel.size || ''} selected</button><button class="btn pbtn2" data-action="replies">${SYNC}Check replies</button>${WA_TPL[p.id] ? `<button class="btn pbtn2" data-action="waopen" title="This project's WhatsApp number">${ic('send', 14, waReady(p.id) ? '#25D366' : 'currentColor')}${waReady(p.id) ? 'WhatsApp linked' : 'Link WhatsApp'}</button>` : ''}</div></div>
 <div class="tabs"><button class="${S.ptab === 'contacts' ? 'on' : ''}" data-ptab="contacts">${ic('users', 14)} Contacts</button><button class="${S.ptab === 'pipeline' ? 'on' : ''}" data-ptab="pipeline">${ic('pipe', 14)} Sponsor pipeline</button><button class="${S.ptab === 'review' ? 'on' : ''}" data-ptab="review">${ic('flag', 14)} Needs review${list.filter((x) => x.bounced).length ? ` <span class="mono" style="font-size:11px;background:#FBE3DF;color:#8A2A1F;padding:1px 6px;border-radius:4px">${list.filter((x) => x.bounced).length}</span>` : ''}</button>
 <span style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:#4B5457;padding-right:4px">${CHECK}<span><b>${list.filter((x) => !x.bounced).length}</b> verified · newest check <b>${(() => { const ds = list.map((x) => x.date).filter(Boolean); return ds.length ? fmtDate(new Date(Math.max(...ds))) : '—'; })()}</b></span></span></div>
 ${body}</main></div>`;
@@ -829,6 +829,7 @@ const spnaTpl = () => {
     partprev: { s: sOpen, b: `<p>Dear SeaPerch Coach,</p><p>It was great having your team with us last season, and we'd love to have you back for the 8th edition.</p><p><b>Registration for SeaPerch North Africa 2027 is now open, and we'd love to see your students in the pool again.</b></p>${facts}` },
     fup: { s: 'Re: ' + sOpen, b: `<p>Dear SeaPerch Coach,</p><p>A quick follow-up on my note from a few days ago, to make sure it reached the right person. ${early ? 'Early-bird registration for SeaPerch North Africa 2027 is open until January 15.' : 'Registration for SeaPerch North Africa 2027 is open.'} Registration and details are here: ${SPNA_URL}</p><p>If it's easier, reply to this email with any questions and I'll help you get a team registered.</p><p>Best regards,</p>` },
     rep: { s: 'SeaPerch North Africa 2027: still room for your team', b: `<p>Dear SeaPerch Coach,</p><p>I'm checking in once more about SeaPerch North Africa 2027. Registration is still open, the regional final takes place in Cairo in April, and the winning teams qualify for the international challenge in the USA on June 5\u20136.</p><p>If this isn't the right time, no problem at all. And if someone else at your school handles robotics or STEM competitions, I'd be grateful if you could pass this along: ${SPNA_URL}</p><p>Best regards,</p>` },
+    fu: { s: 'Re: Partnership invitation: [Company] x SeaPerch North Africa', b: `<p>Dear ${chip('first')},</p><p>Following up on my note from a few days ago, in case it got buried. We're lining up partners for the 2027 edition, and ${chip('company')} would be a great fit<!--SECTOR-->.<!--PACK--></p><p>Would a 15-minute call this week or next work for you?</p><p>Best regards,</p>` },
     re: { s: 'SeaPerch North Africa 2027: partner packs', b: `<p>Dear ${chip('first')},</p><p>I wanted to circle back once more on SeaPerch North Africa 2027. The regional final in Cairo is in April, so this is a good time to talk about how ${chip('company')} could be involved.</p><p>If this isn't a fit, a short reply saying so would help me close the loop. And if a colleague handles CSR or sponsorship, I'd appreciate an introduction.</p><p>Best regards,</p>` },
   };
 };
@@ -968,7 +969,9 @@ function emailFor(C, x, preview) {
   const k = keyOf(C, x); const ps = pidsFor(C, x);
   const subj = ps.length > 1 ? C.subjMulti : swapProjectSpans(subjFor(C, k), ps);
   const body = swapProjectSpans(bodyFor(C, k), ps);
-  return { k, pids: ps, subject: merge(subj, x, true), inner: merge(body, x, false, C.followup ? '' : whyOf(C, x), preview) };
+  const sw = { bank: 'banking and finance', energy: 'energy and marine', tech: 'technology' }[sectorOf(x)];
+  const inner = merge(body, x, false, C.followup ? '' : whyOf(C, x), preview).replace('<!--SECTOR-->', sw ? ` given your work in ${sw}` : '').replace('<!--PACK-->', C.attachment ? ' The partner pack is attached again for convenience.' : '');
+  return { k, pids: ps, subject: merge(subj, x, true), inner };
 }
 const curKey = (C) => keyOf(C, C.to[C.cur] || C.to[0]);
 function openCompose(emails, pids, followup, fromPid) {
@@ -1092,15 +1095,114 @@ ${C.followup ? `<div>${ic('mail', 12)} Follow-up to people the team already emai
 const primaryFrom = () => ((S.sendas || []).find((a) => a.primary) || {}).email || '';
 const fromObj = (C) => { const a = (S.sendas || []).find((z) => z.email === C.from); return a && !a.primary ? { from: a.email, fromName: a.name || '' } : {}; };
 function rememberFrom(C) { const sendFrom = { ...(S.settings.sendFrom || {}), [`${C.pids[0]}|${C.aud}`]: C.from }; S.settings.sendFrom = sendFrom; W.setSettings({ sendFrom }); }
+// ---------- WhatsApp ----------
+// Each project with approved WhatsApp texts uses its own number, linked once by QR (project header or Settings).
+// The sheet is the record: each message adds "WhatsApp first|follow-up|reminder by <email> on <date>" to column J,
+// so the whole team sees it, the daily limit counts everyone, and nobody gets the same message twice.
+const WA_DAILY = 20, WA_FU_DAYS = 3, WA_RE_DAYS = 7;
+const WA_STOP = 'لو مش حابين توصلكم رسايل تانية ابعتولنا "لا" وهنشيل الرقم.';
+const WA_TPL = {
+  spna: () => {
+    const e = Date.now() < Date.parse('2027-01-16T00:00:00+02:00'); const L = '👇 https://seaperchnorthafrica.org';
+    return {
+      first: `أهلاً بحضرتك 👋 مستقبل ولادنا بيتبني من النهاردة 🌟 مسابقة SeaPerch North Africa 2027 بيصمم فيها الطالب روبوت تحت الماية ويبنيه ويشغّله بنفسه، وبيتعلم معاها هندسة وشغل فريق وثقة في النفس 🤖🌊 أكتر من 5,500 طالب شاركوا قبل كده. النهائي في القاهرة في أبريل، والفرق الفايزة بتسافر أمريكا في يونيو 🇺🇸 ${e ? 'خصم التسجيل المبكر لحد 15 يناير ⏳ ' : ''}${L}`,
+      prev: `أهلاً بحضرتك 👋 سي بيرش رجعت! 🌊🤖 كنا مبسوطين جدًا بفريقكم السنة اللي فاتت، وعارفين قد إيه التجربة دي بتفرق مع الطلاب 💙 النسخة الثامنة 2027 فتحت: النهائي في القاهرة في أبريل، والفرق الفايزة بتسافر أمريكا في يونيو 🇺🇸 ${e ? 'وفيه خصم للتسجيل المبكر لحد 15 يناير ⏳ ' : ''}التسجيل ${L}`,
+      fu: [
+        `أهلاً بحضرتك 👋 فرصة قد ما بتبان صغيرة بتفرق في مستقبل الطالب 🌟 SeaPerch بيخلّيه يبني روبوت بإيده ويتعلم شغل الفريق من دلوقتي 🤖 ${e ? 'خصم التسجيل المبكر فاضل عليه أيام ⏳ ' : ''}${L}`,
+        `أهلاً بحضرتك 👋 تخيل ابنك أو طالبكم واقف في النهائي بروبوت صممه وبناه بنفسه 🤖🌊 ${e ? 'التسجيل المبكر لحد 15 يناير' : 'التسجيل مفتوح'} ${L}`,
+        `أهلاً بحضرتك 👋 فريقكم ممكن يبقى واحد من الفرق اللي بتسافر أمريكا في يونيو 🇺🇸 البداية بتسجيل فريق في SeaPerch North Africa 2027${e ? '، والخصم المبكر لحد 15 يناير ⏳' : ''} ${L}`,
+      ],
+      re: `أهلاً بحضرتك 👋 بنراجع مع المدارس والسناتر المهتمة 🌊 لسه فيه فرصة تدخلوا فريق في SeaPerch North Africa 2027، تجربة بيبني فيها الطلاب مهارات هتفضل معاهم 🤖 النهائي في القاهرة في أبريل، وأمريكا في يونيو 🇺🇸 لو عندكم أي سؤال ابعتولنا هنا ${L}`,
+    };
+  },
+};
+function waText(x, stage) {
+  const t = WA_TPL[x.p.id](); const b = stage === 'first' ? (prevYear(x) ? t.prev : t.first) : stage === 'fu' ? t.fu[x.row % t.fu.length] : t.re;
+  return `${b}\n\n${WA_STOP}`;
+}
+// First number in column F, in international form without "+" (Egypt 20, UAE 971).
+function waPhone(x) {
+  let d = String(x.phone || '').split(/[\/,;|]|\bor\b|او|أو/)[0].replace(/[^\d+]/g, '');
+  if (d.startsWith('+')) d = d.slice(1); else if (d.startsWith('00')) d = d.slice(2);
+  else if (d.startsWith('0')) d = (x.p.c === 'AE' ? '971' : '20') + d.slice(1);
+  else if (x.p.c === 'EG' && /^1\d{9}$/.test(d)) d = '20' + d;
+  return /^\d{10,15}$/.test(d) ? d : '';
+}
+const WA_RE = /WhatsApp (first|follow-up|reminder) by \S+ on (\d{4}-\d{2}-\d{2})/g;
+function waLog(x) {
+  const n = String(x.note || ''); const o = { first: null, fu: null, re: null };
+  for (const m of n.matchAll(WA_RE)) o[{ first: 'first', 'follow-up': 'fu', reminder: 're' }[m[1]]] = m[2];
+  o.replied = /WhatsApp reply seen/.test(n); o.stop = /WhatsApp opt-out/.test(n); o.invalid = /WhatsApp: no account/.test(n);
+  return o;
+}
+const waToday = (p) => { const d = ymd(new Date()); let k = 0; for (const x of contactsOf(p)) for (const m of String(x.note).matchAll(WA_RE)) if (m[2] === d) k++; return k; };
+function waHours() {
+  const f = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', weekday: 'short', hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map((q) => [q.type, q.value]));
+  const h = Number(f.hour); return !['Fri', 'Sat'].includes(f.weekday) && h >= 10 && h < 17;
+}
+const waReady = (pid) => (S.wa || {})[pid] === 'ready';
+function waCheck(p) { if (!WA_TPL[p.id]) return; W.waStatus({ pid: p.id, title: p.name }).then((v) => { S.wa = { ...(S.wa || {}), [p.id]: v }; render(); }).catch(() => {}); }
+// Sends one job at a time. Before each one the sheet is read again, so two computers never send the same message.
+async function waRun(jobs, label, auto) {
+  if (S.waBusy) { toast('WhatsApp is already sending. Wait for it to finish.'); return; }
+  S.waBusy = true; let sent = 0, skipped = 0, stop = '';
+  try {
+    for (let i = 0; i < jobs.length; i++) {
+      const j = jobs[i];
+      if (auto && (!S.settings.waAuto || !waHours())) break;
+      try { S.tabs = await W.loadData(); } catch {}
+      const x = contactsOf(j.p).find((y) => y.email.toLowerCase() === j.email.toLowerCase());
+      if (!x || !waPhone(x)) { skipped++; continue; }
+      const L = waLog(x);
+      const done = L.stop || L.invalid || L.replied || (j.stage === 'first' ? !!L.first : j.stage === 'fu' ? !L.first || !!L.fu : !L.fu || !!L.re) || (j.stage !== 'first' && replyAnywhere(x));
+      if (done) { skipped++; continue; }
+      if (waToday(j.p) >= WA_DAILY) { stop = `Today's limit of ${WA_DAILY} WhatsApp messages for ${j.p.name} is reached. The rest go on the next working day.`; break; }
+      toast(`WhatsApp ${i + 1} of ${jobs.length}: ${x.org || x.name}… Keep Wasel open.`, 120000);
+      let r;
+      try { r = await W.waSend({ pid: j.p.id, title: j.p.name, phone: waPhone(x), text: waText(x, j.stage), check: j.stage !== 'first' }); }
+      catch (e) {
+        if (e.message === 'NOT_LINKED') { S.wa = { ...(S.wa || {}), [j.p.id]: 'qr' }; stop = `WhatsApp for ${j.p.name} is not linked. Press "Link WhatsApp" and scan the QR code.`; break; }
+        if (/limit/i.test(e.message)) { stop = e.message; break; }
+        console.warn('WhatsApp', e); skipped++; continue;
+      }
+      const day = ymd(new Date());
+      const add = r.status === 'sent' ? `WhatsApp ${{ first: 'first', fu: 'follow-up', re: 'reminder' }[j.stage]} by ${S.user?.email} on ${day}`
+        : r.status === 'replied' ? `WhatsApp reply seen on ${day}${/^\s*(لا|لأ|لاء|no|stop)\s*[.!]*\s*$/i.test(r.last || '') ? ` | WhatsApp opt-out on ${day}` : ''}`
+        : `WhatsApp: no account on this number (${day})`;
+      try { await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note ? x.note + ' | ' : ''}${add}` }); } catch (e) { console.warn('WhatsApp note', e); }
+      if (r.status === 'sent') { sent++; if (i < jobs.length - 1) await new Promise((res) => setTimeout(res, 35000 + Math.random() * 40000)); } else skipped++;
+    }
+  } finally { S.waBusy = false; }
+  await sync(true);
+  toast(stop || `${label}: ${sent} WhatsApp message${sent === 1 ? '' : 's'} sent${skipped ? `, ${skipped} skipped (replied, already sent or no WhatsApp)` : ''}.`, 9000);
+}
+// Automatic follow-ups: only while Wasel is open, 10:00-17:00 Cairo time, not Friday or Saturday.
+// Anything that came due while the computer was off goes out the next time it runs.
+async function waAuto() {
+  if (!S.user || !S.settings.waAuto || S.waBusy || !S.tabs || !waHours()) return;
+  for (const p of PROJECTS.filter((q) => WA_TPL[q.id])) {
+    let st; try { st = await W.waStatus({ pid: p.id, title: p.name }); } catch { continue; }
+    S.wa = { ...(S.wa || {}), [p.id]: st }; if (st !== 'ready') continue;
+    const left = WA_DAILY - waToday(p); if (left <= 0) continue;
+    const jobs = [];
+    for (const x of contactsOf(p)) {
+      if (x.sponsor || !waPhone(x)) continue;
+      const L = waLog(x); if (L.stop || L.invalid || L.replied || replyAnywhere(x)) continue;
+      if (L.first && !L.fu && daysAgo(new Date(L.first)) >= WA_FU_DAYS) jobs.push({ p, email: x.email, stage: 'fu' });
+      else if (L.fu && !L.re && daysAgo(new Date(L.fu)) >= WA_RE_DAYS) jobs.push({ p, email: x.email, stage: 're' });
+    }
+    if (jobs.length) await waRun(jobs.slice(0, left), 'Automatic WhatsApp follow-ups', true);
+  }
+}
 // ---------- automatic follow-up and reminder ----------
 // For each first email, two more drafts wait in the sender's Gmail (follow-up, then a reminder). The Wasel Scheduler
 // sends them on working days and deletes them if the person has replied in the meantime.
 const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 function nextWorkday(base, days) { const d = new Date(base); d.setDate(d.getDate() + days); while ([5, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d; }
 async function stageDraft(C, x, pids, stage) {
-  const Cs = { ...C, followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: null, to: [x], pids, cur: 0, dirty: new Set() };
+  const Cs = { ...C, followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: stage === 'fu' && x.sponsor ? C.attachment : null, to: [x], pids, cur: 0, dirty: new Set() };
   const e = emailFor(Cs, x, false);
-  return W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, false, true))), ...fromObj(C) });
+  return W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, false, true))), attachment: Cs.attachment, ...fromObj(C) });
 }
 // Drafts for one person. Returns the note text to save, or '' when it could not be planned.
 async function planAutoFor(C, plan, x, pids) {
@@ -1240,6 +1342,9 @@ ${S.gsig ? `<p style="margin:0;font-size:13.5px;color:#4B5457">Wasel adds your G
 ${sigHtml() ? `<div style="border:1px solid #E3E6E7;border-radius:10px;padding:14px;background:#fff">${sigHtml()}</div>` : ''}`}
 <div style="display:flex;gap:8px">${S.gsig ? '' : '<button class="btn btn-p" data-action="savesig">Save signature</button>'}<button class="btn btn-s" data-action="refreshsig">Refresh from Gmail</button></div></div>
 <div class="card" style="padding:22px;display:flex;justify-content:space-between;align-items:center"><div><div class="label">Account</div><div style="margin-top:6px;font-size:14px">${esc(S.user?.email || '')}</div></div><button class="btn btn-s" data-action="signout">Sign out</button></div>
+<div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:20px"><div><div class="label">WhatsApp follow-ups</div><div style="margin-top:6px;font-size:13.5px;color:#4B5457;line-height:1.5">After the first WhatsApp message, a follow-up after ${WA_FU_DAYS} days and a reminder ${WA_RE_DAYS} days later, only to people who haven't replied on WhatsApp or email. Sent 10:00 to 17:00 Cairo time, not on Friday or Saturday, at most ${WA_DAILY} a day per number, and only while Wasel is open. Anything missed goes out when you open Wasel again.</div></div>
+<button class="btn ${S.settings.waAuto ? 'btn-p' : 'btn-s'}" data-action="waauto">${S.settings.waAuto ? 'On' : 'Off'}</button></div>
+${PROJECTS.filter((p) => WA_TPL[p.id]).map((p) => `<div style="display:flex;align-items:center;gap:10px;border-top:1px solid #EEF0F0;padding-top:10px"><span style="flex:1;font-size:13.5px"><b>${esc(p.name)}</b> · ${waReady(p.id) ? '<span style="color:#1F8F55">Linked</span>' : 'Not linked'}</span><button class="btn btn-s" data-action="waopen" data-pid="${p.id}">${waReady(p.id) ? 'Open' : 'Link'}</button>${waReady(p.id) ? `<button class="btn btn-s" data-action="waunlink" data-pid="${p.id}">Unlink</button>` : ''}</div>`).join('')}</div>
 <div class="card" style="padding:22px;display:flex;justify-content:space-between;align-items:center;gap:20px"><div><div class="label">Beta versions</div><div style="margin-top:6px;font-size:13.5px;color:#4B5457;line-height:1.5">Get new versions first to test them. Leave this off for the team: they only get versions you've approved.</div></div>
 <button class="btn ${S.settings.beta ? 'btn-p' : 'btn-s'}" data-action="beta">${S.settings.beta ? 'On' : 'Off'}</button></div>
 <div class="mono" style="font-size:12px;color:#6B7477">Wasel GIE v${esc(S.settings.version || '')} · ${S.settings.beta ? 'beta channel' : 'stable channel'} · Developed by Ahmed Emad</div>
@@ -1375,7 +1480,7 @@ $app.addEventListener('click', async (e) => {
   if (d.pick) { e.stopPropagation(); if (S.sel.has(d.pick)) S.sel.delete(d.pick); else { const cap = batchCap(); if (S.sel.size >= cap) { toast(capMsg(cap), 6000); return render(); } S.sel.add(d.pick); } return render(); }
   if (d.go) { S.view = d.go; return render(); }
   if (d.country) { S.country = d.country; S.view = d.then || (S.view === 'project' || S.view === 'country' ? 'projects' : S.view); return render(); }
-  if (d.project) { S.pid = d.project; S.view = 'project'; S.sel.clear(); S.active = null; S.q = ''; S.ptab = 'contacts'; S.pf = ''; S.onlyNew = false; S.showAll = false; S.warmF = ''; S.country = PROJECTS.find((p) => p.id === d.project).c; return render(); }
+  if (d.project) { waCheck(PROJECTS.find((q) => q.id === d.project) || {});  S.pid = d.project; S.view = 'project'; S.sel.clear(); S.active = null; S.q = ''; S.ptab = 'contacts'; S.pf = ''; S.onlyNew = false; S.showAll = false; S.warmF = ''; S.country = PROJECTS.find((p) => p.id === d.project).c; return render(); }
   if (d.goto) { const [pid, email] = d.goto.split('|'); const x = findRow(pid, email); S.pid = pid; S.view = 'project'; S.country = PROJECTS.find((p) => p.id === pid).c; S.active = email; S.ptab = 'contacts'; S.q = ''; S.pf = ''; S.onlyNew = false; S.showAll = true; if (x) S.side = x.sponsor ? 'sponsor' : 'participant'; S.scrollTo = email; return render(); }
   if (d.side) { S.side = d.side; S.sel.clear(); S.active = null; return render(); }
   if (d.ptab) { S.ptab = d.ptab; return render(); }
@@ -1413,6 +1518,18 @@ $app.addEventListener('click', async (e) => {
   if (a === 'selall') { const rows = filtered(PROJECTS.find((p) => p.id === S.pid)); const allOn = rows.length && rows.every((x) => S.sel.has(x.email)); if (allOn || S.sel.size) { S.sel.clear(); return render(); } const cap = batchCap(); rows.slice(0, cap).forEach((x) => S.sel.add(x.email)); if (rows.length > cap) toast(capMsg(cap), 6000); render(); }
   if (a === 'selnext') { const rows = filtered(PROJECTS.find((p) => p.id === S.pid)).filter(notSentYet); const cap = batchCap(); S.sel.clear(); if (cap <= 0) { toast(capMsg(cap), 6000); return render(); } if (!rows.length) { toast('Everyone in this list has been emailed already.'); return render(); } rows.slice(0, cap).forEach((x) => S.sel.add(x.email)); toast(`Selected the next ${S.sel.size} people nobody has emailed yet${rows.length > cap ? ` · ${rows.length - cap} still waiting after them` : ''}.`, 5000); render(); }
   if (a === 'compose') openCompose([...S.sel]);
+  if (a === 'waopen') { const p = PROJECTS.find((q) => q.id === (d.pid || S.pid)); if (!p) return; await W.waOpen({ pid: p.id, title: p.name }); if (!waReady(p.id)) toast(`On the ${p.name} phone: WhatsApp → Linked devices → Link a device, then scan the code. Then close the window; it keeps working in the background.`, 15000); [30, 60, 120].forEach((t) => setTimeout(() => waCheck(p), t * 1000)); }
+  if (a === 'waunlink') { const p = PROJECTS.find((q) => q.id === d.pid); if (!p || !confirm(`Unlink WhatsApp for ${p.name} on this computer?`)) return; await W.waUnlink({ pid: p.id }); S.wa = { ...(S.wa || {}), [p.id]: 'qr' }; render(); toast('Unlinked on this computer.'); }
+  if (a === 'waauto') { await W.setSettings({ waAuto: !S.settings.waAuto }); S.settings = await W.getSettings(); render(); toast(S.settings.waAuto ? 'WhatsApp follow-ups on. They go out while Wasel is open.' : 'WhatsApp follow-ups off.'); if (S.settings.waAuto) waAuto(); }
+  if (a === 'wasend') {
+    const p = PROJECTS.find((q) => q.id === S.pid); if (!WA_TPL[p.id]) return;
+    const ok = contactsOf(p).filter((x) => S.sel.has(x.email) && !x.sponsor && waPhone(x) && !waLog(x).first && !waLog(x).stop && !waLog(x).invalid);
+    if (!ok.length) { toast('None of the selected have a phone number that was not messaged on WhatsApp yet.', 7000); return; }
+    const left = WA_DAILY - waToday(p); if (left <= 0) { toast(`Today's limit of ${WA_DAILY} WhatsApp messages for ${p.name} is reached.`, 7000); return; }
+    const go = ok.slice(0, left);
+    if (!confirm(`Send the first WhatsApp message to ${go.length} ${go.length === 1 ? 'person' : 'people'} from the ${p.name} number?\n\nThey go one by one, about a minute apart. Keep Wasel open.${ok.length > left ? `\n${ok.length - left} more wait for tomorrow (limit ${WA_DAILY} a day).` : ''}${S.sel.size > ok.length ? `\n${S.sel.size - ok.length} skipped: no phone, already messaged, or asked to stop.` : ''}\n\nFirst message:\n${waText(go[0], 'first')}`)) return;
+    S.sel.clear(); render(); waRun(go.map((x) => ({ p, email: x.email, stage: 'first' })), 'Done');
+  }
   if (a === 'composeone') openCompose([d.email]);
   if (a === 'groupoffer') openCompose([d.email], d.pids.split(','));
   if (a === 'followup') openCompose([d.email], null, true);
@@ -1454,4 +1571,5 @@ setTimeout(() => { S.splash = false; render(); }, 3800);
   try { S.user = await W.session(); } catch { S.user = null; }
   if (S.user) { S.settings = await W.getSettings(); S.view = 'country'; render(); await sync(true); setInterval(() => sync(true), 3 * 60 * 1000); }
   else render();
+  setTimeout(waAuto, 90 * 1000); setInterval(waAuto, 10 * 60 * 1000);
 })();

@@ -2,12 +2,14 @@ const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const google = require('./google');
+const wa = require('./whatsapp');
 
 // Data bridge: Apps Script web app inside the owner's data sheet. Teammates never get access to the sheet itself.
 // Wasel Scheduler (backend/Scheduler.gs), deployed to run as each person. Filled in once it is deployed.
 const SCHEDULER_URL = 'https://script.google.com/a/macros/gie.xyz/s/AKfycbzin7ZEwk5etZ7D_GSJIfK_5k-2Pqj1SfgnOnNYN_zEL290No5dUEVmo5-vWw9H5VsB/exec';
 const DEFAULT_BRIDGE_URL = 'https://script.google.com/macros/s/AKfycbzLa-fIJkt7XB9Cj3cLw3cfLTWsnw-1BGVU2PI6uuxbNUMHQ-uCypXm2qv8MnYmFjdo/exec';
 const DAILY_LIMIT = 40;
+const WA_DAILY_LIMIT = 20; // WhatsApp messages per project number per day, on this computer (the sheet count covers the team)
 
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 function readSettings() {
@@ -40,6 +42,8 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.removeMenu();
+  // WhatsApp windows stay open hidden in the background, so closing the main window quits the app.
+  win.on('closed', () => { win = null; app.quit(); });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => { win.show(); win.focus(); if (splash) setTimeout(() => { try { splash.close(); } catch {} }, 150); });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
@@ -115,6 +119,18 @@ handle('mail:signature', () => google.signature());
 handle('mail:sendas', () => google.sendAsList());
 handle('mail:replies', (addresses) => google.repliesFrom(addresses));
 handle('mail:bounces', (addresses) => google.bouncesFor(addresses));
+handle('wa:status', ({ pid, title }) => wa.status(pid, title));
+handle('wa:open', ({ pid, title }) => wa.open(pid, title));
+handle('wa:unlink', ({ pid }) => wa.unlink(pid));
+handle('wa:send', async ({ pid, title, phone, text, check }) => {
+  if (!/^\d{10,15}$/.test(String(phone))) throw new Error('Bad phone number');
+  const s = readSettings(); const today = new Date().toISOString().slice(0, 10);
+  const c = (s.waSent || {})[pid] || {}; const n = c.date === today ? c.n || 0 : 0;
+  if (n >= WA_DAILY_LIMIT) throw new Error(`WhatsApp limit reached for today (${WA_DAILY_LIMIT}). This protects the number from being banned.`);
+  const r = await wa.send(pid, title, String(phone), String(text), !!check);
+  if (r.status === 'sent') { const t = readSettings(); t.waSent = { ...(t.waSent || {}), [pid]: { date: today, n: n + 1 } }; writeSettings(t); }
+  return r;
+});
 handle('pack:get', (name) => {
   if (!/^[\w.-]+\.pdf$/.test(String(name))) throw new Error('Bad pack name');
   const buf = fs.readFileSync(path.join(__dirname, 'renderer', 'assets', 'packs', name));
@@ -134,5 +150,6 @@ else {
   app.on('second-instance', () => { const w = win && win.isVisible() ? win : splash || win; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } });
   app.whenReady().then(() => { createSplash(); createWindow(); setupUpdates(); });
 }
+app.on('before-quit', () => wa.setQuitting());
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
