@@ -13,6 +13,8 @@ permissions:
 jobs:
   build:
     strategy:
+      # Windows and Mac build on their own: if one fails or is slow, the other still publishes.
+      fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}

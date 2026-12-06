@@ -5,6 +5,8 @@
  * web app once with the draft ids and the time. The app runs as the person who opens it,
  * remembers the job, and sets a timer; at that time it sends the drafts, a few seconds apart.
  * It works when the person's computer is off.
+ * Wasel also saves a follow-up draft (and optionally a reminder) for each person; before sending those, the scheduler
+ * checks the sender's Gmail (spam included) and deletes the draft if the person has already replied.
  *
  * Deploy: Deploy > New deployment > Web app
  *   Execute as: User accessing the web app
@@ -13,26 +15,46 @@
  */
 var MAX_PER_JOB = 40;
 
+// Query parameters (all optional, but at least one list is needed):
+//   ids,at        first emails (drafts) and the time they go out
+//   fu,fuat       follow-up drafts and their time
+//   re,reat       reminder drafts and their time
+//   since         when the first emails went out; follow-ups and reminders are dropped for anyone who replied after that
 function doGet(e) {
   var p = (e && e.parameter) || {};
-  var ids = String(p.ids || '').split(',').filter(function (x) { return /^[\w-]+$/.test(x); });
-  var at = Number(p.at);
-  if (!ids.length || !at) return page_('Nothing to schedule', 'Open this from Wasel.', false);
-  if (ids.length > MAX_PER_JOB) return page_('Too many emails', 'Schedule at most ' + MAX_PER_JOB + ' at a time.', false);
-  if (at < Date.now() - 60000) return page_('That time has passed', 'Pick a later time in Wasel.', false);
-  var missing = ids.filter(function (id) { try { GmailApp.getDraft(id); return false; } catch (err) { return true; } });
-  if (missing.length) return page_('Some drafts are missing', missing.length + ' of the emails were not found in your Gmail drafts. Schedule them again from Wasel.', false);
+  var list = function (k) { return String(p[k] || '').split(',').filter(function (x) { return /^[\w-]+$/.test(x); }); };
+  var specs = [
+    { ids: list('ids'), at: Number(p.at), chk: false },
+    { ids: list('fu'), at: Number(p.fuat), chk: true },
+    { ids: list('re'), at: Number(p.reat), chk: true }
+  ].filter(function (j) { return j.ids.length; });
+  var since = Number(p.since) || Date.now();
+  if (!specs.length) return page_('Nothing to schedule', 'Open this from Wasel.', false);
+  for (var i = 0; i < specs.length; i++) {
+    var j = specs[i];
+    if (!j.at) return page_('Nothing to schedule', 'Open this from Wasel.', false);
+    if (j.ids.length > MAX_PER_JOB) return page_('Too many emails', 'Schedule at most ' + MAX_PER_JOB + ' at a time.', false);
+    if (j.at < Date.now() - 60000) return page_('That time has passed', 'Pick a later time in Wasel.', false);
+    j.since = since;
+  }
+  var missing = 0;
+  specs.forEach(function (j) { j.ids.forEach(function (id) { try { GmailApp.getDraft(id); } catch (err) { missing++; } }); });
+  if (missing) return page_('Some drafts are missing', missing + ' of the emails were not found in your Gmail drafts. Schedule them again from Wasel.', false);
 
   var lock = LockService.getUserLock(); lock.waitLock(20000);
   try {
     var jobs = jobs_();
-    var key = ids.join(',');
-    if (!jobs.some(function (j) { return j.ids.join(',') === key; })) jobs.push({ ids: ids, at: at });
+    specs.forEach(function (j) {
+      var key = j.ids.join(',');
+      if (!jobs.some(function (x) { return x.ids.join(',') === key; })) jobs.push(j);
+    });
     save_(jobs);
     rearm_(jobs);
   } finally { lock.releaseLock(); }
-  var when = Utilities.formatDate(new Date(at), Session.getScriptTimeZone(), "EEE d MMM yyyy, HH:mm");
-  return page_('Scheduled', ids.length + ' email' + (ids.length === 1 ? '' : 's') + ' will go out from your Gmail on ' + when + '. You can close this tab.', true);
+  var tz = Session.getScriptTimeZone();
+  var fmt = function (t) { return Utilities.formatDate(new Date(t), tz, "EEE d MMM yyyy, HH:mm"); };
+  var lines = specs.map(function (j) { return j.ids.length + ' ' + (j.chk ? (j === specs[specs.length - 1] && specs.length > 1 && p.re ? 'reminder' : 'follow-up') : 'email') + (j.ids.length === 1 ? '' : 's') + ' on ' + fmt(j.at); });
+  return page_('Scheduled', lines.join('<br>') + '<br><br>They go out from your Gmail, even when your computer is off. Follow-ups and reminders are skipped for anyone who replied. You can close this tab.', true);
 }
 
 // Runs on the timer: sends every job that is due.
@@ -43,12 +65,25 @@ function sendDue() {
     jobs_().forEach(function (j) {
       if (j.at > now + 60000) { keep.push(j); return; }
       j.ids.forEach(function (id) {
-        try { GmailApp.getDraft(id).send(); Utilities.sleep(3000); } catch (err) { console.warn('Draft ' + id + ': ' + err); }
+        try {
+          var d = GmailApp.getDraft(id);
+          if (j.chk && replied_(toOf_(d), j.since)) { d.deleteDraft(); return; }
+          d.send(); Utilities.sleep(3000);
+        } catch (err) { console.warn('Draft ' + id + ': ' + err); }
       });
     });
     save_(keep);
     rearm_(keep);
   } finally { lock.releaseLock(); }
+}
+
+function toOf_(draft) { var m = String(draft.getMessage().getTo() || '').match(/[^\s<>,;"]+@[^\s<>,;"]+/); return m ? m[0] : ''; }
+// True if this person wrote to us after `since` (out-of-office and bounce messages do not count). Spam is searched too.
+function replied_(email, since) {
+  if (!email) return false;
+  var day = Utilities.formatDate(new Date(since), Session.getScriptTimeZone(), 'yyyy/MM/dd');
+  var q = 'in:anywhere from:' + email + ' after:' + day + ' -from:(mailer-daemon OR postmaster) -subject:("automatic reply" OR "out of office" OR autoreply OR "auto-reply" OR undeliverable OR "delivery status")';
+  return GmailApp.search(q, 0, 1).length > 0;
 }
 
 function jobs_() { return JSON.parse(PropertiesService.getUserProperties().getProperty('jobs') || '[]'); }

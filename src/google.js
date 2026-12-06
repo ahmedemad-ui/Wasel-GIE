@@ -132,11 +132,20 @@ function session() {
 // ---- Gmail ----
 function encodeHeader(s) { return /^[\x00-\x7F]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s).toString('base64')}?=`; }
 const wrap76 = (b64) => b64.replace(/.{1,76}/g, '$&\r\n').trim();
-function buildRaw({ to, subject, html, attachment, inline }) {
+function fromHeader(from, fromName) {
+  if (!from) return null;
+  const email = String(from).replace(/[\r\n<>"]/g, '');
+  if (!fromName) return email;
+  const nm = String(fromName).replace(/[\r\n]/g, ' ');
+  return `${/^[\x00-\x7F]*$/.test(nm) ? `"${nm.replace(/["\\]/g, '')}"` : encodeHeader(nm)} <${email}>`;
+}
+function buildRaw({ to, subject, html, attachment, inline, from, fromName }) {
+  const fh = fromHeader(from, fromName);
   const boundary = 'wasel_' + crypto.randomBytes(8).toString('hex');
   const rel = 'wasel_rel_' + crypto.randomBytes(8).toString('hex');
   const htmlPart = ['Content-Type: text/html; charset="UTF-8"', 'Content-Transfer-Encoding: base64', '', wrap76(Buffer.from(html).toString('base64'))];
   const mime = [
+    ...(fh ? [`From: ${fh}`] : []),
     `To: ${to}`,
     `Subject: ${encodeHeader(subject)}`,
     'MIME-Version: 1.0',
@@ -163,7 +172,7 @@ async function sendEmail(msg) {
 async function createDraft(msg) {
   if (!tokens) load();
   if (!String(tokens && tokens.scope || '').includes('gmail.compose')) throw new Error('SIGN_IN_AGAIN');
-  const r = await api('https://gmail.googleapis.com/gmail/v1/users/me/drafts', { method: 'POST', body: JSON.stringify({ message: { raw: buildRaw(msg) } }) });
+  const r = await api('https://gmail.googleapis.com/gmail/v1/users/me/drafts', { method: 'POST', body: JSON.stringify({ message: { raw: buildRaw(msg), ...(msg.threadId ? { threadId: msg.threadId } : {}) } }) });
   return r.id;
 }
 // The signature the person set in Gmail (primary send-as address).
@@ -173,22 +182,31 @@ async function signature() {
   const a = (r.sendAs || []).find((x) => x.sendAsEmail.toLowerCase() === me) || (r.sendAs || []).find((x) => x.isPrimary);
   return (a && a.signature) || '';
 }
+// Addresses this person can send from (their own + any they added in Gmail "Send mail as", e.g. a project's group address).
+async function sendAsList() {
+  const r = await api('https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs');
+  return (r.sendAs || [])
+    .filter((a) => !a.verificationStatus || a.verificationStatus === 'accepted')
+    .map((a) => ({ email: a.sendAsEmail, name: a.displayName || '', primary: !!a.isPrimary }));
+}
 // Replies from a list of addresses in the last 60 days: [{ email, date, subject, snippet, auto }]
 async function repliesFrom(addresses) {
   const out = [];
   for (let i = 0; i < addresses.length; i += 20) {
     const chunk = addresses.slice(i, i + 20);
     const q = `newer_than:60d -in:sent (${chunk.map((a) => `from:${a}`).join(' OR ')})`;
-    const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=${encodeURIComponent(q)}`);
+    const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&includeSpamTrash=true&q=${encodeURIComponent(q)}`);
     for (const m of r.messages || []) {
       const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Auto-Submitted&metadataHeaders=X-Autoreply&metadataHeaders=X-Autorespond`);
       const h = (n) => (msg.payload.headers.find((x) => x.name.toLowerCase() === n.toLowerCase())?.value || '');
+      if ((msg.labelIds || []).includes('TRASH')) continue;
+      const spam = (msg.labelIds || []).includes('SPAM');
       const from = h('From').toLowerCase();
       const email = chunk.find((a) => from.includes(a.toLowerCase()));
       if (!email) continue;
       const as = h('Auto-Submitted').toLowerCase();
       const auto = (as && as !== 'no') || !!h('X-Autoreply') || !!h('X-Autorespond');
-      out.push({ email: email.toLowerCase(), id: m.id, date: Number(msg.internalDate), subject: h('Subject'), snippet: msg.snippet || '', auto });
+      out.push({ email: email.toLowerCase(), id: m.id, date: Number(msg.internalDate), subject: h('Subject'), snippet: (spam ? '(found in spam) ' : '') + (msg.snippet || ''), auto, spam });
     }
   }
   return out;
@@ -201,7 +219,7 @@ async function bouncesFor(addresses) {
   let pageToken = '';
   for (let page = 0; page < 5; page++) {
     const q = 'newer_than:90d from:(mailer-daemon OR postmaster)';
-    const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=${encodeURIComponent(q)}${pageToken ? '&pageToken=' + pageToken : ''}`);
+    const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&includeSpamTrash=true&q=${encodeURIComponent(q)}${pageToken ? '&pageToken=' + pageToken : ''}`);
     for (const m of r.messages || []) {
       const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=X-Failed-Recipients&metadataHeaders=Subject`);
       const text = ((msg.snippet || '') + ' ' + (msg.payload.headers || []).map((h) => h.value).join(' ')).toLowerCase();
@@ -213,4 +231,4 @@ async function bouncesFor(addresses) {
   return Object.keys(found);
 }
 
-module.exports = { createDraft, signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor };
+module.exports = { createDraft, sendAsList, signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor };

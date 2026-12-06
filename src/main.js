@@ -103,15 +103,16 @@ handle('data:load', async () => {
   return google.bridge(bridgeUrl, { action: 'load' });
 });
 handle('data:setStatus', ({ tab, row, email, status, note }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note }));
-handle('mail:send', async ({ to, subject, html, attachment }) => {
+handle('mail:send', async ({ to, subject, html, attachment, from, fromName }) => {
   if (sentToday() >= DAILY_LIMIT) throw new Error(`Daily limit reached (${DAILY_LIMIT}). This protects the gie.xyz domain from spam filters.`);
-  const r = await google.sendEmail({ to, subject, html, attachment, inline: inlineLogos(html) });
+  const r = await google.sendEmail({ to, subject, html, attachment, from, fromName, inline: inlineLogos(html) });
   addSent(1);
   return r;
 });
 handle('open:url', (url) => { if (/^https:\/\/script\.google\.com\//.test(url)) shell.openExternal(url); });
 handle('mail:draft', (msg) => google.createDraft({ ...msg, inline: inlineLogos(msg.html) }));
 handle('mail:signature', () => google.signature());
+handle('mail:sendas', () => google.sendAsList());
 handle('mail:replies', (addresses) => google.repliesFrom(addresses));
 handle('mail:bounces', (addresses) => google.bouncesFor(addresses));
 handle('pack:get', (name) => {

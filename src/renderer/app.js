@@ -324,7 +324,7 @@ const SECTORS = [
   ['tech', 'Telecom & technology', /telecom|vodafone|orange|etisalat|\be&|\bdu\b|huawei|microsoft|google|cisco|\bibm\b|oracle|siemens|schneider|technolog|software|digital|cloud|systems|\bwe\b|اتصالات|تكنولوجيا/i],
   ['csr', 'Companies with CSR programs', /./],
 ];
-const TPL_NAME = { bank: 'Banks & fintech', energy: 'Energy, marine & ports', tech: 'Telecom & technology', csr: 'Companies with CSR programs', part: 'Participants (schools & universities)', fu: 'Follow-up' };
+const TPL_NAME = { bank: 'Banks & fintech', energy: 'Energy, marine & ports', tech: 'Telecom & technology', csr: 'Companies with CSR programs', part: 'Participants (schools & universities)', partprev: 'Participants who took part last year', fu: 'Follow-up (sponsors)', fup: 'Follow-up (participants)', re: 'Reminder (sponsors)', rep: 'Reminder (participants)' };
 function sectorOf(x) { if (!x.sponsor) return 'part'; const t = `${x.org} ${x.email.split('@')[1] || ''}`; return SECTORS.find(([, , re]) => re.test(t))[0]; }
 
 // ---- Replies: read them from Gmail, keep a short summary, tag how interested they sound ----
@@ -384,7 +384,7 @@ function statusBlock(c, k) {
 function timeline(c) { return [...String(c.note).matchAll(/(Sent|Follow-up|Replied|Marked [A-Za-z]+(?: [a-z]+)?) (?:by|to) (\S+?) on (\d{4}-\d{2}-\d{2})/g)].map((m) => ({ type: m[1], by: m[2], who: m[2] === S.user?.email ? 'You' : shortName(m[2]), date: new Date(m[3]) })); }
 const lastTouch = (c) => { const h = history(c); return h.length ? h[h.length - 1] : null; };
 const followUps = (c) => (String(c.note).match(/Follow-up by/g) || []).length;
-const followUpDue = (c) => { const d = sentDate(c); return !!d && daysAgo(d) >= FOLLOW_UP_DAYS && !replyAnywhere(c); };
+const followUpDue = (c) => { const d = sentDate(c); return !!d && daysAgo(d) >= FOLLOW_UP_DAYS && !replyAnywhere(c) && !/Auto follow-up planned/.test(c.note); };
 
 async function sync(silent) {
   S.loading = true; render();
@@ -392,6 +392,7 @@ async function sync(silent) {
     S.tabs = await W.loadData();
     S.lastSync = new Date();
     if (S.gsig === undefined) W.signature().then((v) => { S.gsig = v || ''; render(); }).catch(() => { S.gsig = ''; });
+    if (S.sendas === undefined) W.sendAs().then((v) => { S.sendas = v || []; render(); }).catch(() => { S.sendas = []; });
     if (!silent) toast('Synced.');
   } catch (e) {
     if (e.message === 'NO_SHEET') { S.view = 'settings'; toast('Add the data bridge link to start.'); }
@@ -807,8 +808,30 @@ const chip = (k) => `<span class="tok" data-tok="${k}" contenteditable="false" t
 const STD_SUBJECT = 'Partnership invitation: [Company] x {PROJECT}';
 const PART_SUBJECT = 'Invitation to take part in {PROJECT}';
 const MULTI_SUBJECT = 'STEM partnership opportunities with GIE';
-const FU_SUBJECT = `Following up: GIE x {PROJECT}`;
-const FU_BODY = `<p>Hi ${chip('first')},</p><p>Just following up on my note about <b>{PROJECT}</b>. I know inboxes get busy, so I wanted to bring it back to the top.</p><p>We'd love to have ${chip('company')} on board, and I'm happy to share more details or adjust the partnership to fit your plans.</p><p>Would a quick 15-minute call this week or next work for you?</p><p>Best regards,</p>`;
+const FU_SUBJECT = 'Re: Partnership invitation: [Company] x {PROJECT}';
+const FU_BODY = `<p>Dear ${chip('first')},</p><p>Following up on my note from a few days ago, in case it got buried. We're lining up partners for the coming edition of <b>{PROJECT}</b>, and ${chip('company')} would be a great fit.</p><p>Would a 15-minute call this week or next work for you?</p><p>Best regards,</p>`;
+const RE_SUBJECT = 'Checking back: [Company] x {PROJECT}';
+const RE_BODY = `<p>Dear ${chip('first')},</p><p>I wanted to circle back once more on <b>{PROJECT}</b>, and see whether there is a way for ${chip('company')} to be involved.</p><p>If this isn't a fit, a short reply saying so would help me close the loop. And if a colleague handles CSR or sponsorship, I'd appreciate an introduction.</p><p>Best regards,</p>`;
+// Participants (schools, centres, universities): no personal name needed; the greeting stays general.
+const FUP_SUBJECT = 'Following up: {PROJECT}';
+const FUP_BODY = `<p>Dear ${chip('first')},</p><p>A quick follow-up on my note about <b>{PROJECT}</b>, to make sure it reached the right person. I'd be glad to send the dates and help you register a team.</p><p>If it's easier, just reply here with any questions.</p><p>Best regards,</p>`;
+const REP_SUBJECT = 'Checking in: {PROJECT}';
+const REP_BODY = `<p>Dear ${chip('first')},</p><p>I'm checking in once more about <b>{PROJECT}</b>. If this isn't the right time, no problem at all. And if someone else handles competitions at your organization, I'd be grateful if you could pass this along.</p><p>Best regards,</p>`;
+// SeaPerch North Africa 2027 has its own approved wording (dates, early-bird, handbook). The early-bird lines drop out after 15 Jan 2027.
+const SPNA_URL = '<a href="https://seaperchnorthafrica.org">https://seaperchnorthafrica.org</a>';
+const spnaTpl = () => {
+  const early = Date.now() < Date.parse('2027-01-16T00:00:00+02:00');
+  const hb = (PROJECTS.find((q) => q.id === 'spna') || {}).partpack ? ' The handbook is attached.' : '';
+  const sOpen = early ? 'SeaPerch North Africa 2027 is open: early-bird pricing ends January 15' : 'SeaPerch North Africa 2027 is open for registration';
+  const facts = `<p>Students design, build and pilot their own underwater robots. The regional final takes place in Cairo in April, and the winning teams qualify for the International SeaPerch Challenge in the USA on June 5\u20136.</p>${early ? '<p>\uD83C\uDF81 Early-bird discount until January 15.</p>' : ''}<p>\uD83D\uDC49 ${SPNA_URL}</p><p>${hb.trim() ? hb.trim() + ' ' : ''}Many schools enter more than one team, and I'm happy to help you plan that.</p><p>Best regards,</p>`;
+  return {
+    part: { s: sOpen, b: `<p>Dear SeaPerch Coach,</p><p><b>Registration for the 8th edition of SeaPerch North Africa is now open, and we'd love to see your students in the pool this year.</b></p>${facts}` },
+    partprev: { s: sOpen, b: `<p>Dear SeaPerch Coach,</p><p>It was great having your team with us last season, and we'd love to have you back for the 8th edition.</p><p><b>Registration for SeaPerch North Africa 2027 is now open, and we'd love to see your students in the pool again.</b></p>${facts}` },
+    fup: { s: 'Re: ' + sOpen, b: `<p>Dear SeaPerch Coach,</p><p>A quick follow-up on my note from a few days ago, to make sure it reached the right person. ${early ? 'Early-bird registration for SeaPerch North Africa 2027 is open until January 15.' : 'Registration for SeaPerch North Africa 2027 is open.'} Registration and details are here: ${SPNA_URL}</p><p>If it's easier, reply to this email with any questions and I'll help you get a team registered.</p><p>Best regards,</p>` },
+    rep: { s: 'SeaPerch North Africa 2027: still room for your team', b: `<p>Dear SeaPerch Coach,</p><p>I'm checking in once more about SeaPerch North Africa 2027. Registration is still open, the regional final takes place in Cairo in April, and the winning teams qualify for the international challenge in the USA on June 5\u20136.</p><p>If this isn't the right time, no problem at all. And if someone else at your school handles robotics or STEM competitions, I'd be grateful if you could pass this along: ${SPNA_URL}</p><p>Best regards,</p>` },
+    re: { s: 'SeaPerch North Africa 2027: partner packs', b: `<p>Dear ${chip('first')},</p><p>I wanted to circle back once more on SeaPerch North Africa 2027. The regional final in Cairo is in April, so this is a good time to talk about how ${chip('company')} could be involved.</p><p>If this isn't a fit, a short reply saying so would help me close the loop. And if a colleague handles CSR or sponsorship, I'd appreciate an introduction.</p><p>Best regards,</p>` },
+  };
+};
 const INTRO = `<p>I'm with Global Innovation &amp; Entrepreneurship (GIE), and we run <b>{PROJECT}</b>. {HINT}</p>`;
 // Sponsors: the ask comes first (what we want from them), then why the program is worth it.
 const ASKFIRST = `<p><b>We'd like ${chip('company')} to join {PROJECT} as a lead partner for the coming edition.</b> {HINT}</p>`;
@@ -822,8 +845,11 @@ const TPL = {
   csr: `${OPEN}<p>It's a CSR program that is already running and proven: your budget reaches students directly, your brand is on every stage of the competition, and you get clear results for your CSR and ESG report.</p>${ASK}`,
   part: `<p>Dear ${chip('first')},</p><p><b>We'd like a team from ${chip('company')} to compete in {PROJECT} this year.</b> {HINT}</p><p>I'm with Global Innovation &amp; Entrepreneurship (GIE), the organizer, and I'd be glad to send you the dates and how to register.</p><p>Would you have 15 minutes for a quick call this week or next?</p><p>Best regards,</p>`,
   fu: FU_BODY,
+  re: RE_BODY,
+  fup: FUP_BODY,
+  rep: REP_BODY,
 };
-const TPL_KEYS = ['bank', 'energy', 'tech', 'csr', 'part'];
+const TPL_KEYS = ['bank', 'energy', 'tech', 'csr', 'part', 'partprev'];
 const joinNames = (ns) => (ns.length < 2 ? ns[0] || '' : ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1]);
 // With 2+ projects the programs get their own rows in the email, so the hint line stays empty.
 const projText = (pids) => { const ps = pids.map((id) => PROJECTS.find((p) => p.id === id)).filter(Boolean); return { name: esc(joinNames(ps.map((p) => p.name))), hint: ps.length === 1 ? esc(ps[0].hint + (proofOf(ps[0]) ? ' ' + proofOf(ps[0]) : '')) : '' }; };
@@ -914,13 +940,17 @@ const emailHtml = (inner) => `<div style="font-family:Arial,Helvetica,sans-serif
 const stripSignoff = (h) => String(h).replace(/(Best regards,)\s*<br>\s*<span class="tok"[^>]*data-tok="me"[^>]*>[^<]*<\/span>\s*(<br>\s*GIE\s*)?(?=<\/p>)/i, '$1');
 
 // ---- templates per person ----
-const stdBody = (k) => TPL[k] || TPL.csr;
-const TPL_V = 2; // bump when the standard emails change, so old saved copies don't hide the new text
-const savedBody = (k) => (S.settings.tplV === TPL_V && (S.settings.tpl || {})[k]) || stdBody(k);
-const savedSubject = (k) => (S.settings.tplV === TPL_V && (S.settings.tplS || {})[k]) || subjectRich(k === 'fu' ? FU_SUBJECT : k === 'part' ? PART_SUBJECT : STD_SUBJECT);
-const keyOf = (C, x) => (C.followup ? 'fu' : C.tpl === 'auto' ? sectorOf(x) : C.tpl);
-function bodyFor(C, k) { if (!(k in C.bodies)) C.bodies[k] = fillProject(stripSignoff(savedBody(k)), C.pids); return C.bodies[k]; }
-function subjFor(C, k) { if (!(k in C.subjects)) C.subjects[k] = fillProject(savedSubject(k), C.pids); return C.subjects[k]; }
+const projTpl = (pids) => (pids && pids.length === 1 && pids[0] === 'spna' ? spnaTpl() : {});
+const stdBody = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.b : (k === 'partprev' ? TPL.part : TPL[k] || TPL.csr); };
+const SUBJ = { fu: FU_SUBJECT, re: RE_SUBJECT, fup: FUP_SUBJECT, rep: REP_SUBJECT, part: PART_SUBJECT, partprev: PART_SUBJECT };
+const stdSubject = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.s : SUBJ[k] || STD_SUBJECT; };
+const TPL_V = 3; // bump when the standard emails change, so old saved copies don't hide the new text
+const savedBody = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tpl || {})[k]) || stdBody(k, pids);
+const savedSubject = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tplS || {})[k]) || subjectRich(stdSubject(k, pids));
+const prevYear = (x) => !x.sponsor && x.p.id === 'spna' && /\(2025\)/.test(x.role);
+const keyOf = (C, x) => { if (C.stage === 're') return x.sponsor ? 're' : 'rep'; if (C.followup) return x.sponsor ? 'fu' : 'fup'; if (C.tpl === 'auto') { const k = sectorOf(x); return k === 'part' && prevYear(x) ? 'partprev' : k; } return C.tpl; };
+function bodyFor(C, k) { if (!(k in C.bodies)) C.bodies[k] = fillProject(stripSignoff(savedBody(k, C.pids)), C.pids); return C.bodies[k]; }
+function subjFor(C, k) { if (!(k in C.subjects)) C.subjects[k] = fillProject(savedSubject(k, C.pids), C.pids); return C.subjects[k]; }
 // Combine: a sponsor who is also a lead (not emailed yet) in other projects gets one email covering all of them.
 const mergeRows = (C, x) => (C.followup || !x.sponsor ? [] : elsewhere(x).filter((y) => y.sponsor && !y.bounced && y.status === 'لسه متبعتلوش' && !C.pids.includes(y.p.id) && !C.mergeOff.has(`${x.email}|${y.p.id}`)));
 const mergeExtra = (C, x) => mergeRows(C, x).map((y) => y.p.id);
@@ -960,7 +990,9 @@ function openCompose(emails, pids, followup, fromPid) {
     }
   }
   const ids = pids && pids.length ? pids : [p.id];
-  S.compose = { followup: !!followup, pids: ids, to, tpl: 'auto', bodies: {}, subjects: {}, subjMulti: subjectRich(MULTI_SUBJECT), dirty: new Set(), cur: 0, why: true, whySel: {}, whyText: {}, mergeOff: new Set(), card: to.every((x) => x.sponsor), merge: false, attachment: null, sending: false, done: 0 };
+  const aud = to.every((x) => x.sponsor) ? 'sp' : 'pt';
+  const saved = ((S.settings.sendFrom || {})[`${ids[0]}|${aud}`]) || '';
+  S.compose = { aud, from: saved, auto: !followup, fuDays: 3, reDays: 7, followup: !!followup, pids: ids, to, tpl: 'auto', bodies: {}, subjects: {}, subjMulti: subjectRich(MULTI_SUBJECT), dirty: new Set(), cur: 0, why: true, whySel: {}, whyText: {}, mergeOff: new Set(), card: to.every((x) => x.sponsor), merge: false, attachment: null, sending: false, done: 0 };
   render();
   autoPack();
 }
@@ -1021,6 +1053,9 @@ ${canMerge.length || (C.merge && C.mergeOff.size) ? `<div class="cinfo" style="f
 ${opt('togglecard', 'Numbers card', C.card !== false, 'GIE in numbers and what partners gain, under your message')}
 ${C.followup ? '' : opt('togglewhy', 'Why you', C.why, 'On: approved reasons where they exist, role line for the rest. Off: role line for everyone')}
 ${canMerge.length ? opt('togglemerge', 'Combine projects', C.merge, 'One email per person for all their projects') : ''}
+${C.followup ? '' : opt('toggleauto', 'Auto follow-up', C.auto, C.auto ? `After ${C.fuDays} days if there is no reply, from your Gmail, even when your computer is off` : 'No automatic follow-up')}
+${!C.followup && C.auto ? `<div class="optrow" style="cursor:default"><span><b>Follow-up after</b><span>Working days only (not Fri or Sat)</span></span><span style="display:flex;gap:6px;align-items:center"><input id="c-fud" type="number" min="1" max="60" class="input" style="width:60px;height:30px" value="${C.fuDays}"> days</span></div>
+<div class="optrow" style="cursor:default"><span><b>Then a reminder</b><span>Only if there is still no reply</span></span><select id="c-red" class="input" style="height:30px;width:130px">${[[0, 'Off'], [7, 'After 7 days'], [14, 'After 14 days'], [30, 'After 30 days']].map(([v, l]) => `<option value="${v}" ${C.reDays === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
 <div class="optrow" style="cursor:default"><span><b>Partner pack</b><span>${C.attachment ? esc(C.attachment.name) + (C.autoPack ? ' · added automatically' : '') : 'No attachment'}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="attach">${C.attachment ? 'Change' : 'Attach PDF'}</button>${C.attachment ? '<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unattach">Remove</button>' : ''}</span></div>
 <button class="optrow" data-action="schedopen"><span><b>Schedule</b><span>Pick a day and time; it goes out even if your computer is off</span></span>${ic('clock', 16)}</button></div>` : '';
   const xs = sentElsewhere(x);
@@ -1032,6 +1067,7 @@ ${canMerge.length ? opt('togglemerge', 'Combine projects', C.merge, 'One email p
 <div class="scroll" style="padding:14px 20px;display:flex;flex-direction:column;gap:10px;border-right:1px solid #EEF0F0">
 <div style="display:flex;flex-direction:column;gap:6px"><span class="label" style="font-size:10px">To · click a name to preview their email${!C.followup && C.why ? ' · <span class="whyok">✓</span> = approved reason' : ''}</span><div class="rcps">${recips}</div></div>
 ${warn}
+${(S.sendas || []).length > 1 ? `<div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">From</span><select id="c-from" class="input tplsel" title="Which address the email is sent from"${C.sending ? ' disabled' : ''}>${S.sendas.map((a) => `<option value="${esc(a.email)}" ${(C.from || primaryFrom()) === a.email ? 'selected' : ''}>${esc(a.name ? a.name + ' · ' : '')}${esc(a.email)}</option>`).join('')}</select></div>` : ''}
 <div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">Template</span>${tplSel}${!C.followup && C.tpl === 'auto' ? `<span style="font-size:12px;color:#6B7477;white-space:nowrap">Editing: <b>${esc(TPL_NAME[k])}</b></span>` : ''}<button class="lnk" data-action="tplreset" title="Back to the standard text of this template">Reset</button></div>
 <div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">Subject</span><div id="c-subject" class="rte rte-line" style="flex:1" contenteditable="true" spellcheck="true">${C.pids.length > 1 ? C.subjMulti : subjFor(C, k)}</div></div>
 <div class="rte-wrap">${toolbar}<div id="c-body" class="rte" contenteditable="true" spellcheck="true">${bodyFor(C, k)}</div></div>
@@ -1040,16 +1076,51 @@ ${warn}
 <div class="scroll" style="padding:14px 20px;display:flex;flex-direction:column;gap:10px;background:#FAFBFB">
 ${C.followup ? '' : whyPanel(C, x)}
 <span class="label">Preview · exactly what ${esc(x.name || x.org)} receives${!C.followup ? ` · ${esc(TPL_NAME[k])}` : ''}</span>
-<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">To: ${esc(x.email)}${C.attachment ? ` · 📎 ${esc(C.attachment.name)}` : ''}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(emailFor(C, x, true).subject)}</div><div id="pv-body" class="pv">${previewHtml(C, x)}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
+<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">${(S.sendas || []).length > 1 ? `From: ${esc(C.from || primaryFrom())} · ` : ''}To: ${esc(x.email)}${C.attachment ? ` · 📎 ${esc(C.attachment.name)}` : ''}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(emailFor(C, x, true).subject)}</div><div id="pv-body" class="pv">${previewHtml(C, x)}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
 ${xs.length ? `<div style="font-size:12px;color:#8A2A1F">${ic('info', 12, '#8A2A1F')} ${esc(firstName(x.name) || x.org)} was emailed by ${esc(xs[0].t.who)} on ${fmtDate(xs[0].t.date)} from ${esc(xs[0].y.p.name)}.</div>` : ''}
 <div style="font-size:12px;color:#4B5457;display:flex;flex-direction:column;gap:4px">
 <div>${CHECK} All ${C.to.length} emails are verified · ${left >= C.to.length ? CHECK : '⚠️'} ${left} sends left today (limit ${S.settings.dailyLimit || 40})</div>
 ${C.followup ? `<div>${ic('mail', 12)} Follow-up to people the team already emailed</div>` : `<div>${CHECK} Nobody on the team has emailed ${C.to.length > 1 ? 'these people' : 'this person'} from this project yet</div>`}
 <div style="color:#6B7477">Each person gets their own email, one by one, from your Gmail.</div></div>
 </div></div>
-<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #EEF0F0;position:relative"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : `${C.card !== false ? 'Numbers card on' : 'Numbers card off'} · ${C.followup ? '' : `Why you ${C.why ? `on (${C.to.filter((y) => hasReason(C, y)).length}/${C.to.length} reasons)` : 'off'} · `}${C.attachment ? '1 attachment' : 'No attachment'}`}</span>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #EEF0F0;position:relative"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : `${C.card !== false ? 'Numbers card on' : 'Numbers card off'} · ${C.followup ? '' : `Why you ${C.why ? `on (${C.to.filter((y) => hasReason(C, y)).length}/${C.to.length} reasons)` : 'off'} · `}${C.attachment ? '1 attachment' : 'No attachment'}${!C.followup && C.auto ? ` · Auto follow-up in ${C.fuDays}d${C.reDays ? ' + reminder' : ''}` : ''}`}</span>
 <div style="display:flex;gap:8px;align-items:center">${C.scheduling ? `<input id="c-when" type="datetime-local" class="input" style="height:38px;width:220px" value="${esc(C.when || defaultWhen())}" min="${esc(localNow())}"><button class="btn btn-s" data-action="schedcancel">Cancel</button><button class="btn btn-p" data-action="schedule" ${C.sending ? 'disabled' : ''}>${ic('clock', 15, '#fff')}Schedule ${Math.min(C.to.length, 40)}</button>` : `<span style="position:relative"><button class="btn btn-s" data-action="opts" ${C.sending ? 'disabled' : ''}>⚙ Options ▾</button>${options}</span><button class="btn btn-p" data-action="send" ${C.sending || left <= 0 ? 'disabled' : ''}>${ic('send', 15, '#fff')}Send ${Math.min(C.to.length, Math.max(left, 0))} email${C.to.length > 1 ? 's' : ''}</button>`}</div></div>
 </div></div>`;
+}
+// ---------- send-from address ----------
+// People can send as a project's address (added once in Gmail > Send mail as). The choice is remembered per project and audience.
+const primaryFrom = () => ((S.sendas || []).find((a) => a.primary) || {}).email || '';
+const fromObj = (C) => { const a = (S.sendas || []).find((z) => z.email === C.from); return a && !a.primary ? { from: a.email, fromName: a.name || '' } : {}; };
+function rememberFrom(C) { const sendFrom = { ...(S.settings.sendFrom || {}), [`${C.pids[0]}|${C.aud}`]: C.from }; S.settings.sendFrom = sendFrom; W.setSettings({ sendFrom }); }
+// ---------- automatic follow-up and reminder ----------
+// For each first email, two more drafts wait in the sender's Gmail (follow-up, then a reminder). The Wasel Scheduler
+// sends them on working days and deletes them if the person has replied in the meantime.
+const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+function nextWorkday(base, days) { const d = new Date(base); d.setDate(d.getDate() + days); while ([5, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d; }
+async function stageDraft(C, x, pids, stage) {
+  const Cs = { ...C, followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: null, to: [x], pids, cur: 0, dirty: new Set() };
+  const e = emailFor(Cs, x, false);
+  return W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, false, true))), ...fromObj(C) });
+}
+// Drafts for one person. Returns the note text to save, or '' when it could not be planned.
+async function planAutoFor(C, plan, x, pids) {
+  try {
+    plan.fu.push(await stageDraft(C, x, pids, 'fu'));
+    if (plan.reAt) plan.re.push(await stageDraft(C, x, pids, 're'));
+    return ` | Auto follow-up planned for ${ymd(new Date(plan.fuAt))}${plan.reAt ? ` and a reminder on ${ymd(new Date(plan.reAt))}` : ''}`;
+  } catch (e) { plan.err = e; return ''; }
+}
+const newPlan = (C, base) => { const fuAt = nextWorkday(base, C.fuDays).getTime(); return { fu: [], re: [], fuAt, reAt: C.reDays > 0 ? nextWorkday(fuAt, C.reDays).getTime() : 0, since: base, err: null }; };
+// One tab opens the Scheduler with every job; the person confirms once.
+function openPlan(plan, firstIds, firstAt) {
+  if (!plan.fu.length) return false;
+  const q = new URLSearchParams();
+  if (firstIds && firstIds.length) { q.set('ids', firstIds.join(',')); q.set('at', String(firstAt)); }
+  q.set('fu', plan.fu.join(',')); q.set('fuat', String(plan.fuAt));
+  if (plan.re.length) { q.set('re', plan.re.join(',')); q.set('reat', String(plan.reAt)); }
+  q.set('since', String(plan.since));
+  W.openExternal(`${S.settings.schedulerUrl}?${q.toString()}`);
+  return true;
 }
 // ---------- scheduled sending ----------
 // Each email is saved as a draft in the sender's own Gmail; the Wasel Scheduler (a Google script that runs
@@ -1101,15 +1172,16 @@ async function scheduleAll() {
   try { S.tabs = await W.loadData(); IDX = null; } catch {}
   const day = localStamp(at).slice(0, 10), hm = `${pad2(at.getHours())}:${pad2(at.getMinutes())}`;
   const fresh = C.to.map((x) => contactsOf(x.p).find((y) => y.email.toLowerCase() === x.email.toLowerCase()) || x).slice(0, 40);
-  const ids = []; let skipped = 0;
+  const ids = []; let skipped = 0; const plan = newPlan(C, at.getTime()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl;
   for (const x of fresh) {
     if (!C.followup && x.status !== 'لسه متبعتلوش') { skipped++; continue; }
     try {
       const e = emailFor(C, x, false);
-      ids.push(await W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true))), attachment: C.attachment }));
+      ids.push(await W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true))), attachment: C.attachment, ...fromObj(C) }));
+      const planned = useAuto ? await planAutoFor(C, plan, x, e.pids) : '';
       for (const pid of e.pids) {
         const y = findRow(pid, x.email);
-        if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${day} (scheduled ${hm})` });
+        if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${day} (scheduled ${hm})${planned}` });
       }
       C.done++; render();
     } catch (e) {
@@ -1117,8 +1189,8 @@ async function scheduleAll() {
       toast(e.message, 6000); break;
     }
   }
-  if (ids.length) W.openExternal(`${S.settings.schedulerUrl}?ids=${encodeURIComponent(ids.join(','))}&at=${at.getTime()}`);
-  toast(ids.length ? `${ids.length} email${ids.length === 1 ? '' : 's'} scheduled for ${fmtDate(at)}, ${hm}. Confirm once in the browser tab that opened.${skipped ? ` ${skipped} skipped: already emailed.` : ''}` : 'Nothing to schedule.', 9000);
+  if (ids.length && !openPlan(plan, ids, at.getTime())) W.openExternal(`${S.settings.schedulerUrl}?ids=${encodeURIComponent(ids.join(','))}&at=${at.getTime()}`);
+  toast(ids.length ? `${ids.length} email${ids.length === 1 ? '' : 's'} scheduled for ${fmtDate(at)}, ${hm}${plan.fu.length ? `, with an automatic follow-up on ${fmtDate(new Date(plan.fuAt))}` : ''}. Confirm once in the browser tab that opened.${plan.err ? ' The automatic follow-up could not be set up: sign in again once and retry.' : ''}${skipped ? ` ${skipped} skipped: already emailed.` : ''}` : 'Nothing to schedule.', 10000);
   S.compose = null; S.sel.clear();
   await sync(true);
 }
@@ -1130,23 +1202,25 @@ async function sendAll() {
   const today = new Date().toISOString().slice(0, 10);
   // Re-check the shared sheet right before sending, in case a teammate just emailed someone
   try { S.tabs = await W.loadData(); IDX = null; } catch {}
-  let skipped = 0;
+  let skipped = 0; const plan = newPlan(C, Date.now()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl;
   const fresh = C.to.map((x) => contactsOf(x.p).find((y) => y.email.toLowerCase() === x.email.toLowerCase()) || x);
   for (const x of fresh) {
     if (!C.followup && x.status !== 'لسه متبعتلوش') { skipped++; continue; }
     try {
       const e = emailFor(C, x, false);
-      await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true))), attachment: C.attachment });
+      await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true))), attachment: C.attachment, ...fromObj(C) });
+      const planned = useAuto ? await planAutoFor(C, plan, x, e.pids) : '';
       for (const pid of e.pids) {
         const y = findRow(pid, x.email);
-        if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}` });
+        if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}${planned}` });
       }
       C.done++; render();
       await new Promise((r) => setTimeout(r, 4000 + Math.random() * 4000));
     } catch (e) { toast(e.message, 6000); break; }
   }
   S.settings = await W.getSettings();
-  toast(`Sent ${C.done} email${C.done === 1 ? '' : 's'}.${skipped ? ` ${skipped} skipped: a teammate already emailed them.` : ''}`, 6000);
+  const opened = openPlan(plan, [], 0);
+  toast(`Sent ${C.done} email${C.done === 1 ? '' : 's'}.${opened ? ` An automatic follow-up is set for ${fmtDate(new Date(plan.fuAt))}: confirm once in the browser tab that opened.` : ''}${plan.err ? ' The automatic follow-up could not be set up: sign in again once and send the next batch.' : ''}${skipped ? ` ${skipped} skipped: a teammate already emailed them.` : ''}`, 9000);
   S.compose = null; S.sel.clear();
   await sync(true);
 }
@@ -1242,6 +1316,9 @@ function restoreSel() { if (!lastRange) return; const s = window.getSelection();
 document.addEventListener('keydown', (e) => { if (e.target.id === 'c-subject' && e.key === 'Enter') e.preventDefault(); });
 document.addEventListener('mousedown', (e) => { if (e.target.closest('.tbtn,.tokbtn')) e.preventDefault(); });
 $app.addEventListener('change', (e) => {
+  if (e.target.id === 'c-from' && S.compose) { readEditors(); S.compose.from = e.target.value; rememberFrom(S.compose); render(); return; }
+  if (e.target.id === 'c-fud' && S.compose) { const v = Math.max(1, Math.min(60, parseInt(e.target.value, 10) || 3)); S.compose.fuDays = v; e.target.value = v; return; }
+  if (e.target.id === 'c-red' && S.compose) { S.compose.reDays = Number(e.target.value) || 0; return; }
   if (e.target.id === 'c-tpl' && S.compose) { readEditors(); S.compose.tpl = e.target.value; render(); return; }
   if (e.target.classList && e.target.classList.contains('tsel') && S.compose) { (lastEditor || document.getElementById('c-body')).focus(); restoreSel(); document.execCommand(e.target.dataset.cmd, false, e.target.value); readEditors(); refreshPreview(); return; }
 
@@ -1351,12 +1428,13 @@ $app.addEventListener('click', async (e) => {
   if (a === 'togglewhy' && S.compose) { readEditors(); S.compose.why = !S.compose.why; render(); }
   if (a === 'togglemerge' && S.compose) { readEditors(); S.compose.merge = !S.compose.merge; render(); }
   if (a === 'unattach' && S.compose) { S.compose.attachment = null; S.compose.autoPack = false; S.compose.noAuto = true; render(); }
-  if (a === 'tplreset' && S.compose) { const C = S.compose; const k = curKey(C); C.bodies[k] = fillProject(stripSignoff(stdBody(k)), C.pids); C.subjects[k] = fillProject(subjectRich(k === 'fu' ? FU_SUBJECT : k === 'part' ? PART_SUBJECT : STD_SUBJECT), C.pids); C.dirty.add(k); render(); toast('Back to the standard text.'); }
+  if (a === 'tplreset' && S.compose) { const C = S.compose; const k = curKey(C); C.bodies[k] = fillProject(stripSignoff(stdBody(k, C.pids)), C.pids); C.subjects[k] = fillProject(subjectRich(stdSubject(k, C.pids)), C.pids); C.dirty.add(k); render(); toast('Back to the standard text.'); }
   if (a === 'attach') { try { const f = await W.pickFile(); if (f) { S.compose.attachment = f; S.compose.autoPack = false; render(); } } catch (err) { toast(err.message); } }
   if (a === 'send') sendAll();
   if (a === 'schedopen' && S.compose) { readEditors(); S.compose.scheduling = true; S.compose.opts = false; render(); }
   if (a === 'schedcancel' && S.compose) { readEditors(); S.compose.scheduling = false; render(); }
   if (a === 'schedule' && S.compose) scheduleAll();
+  if (a === 'toggleauto' && S.compose) { readEditors(); S.compose.auto = !S.compose.auto; render(); }
   if (a === 'togglecard' && S.compose) { readEditors(); S.compose.card = S.compose.card === false; render(); }
   if (a === 'savesig') { await W.setSettings({ sigTitle: document.getElementById('sigTitle').value, sigPhone: document.getElementById('sigPhone').value.trim() }); S.settings = await W.getSettings(); render(); toast('Signature saved.'); }
   if (a === 'refreshsig') { try { S.gsig = (await W.signature()) || ''; render(); toast(S.gsig ? 'Gmail signature loaded.' : 'No signature found in Gmail.'); } catch (err) { toast('Could not read Gmail: ' + err.message, 5000); } }
