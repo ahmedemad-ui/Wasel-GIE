@@ -213,20 +213,23 @@ const fitChip = (x) => x.fit ? `<span class="chip" title="Fit score: how well th
 function alsoIn(x) { const o = elsewhere(x); if (!o.length) return ''; const nm = o[0].p.name.replace(' Challenge', ''); return `<span class="alsoin" title="Also in: ${esc(o.map((y) => y.p.name).join(', '))}">Also in ${o.length === 1 ? esc(nm) : o.length + ' projects'}</span>`; }
 // "Replied in SeaPerch North Africa · Interested" when the reply came in another project
 function replyTagElsewhere(x) { const r = replyAnywhere(x); if (!r || r.p.id === x.p.id) return ''; const c = REPLY_C[r.tag] || REPLY_C.Maybe; return `<div style="margin-top:3px"><span class="chip" style="background:${c[0]};color:${c[1]};font-size:10.5px">Replied in ${esc(r.p.name)} · ${esc(r.tag)}</span></div>`; }
+// Writes a row's status/note. Rows without an email send no email to check against.
+const setRow = (a) => W.setStatus({ ...a, email: /^tel:/.test(a.email || '') ? '' : a.email });
 function contactsOf(p) {
   const rows = S.tabs?.[p.tab] || [];
   const out = [];
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     if (!r || !r[1]) continue;
-    const email = (r[4] || '').trim();
-    if (!email) continue; // never show a name without an email
+    let email = (r[4] || '').trim(); const noEmail = !email;
+    // No email: only participants with a phone number show (for WhatsApp). Their key is "tel:<digits>".
+    if (noEmail) { const ph = String(r[5] || '').replace(/\D/g, ''); if ((r[0] || '').trim() === 'سبونسر' || ph.length < 8) continue; email = `tel:${ph}`; }
     const note = r[9] || '';
     const d = lastDate(note);
     const status = (r[8] || 'لسه متبعتلوش').trim();
     out.push({
       p, row: i + 1, sponsor: (r[0] || '').trim() === 'سبونسر', org: r[1] || '', name: r[2] || '', role: r[3] || '',
-      email, phone: r[5] || '', why: r[6] || '', source: r[7] || '', status, note,
+      email, noEmail, phone: r[5] || '', why: r[6] || '', source: r[7] || '', status, note,
       isNew: !!d && daysAgo(d) <= NEW_DAYS, date: d,
       bounced: /BOUNCED/i.test(note),
       via: (String(note).match(/(Lusha|Apollo|Hunter|Skrapp|Prospeo|ContactOut|Tomba|LinkedIn)/i) || [])[1] || '',
@@ -349,12 +352,12 @@ async function checkReplies(silent) {
     const mine = pool.filter((x) => ['اتبعت', 'رد', 'مهتم'].includes(x.status) && history(x).some((h) => h.by === S.user.email));
     if (!mine.length) { if (!silent) toast('No emails sent from your account to check yet.'); return; }
     if (!silent) toast('Checking Gmail for replies…');
-    const replies = await W.replies([...new Set(mine.map((x) => x.email))]);
-    const bounced = mine.filter((x) => x.status === 'اتبعت').length ? await W.bounces(mine.filter((x) => x.status === 'اتبعت').map((x) => x.email)) : [];
+    const replies = await W.replies([...new Set(mine.filter((x) => !x.noEmail).map((x) => x.email))]);
+    const bounced = mine.filter((x) => x.status === 'اتبعت').length ? await W.bounces(mine.filter((x) => x.status === 'اتبعت' && !x.noEmail).map((x) => x.email)) : [];
     const today = new Date().toISOString().slice(0, 10);
     let real = 0, auto = 0;
     for (const x of mine) {
-      if (bounced.includes(x.email.toLowerCase()) && !/BOUNCED/.test(x.note)) { await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note} | BOUNCED ${today}` }); continue; }
+      if (bounced.includes(x.email.toLowerCase()) && !/BOUNCED/.test(x.note)) { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note} | BOUNCED ${today}` }); continue; }
       const since = (sentDate(x) || history(x).slice(-1)[0]?.date || new Date(0)).getTime();
       const iso = (t) => new Date(t).toISOString().slice(0, 10);
       const seen = lastReply(x) ? iso(lastReply(x).date) : '';
@@ -365,7 +368,7 @@ async function checkReplies(silent) {
       const to = history(x).slice(-1)[0]?.by || S.user.email;
       const note = `${x.note} | Reply (${tag}) on ${day}: ${cleanReply(pick.snippet) || clean(pick.snippet)}${tag === 'Auto-reply' ? '' : ` | Replied to ${to} on ${day}`}`;
       const status = tag !== 'Auto-reply' && x.status === 'اتبعت' ? 'رد' : x.status;
-      await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status, note });
+      await setRow({ tab: x.p.tab, row: x.row, email: x.email, status, note });
       tag === 'Auto-reply' ? auto++ : real++;
     }
     if (!silent || real || bounced.length) toast(real ? `${real} new repl${real === 1 ? 'y' : 'ies'} found${auto ? ` · ${auto} auto-repl${auto === 1 ? 'y' : 'ies'} ignored` : ''}.` : bounced.length ? `${bounced.length} bounced email${bounced.length > 1 ? 's' : ''} moved to Needs review.` : auto ? `Only auto-replies (out of office) so far — still waiting.` : 'No replies yet.', 5000);
@@ -548,7 +551,7 @@ function vProject() {
 <div style="min-width:0"><div class="nm" style="font-weight:600;display:flex;align-items:center;gap:8px">${esc(x.name || x.org)}${x.isNew ? '<span class="new">NEW</span>' : ''}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px">${roleDot(x)}<span style="overflow:hidden;text-overflow:ellipsis">${esc(x.role)}</span></div>${alsoIn(x) ? `<div style="margin-top:3px;display:flex">${alsoIn(x)}</div>` : ''}${replyTagElsewhere(x)}<div class="org-inline" style="font-size:12px;color:#1E2426;font-weight:500">${esc(x.org)}</div></div>
 <span data-fit="${esc(x.email)}">${fitCell(x)}</span>
 <span class="c-org" style="display:flex;align-items:center;gap:10px;min-width:0">${orgLogo(x.email, x.org, 28)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(x.org)}</span></span>
-<span class="c-email" style="display:flex;flex-direction:column;gap:5px;min-width:0"><span class="mono" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.email)}">${esc(x.email)}</span>${x.date ? `<span class="upd" title="Email checked ${fmtDate(x.date)}${x.via ? ' with ' + esc(x.via) : ''}">${CHECK.replace(/14/g, '11')}<span>${x.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>${x.via ? `<span class="sep"></span><span>${esc(x.via)}</span>` : ''}</span>` : ''}</span>
+<span class="c-email" style="display:flex;flex-direction:column;gap:5px;min-width:0"><span class="mono" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(x.email)}">${esc(x.noEmail ? x.phone : x.email)}</span>${x.date ? `<span class="upd" title="Email checked ${fmtDate(x.date)}${x.via ? ' with ' + esc(x.via) : ''}">${CHECK.replace(/14/g, '11')}<span>${x.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>${x.via ? `<span class="sep"></span><span>${esc(x.via)}</span>` : ''}</span>` : ''}</span>
 <div style="display:flex;align-items:center;justify-content:space-between;gap:6px"><div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start"><span class="chip" style="color:${st.c};background:${st.b};display:flex;align-items:center;gap:4px">${ic(STATUS_IC[x.status] || 'clock', 11)}${st.en}</span>${lastTouch(x) ? `<span style="font-size:11px;color:#4B5457;white-space:nowrap" title="${esc(lastTouch(x).by)}">by <b>${esc(lastTouch(x).who)}</b> · ${lastTouch(x).date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>` : ''}${followUpDue(x) ? `<span style="font-size:11px;color:#A86A00;display:flex;align-items:center;gap:4px">${ic('clock', 11)}Follow-up due</span>` : ''}</div>
 <button class="quick" data-action="composeone" data-email="${esc(x.email)}" title="Email ${esc(firstName(x.name) || x.org)}">${ic('send', 14)}</button></div></div>`;
   }).join('') || (S.ptab === 'review' ? emptyState('Nothing to review', 'No bounced emails. When Gmail reports a bounce, the contact moves here automatically.') : emptyState('No contacts match', 'Try another search, or turn off "New only".'))}</div>
@@ -612,7 +615,7 @@ ${!GENERIC_MAIL.includes(x.email.split('@')[1]) ? `<a class="pill" href="https:/
 </div>
 <div class="evi" style="display:flex;flex-direction:column;gap:8px;border:1px solid #E3E6E7;border-radius:12px;padding:12px;position:relative;overflow:hidden">
 <div style="display:flex;justify-content:space-between;align-items:center"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px;color:#1F6B3A">${ic('shield', 13, '#1F6B3A')}Evidence</span><span class="chip" style="background:${badge[1]};color:${badge[2]}">${badge[0]}</span></div>
-<div class="mono" style="font-size:12px;display:flex;gap:8px;align-items:center;word-break:break-all">${CHECK}${esc(x.email)}</div>
+<div class="mono" style="font-size:12px;display:flex;gap:8px;align-items:center;word-break:break-all">${CHECK}${esc(x.noEmail ? x.phone : x.email)}</div>
 ${x.date ? row('Last updated', `${fmtDate(x.date)} <span style="color:#6B7477;font-weight:400">· ${Math.max(0, Math.round(daysAgo(x.date)))}d</span>`) : ''}
 ${x.via ? row('Found with', esc(x.via) + (x.grade ? ' · ' + esc(x.grade) : '')) : ''}
 ${/linkedin\.com/.test(x.source) ? row('Role proof', 'LinkedIn ✓') : ''}
@@ -720,7 +723,7 @@ const today10 = () => new Date().toISOString().slice(0, 10);
 async function addNote(x, line, statusOverride) {
   const row = S.tabs[x.p.tab][x.row - 1]; const before = [row[8], row[9]];
   row[9] = `${row[9] ? row[9] + ' | ' : ''}${line}`; if (statusOverride) row[8] = statusOverride; render();
-  try { await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: row[8] || x.status, note: row[9] }); toast('Saved for the whole team.', 1500); }
+  try { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: row[8] || x.status, note: row[9] }); toast('Saved for the whole team.', 1500); }
   catch (err) { row[8] = before[0]; row[9] = before[1]; render(); toast('Not saved: ' + err.message, 5000); }
 }
 const proofKey = (x, i) => `${x.p.id}|${x.email}|${i}`;
@@ -765,7 +768,7 @@ async function setReplyTag(x, tag) {
   next += ` | Tag set to ${tag} by ${S.user?.email} on ${today10()}`;
   const status = tag === 'Interested' && history(y).length ? 'مهتم' : y.status === 'مهتم' ? 'رد' : y.status;
   const before = [row[8], row[9]]; row[8] = status; row[9] = next; render();
-  try { await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status, note: next }); toast('Tag saved for the whole team.', 1500); }
+  try { await setRow({ tab: y.p.tab, row: y.row, email: y.email, status, note: next }); toast('Tag saved for the whole team.', 1500); }
   catch (err) { row[8] = before[0]; row[9] = before[1]; render(); toast('Not saved: ' + err.message, 5000); }
 }
 
@@ -791,7 +794,7 @@ ${l.map((x) => { const t = lastTouch(x); return `<div class="row lrow" data-goto
   } else {
     const l = one(everyone.filter((x) => (k === 'new' ? x.isNew : true) && match(x)).sort((a, b) => (b.date || 0) - (a.date || 0)));
     head = `<span style="font-size:12.5px;color:#4B5457">${totalsLine(l)}</span>`;
-    body = l.slice(0, 400).map((x) => `<div class="row lrow" data-goto="${x.p.id}|${esc(x.email)}" style="grid-template-columns:1.3fr 1fr 1.3fr">${person(x)}<span class="mono" style="font-size:12px;color:#4B5457;overflow:hidden;text-overflow:ellipsis">${esc(x.email)}</span><div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">${projChips(x)}</div></div>`).join('') + (l.length > 400 ? `<div style="padding:14px 18px;font-size:12.5px;color:#6B7477">Showing 400 of ${fmtNum(l.length)}. Search to narrow it down.</div>` : '') || emptyState('Nobody here yet', 'Try another search.');
+    body = l.slice(0, 400).map((x) => `<div class="row lrow" data-goto="${x.p.id}|${esc(x.email)}" style="grid-template-columns:1.3fr 1fr 1.3fr">${person(x)}<span class="mono" style="font-size:12px;color:#4B5457;overflow:hidden;text-overflow:ellipsis">${esc(x.noEmail ? x.phone : x.email)}</span><div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">${projChips(x)}</div></div>`).join('') + (l.length > 400 ? `<div style="padding:14px 18px;font-size:12.5px;color:#6B7477">Showing 400 of ${fmtNum(l.length)}. Search to narrow it down.</div>` : '') || emptyState('Nobody here yet', 'Try another search.');
   }
   return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:hidden">${topbar('dashboard', LISTS[k])}
 <main style="flex:1;min-height:0;padding:22px 32px;display:flex;flex-direction:column;gap:14px;max-width:1300px;width:100%;margin:0 auto;box-sizing:border-box">
@@ -977,6 +980,8 @@ const curKey = (C) => keyOf(C, C.to[C.cur] || C.to[0]);
 function openCompose(emails, pids, followup, fromPid) {
   const p = PROJECTS.find((x) => x.id === (fromPid || S.pid));
   let to = contactsOf(p).filter((x) => emails.includes(x.email));
+  const noMail = to.filter((x) => x.noEmail).length;
+  if (noMail) { to = to.filter((x) => !x.noEmail); toast(`${noMail} ${noMail === 1 ? 'has' : 'have'} no email, only a phone number. Use WhatsApp for them.`, 6000); }
   // First emails never go to someone the team already contacted
   if (!followup) {
     const done = to.filter((x) => x.status !== 'لسه متبعتلوش');
@@ -1169,7 +1174,7 @@ async function waRun(jobs, label, auto) {
       const add = r.status === 'sent' ? `WhatsApp ${{ first: 'first', fu: 'follow-up', re: 'reminder' }[j.stage]} by ${S.user?.email} on ${day}`
         : r.status === 'replied' ? `WhatsApp reply seen on ${day}${/^\s*(لا|لأ|لاء|no|stop)\s*[.!]*\s*$/i.test(r.last || '') ? ` | WhatsApp opt-out on ${day}` : ''}`
         : `WhatsApp: no account on this number (${day})`;
-      try { await W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note ? x.note + ' | ' : ''}${add}` }); } catch (e) { console.warn('WhatsApp note', e); }
+      try { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note ? x.note + ' | ' : ''}${add}` }); } catch (e) { console.warn('WhatsApp note', e); }
       if (r.status === 'sent') { sent++; if (i < jobs.length - 1) await new Promise((res) => setTimeout(res, 35000 + Math.random() * 40000)); } else skipped++;
     }
   } finally { S.waBusy = false; }
@@ -1283,7 +1288,7 @@ async function scheduleAll() {
       const planned = useAuto ? await planAutoFor(C, plan, x, e.pids) : '';
       for (const pid of e.pids) {
         const y = findRow(pid, x.email);
-        if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${day} (scheduled ${hm})${planned}` });
+        if (y) await setRow({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${day} (scheduled ${hm})${planned}` });
       }
       C.done++; render();
     } catch (e) {
@@ -1314,7 +1319,7 @@ async function sendAll() {
       const planned = useAuto ? await planAutoFor(C, plan, x, e.pids) : '';
       for (const pid of e.pids) {
         const y = findRow(pid, x.email);
-        if (y) await W.setStatus({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}${planned}` });
+        if (y) await setRow({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}${planned}` });
       }
       C.done++; render();
       await new Promise((r) => setTimeout(r, 4000 + Math.random() * 4000));
@@ -1496,7 +1501,7 @@ $app.addEventListener('click', async (e) => {
     const noteBefore = row[9] || '';
     const note = `${noteBefore ? noteBefore + ' | ' : ''}Marked ${STATUS[d.status].en} by ${S.user?.email} on ${new Date().toISOString().slice(0, 10)}`;
     row[8] = d.status; row[9] = note; render();
-    W.setStatus({ tab: x.p.tab, row: x.row, email: x.email, status: d.status, note })
+    setRow({ tab: x.p.tab, row: x.row, email: x.email, status: d.status, note })
       .then(() => toast('Saved for the whole team.', 1500))
       .catch((err) => { row[8] = before; row[9] = noteBefore; render(); toast('Not saved: ' + err.message, 5000); });
     return;
