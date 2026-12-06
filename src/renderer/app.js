@@ -20,7 +20,7 @@ const $app = document.getElementById('app');
 
 // ---------- config ----------
 const PROJECTS = [
-  { id: 'spna', edition: '8th Edition · 2027', tag: 'Underwater robotics', key: 1,  name: 'SeaPerch North Africa', tab: 'SeaPerch North Africa', c: 'EG', logo: 'assets/logos/spna.png', pack: 'SeaPerch-North-Africa-2027-Partner-Pack.pdf', hint: 'Students build and pilot their own underwater robots, then compete in a regional final.', highlight: "Its winners qualify to represent the region at the International SeaPerch Challenge in Maryland, USA", stats: [["560+", "teams so far"], ["5,500+", "students"], ["15", "teams sent to the USA"]] },
+  { id: 'spna', edition: '8th Edition · 2027', tag: 'Underwater robotics', key: 1,  name: 'SeaPerch North Africa', tab: 'SeaPerch North Africa', c: 'EG', logo: 'assets/logos/spna.png', pack: 'SeaPerch-North-Africa-2027-Partner-Pack.pdf', guide: 'SeaPerch-North-Africa-2027-Participants-Guide.pdf', hint: 'Students build and pilot their own underwater robots, then compete in a regional final.', highlight: "Its winners qualify to represent the region at the International SeaPerch Challenge in Maryland, USA", stats: [["560+", "teams so far"], ["5,500+", "students"], ["15", "teams sent to the USA"]] },
   { id: 'gr', edition: '8th Edition', tag: 'Ground robotics', key: 1,  name: 'Ground Robotics', tab: 'Ground Robotics', c: 'EG', logo: 'assets/logos/gr.png', hint: 'School teams design and program ground robots to clear real-world challenge courses.', highlight: "It includes Minesweepers, the first international outdoor robotics competition on humanitarian demining, with IEEE RAS as technical partner", stats: [["8th", "edition"], ["80", "participants"]] },
   { id: 'afc', edition: '', tag: 'Fintech innovation', key: 1,  name: 'Arab FinTech Challenge', tab: 'Arab FinTech', c: 'EG', logo: 'assets/logos/afc.png', hint: 'Young innovators pitch fintech solutions to banks, investors and regulators.', highlight: "Egypt's teams come through the Central Bank of Egypt's FinTech Got Talent, and the 2026 final ran inside the Jordan FinTech Festival with teams from six Arab countries", stats: [["4", "editions"], ["5+", "countries in each final"]] },
   { id: 'dt', edition: '2026 Edition', tag: 'Deep-tech builders', key: 1,  name: 'Deep Tech Geeks', tab: 'Deep Tech Geeks', c: 'EG', logo: 'assets/logos/dt.png', hint: 'A builder program for students working on hard-tech ideas: hardware, biotech, advanced computing.', highlight: "It is sponsored by the Academy of Scientific Research and Technology, with the Ministry of Education and Misr El Kheir Foundation", stats: [["2026", "Egypt edition"], ["6", "deep-tech tracks"]] },
@@ -536,7 +536,7 @@ function vProject() {
   const sideList = list.filter((x) => !x.bounced && x.sponsor === (S.side === 'sponsor'));
   const active = rows.find((x) => x.email === S.active) || rows[0];
   const GRID = '32px 1.3fr 74px 1fr 1.5fr 160px';
-  const body = S.ptab === 'pipeline' ? vPipeline(p, list.filter((x) => !x.bounced)) : `
+  const body = S.ptab === 'pipeline' ? vPipeline(p, list.filter((x) => !x.bounced)) : S.ptab === 'results' ? vResults(p, list) : `
 <div style="display:flex;gap:18px;flex:1;min-height:0">
 <section class="card" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden">
 <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #EEF0F0;gap:10px">
@@ -575,7 +575,7 @@ ${S.sel.size ? `<div class="selbar"><span class="mono" style="font-weight:600">$
 <button data-pf="replied" title="Replied (in this or another project)"><div class="mono" style="color:#9FE3C2">${replied}</div><div>Replied</div></button>
 <button data-pf="due" title="No reply after ${FOLLOW_UP_DAYS} days"><div class="mono" style="color:#FFC58A">${due}</div><div>Follow-up</div></button></div>
 <div style="display:flex;flex-direction:column;gap:8px;position:relative"><button class="btn pbtn" data-action="compose" ${S.sel.size ? '' : 'disabled'}>${ic('send', 15, 'currentColor')}Email ${S.sel.size || ''} selected</button><button class="btn pbtn2" data-action="replies">${SYNC}Check replies</button>${WA_TPL[p.id] ? `<button class="btn pbtn2" data-action="waopen" title="This project's WhatsApp number">${ic('send', 14, waReady(p.id) ? '#25D366' : 'currentColor')}${waReady(p.id) ? 'WhatsApp linked' : 'Link WhatsApp'}</button>` : ''}</div></div>
-<div class="tabs"><button class="${S.ptab === 'contacts' ? 'on' : ''}" data-ptab="contacts">${ic('users', 14)} Contacts</button><button class="${S.ptab === 'pipeline' ? 'on' : ''}" data-ptab="pipeline">${ic('pipe', 14)} Sponsor pipeline</button><button class="${S.ptab === 'review' ? 'on' : ''}" data-ptab="review">${ic('flag', 14)} Needs review${list.filter((x) => x.bounced).length ? ` <span class="mono" style="font-size:11px;background:#FBE3DF;color:#8A2A1F;padding:1px 6px;border-radius:4px">${list.filter((x) => x.bounced).length}</span>` : ''}</button>
+<div class="tabs"><button class="${S.ptab === 'contacts' ? 'on' : ''}" data-ptab="contacts">${ic('users', 14)} Contacts</button><button class="${S.ptab === 'pipeline' ? 'on' : ''}" data-ptab="pipeline">${ic('pipe', 14)} Sponsor pipeline</button><button class="${S.ptab === 'results' ? 'on' : ''}" data-ptab="results">${ic('star', 14)} Results</button><button class="${S.ptab === 'review' ? 'on' : ''}" data-ptab="review">${ic('flag', 14)} Needs review${list.filter((x) => x.bounced).length ? ` <span class="mono" style="font-size:11px;background:#FBE3DF;color:#8A2A1F;padding:1px 6px;border-radius:4px">${list.filter((x) => x.bounced).length}</span>` : ''}</button>
 <span style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:#4B5457;padding-right:4px">${CHECK}<span><b>${list.filter((x) => !x.bounced).length}</b> verified · newest check <b>${(() => { const ds = list.map((x) => x.date).filter(Boolean); return ds.length ? fmtDate(new Date(Math.max(...ds))) : '—'; })()}</b></span></span></div>
 ${body}</main></div>`;
 }
@@ -636,6 +636,50 @@ ${x.phone ? row('Phone', `<span class="mono">${esc(x.phone)}</span>`) : ''}
 <div style="font-size:11px;color:#6B7477;display:flex;gap:5px;align-items:center">${ic('lock', 11, '#6B7477')}Sent is marked only when the email goes out from Wasel.</div>
 <button class="btn btn-p" data-action="composeone" data-email="${esc(x.email)}">${ic('send', 15, '#fff')}Write to ${esc(firstName(x.name) || x.org)}</button>
 </div></aside>`;
+}
+// ---------- 0.1.33: campaign results per project (sent / failed / replies) ----------
+const waSent = (c) => /WhatsApp (first|follow-up|reminder) by/.test(String(c.note));
+const touched = (c) => history(c).length > 0 || waSent(c) || c.bounced;
+function resultRows(p, list) {
+  const L = list.filter((x) => x.sponsor === (S.side === 'sponsor') && touched(x));
+  const out = L.map((x) => { const r = replyAnywhere(x); return { x, r, state: x.bounced ? 'failed' : r ? 'replied' : 'none' }; });
+  const f = S.rf || 'all';
+  return { all: out, rows: f === 'all' ? out : out.filter((o) => o.state === f) };
+}
+function vResults(p, list) {
+  const { all: A, rows } = resultRows(p, list);
+  const n = (st) => A.filter((o) => o.state === st).length;
+  const delivered = A.length - n('failed');
+  const rate = delivered ? Math.round((n('replied') / delivered) * 100) : 0;
+  const tag = (t) => A.filter((o) => o.r && o.r.tag === t).length;
+  const fups = A.reduce((s2, o) => s2 + followUps(o.x), 0);
+  const card = (label, v, sub, col) => `<div class="card" style="padding:16px 18px;flex:1;min-width:130px"><div style="font-size:12px;color:#6B7477">${label}</div><div class="mono" style="font-size:26px;font-weight:700;color:${col || '#10232B'};margin-top:4px">${v}</div><div style="font-size:11.5px;color:#6B7477;margin-top:2px">${sub || ''}</div></div>`;
+  const f = S.rf || 'all';
+  const filt = [['all', 'All'], ['replied', 'Replied'], ['none', 'No reply'], ['failed', 'Failed']].map(([k, t]) => `<button class="${f === k ? 'on' : ''}" data-rf="${k}">${t}</button>`).join('');
+  const rowHtml = rows.slice(0, 300).map((o) => {
+    const x = o.x; const t = lastTouch(x);
+    const ch = [history(x).length ? 'Email' : '', waSent(x) ? 'WhatsApp' : ''].filter(Boolean).map((c) => `<span class="chip" style="background:#EEF2F8;color:#2E58A6;font-size:11px">${c}</span>`).join(' ');
+    const st = o.state === 'failed' ? '<span class="chip" style="background:#FBE3DF;color:#8A2A1F">Failed</span>'
+      : o.r ? `<span class="chip" style="background:${(REPLY_C[o.r.tag] || REPLY_C.Maybe)[0]};color:${(REPLY_C[o.r.tag] || REPLY_C.Maybe)[1]}">${esc(o.r.tag)}</span>`
+      : '<span class="chip" style="background:#EEF0F0;color:#4B5457">No reply</span>';
+    return `<div class="row lrow" data-goto="${p.id}|${esc(x.email)}" style="grid-template-columns:1.4fr 1fr 130px 110px"><div style="display:flex;gap:10px;align-items:center;min-width:0">${orgLogo(x.email, x.org, 30)}<div style="min-width:0"><div style="font-weight:600;font-size:13.5px">${esc(x.name || x.org)}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.org)}${x.role ? ' · ' + esc(x.role) : ''}</div></div></div><div style="display:flex;gap:5px;flex-wrap:wrap">${ch}</div><div style="font-size:12.5px;color:#4B5457">${t ? fmtDate(t.date) : ''}</div><div style="text-align:right">${st}</div></div>`;
+  }).join('');
+  return `<section class="card" style="flex:1;min-width:0;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants</button></div><button class="btn btn-s" style="height:34px;font-size:12.5px" data-action="exportres">Export CSV</button></div>
+<div style="display:flex;gap:12px;flex-wrap:wrap">${card('Contacted', fmtNum(A.length), `${fmtNum(A.filter((o) => history(o.x).length).length)} by email · ${fmtNum(A.filter((o) => waSent(o.x)).length)} by WhatsApp`)}${card('Replied', fmtNum(n('replied')), `${rate}% of delivered`, '#1F7A8C')}${card('No reply yet', fmtNum(n('none')), `${fmtNum(fups)} follow-ups sent`, '#A86A00')}${card('Failed', fmtNum(n('failed')), 'Bounced emails', '#8A2A1F')}</div>
+<div style="display:flex;gap:14px;font-size:12.5px;color:#4B5457"><span><b class="mono" style="color:#1F6B3A">${tag('Interested')}</b> Interested</span><span><b class="mono" style="color:#7A4B00">${tag('Maybe')}</b> Maybe</span><span><b class="mono" style="color:#8A2A1F">${tag('Not now')}</b> Not now</span></div>
+<div class="wfilt">${filt}</div>
+<div>${rowHtml || emptyState('Nothing here yet', 'People show up here after the first email or WhatsApp message goes out.')}${rows.length > 300 ? `<div style="padding:14px 4px;font-size:12.5px;color:#6B7477">Showing 300 of ${fmtNum(rows.length)}. Export CSV to get everyone.</div>` : ''}</div></section>`;
+}
+function exportResults(p) {
+  const { rows } = resultRows(p, contactsOf(p));
+  const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const head = ['Company', 'Name', 'Role', 'Email / phone', 'Channels', 'Last sent', 'Follow-ups', 'Result', 'Reply tag', 'Reply'];
+  const lines = rows.map((o) => { const x = o.x; const t = lastTouch(x); return [x.org, x.name, x.role, x.noEmail ? x.phone : x.email, [history(x).length ? 'Email' : '', waSent(x) ? 'WhatsApp' : ''].filter(Boolean).join(' + '), t ? t.date.toISOString().slice(0, 10) : '', followUps(x), o.state === 'failed' ? 'Failed' : o.r ? 'Replied' : 'No reply', o.r ? o.r.tag : '', o.r ? o.r.text : ''].map(q).join(','); });
+  const blob = new Blob(['﻿' + [head.map(q).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `${p.name.replace(/[^A-Za-z0-9]+/g, '-')}-results-${S.side}-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 function vPipeline(p, list) {
   const sp = list.filter((x) => x.sponsor);
@@ -820,20 +864,20 @@ const FUP_SUBJECT = 'Following up: {PROJECT}';
 const FUP_BODY = `<p>Dear ${chip('first')},</p><p>A quick follow-up on my note about <b>{PROJECT}</b>, to make sure it reached the right person. I'd be glad to send the dates and help you register a team.</p><p>If it's easier, just reply here with any questions.</p><p>Best regards,</p>`;
 const REP_SUBJECT = 'Checking in: {PROJECT}';
 const REP_BODY = `<p>Dear ${chip('first')},</p><p>I'm checking in once more about <b>{PROJECT}</b>. If this isn't the right time, no problem at all. And if someone else handles competitions at your organization, I'd be grateful if you could pass this along.</p><p>Best regards,</p>`;
-// SeaPerch North Africa 2027 has its own approved wording (dates, early-bird, handbook). The early-bird lines drop out after 15 Jan 2027.
+// SeaPerch North Africa 2027 has its own approved wording (dates, early-bird, handbook). The early-bird lines drop out after 1 Jan 2027.
 const SPNA_URL = '<a href="https://seaperchnorthafrica.org">https://seaperchnorthafrica.org</a>';
 const spnaTpl = () => {
-  const early = Date.now() < Date.parse('2027-01-16T00:00:00+02:00');
-  const hb = (PROJECTS.find((q) => q.id === 'spna') || {}).partpack ? ' The handbook is attached.' : '';
-  const sOpen = early ? 'SeaPerch North Africa 2027 is open: early-bird pricing ends January 15' : 'SeaPerch North Africa 2027 is open for registration';
-  const facts = `<p>Students design, build and pilot their own underwater robots. The regional final takes place in Cairo in April, and the winning teams qualify for the International SeaPerch Challenge in the USA on June 5\u20136.</p>${early ? '<p>\uD83C\uDF81 Early-bird discount until January 15.</p>' : ''}<p>\uD83D\uDC49 ${SPNA_URL}</p><p>${hb.trim() ? hb.trim() + ' ' : ''}Many schools enter more than one team, and I'm happy to help you plan that.</p><p>Best regards,</p>`;
+  const early = Date.now() < Date.parse('2027-01-02T00:00:00+02:00');
+  const hb = ' The participants guide (PDF) is attached.';
+  const sOpen = early ? 'SeaPerch North Africa 2027 is open: early-bird pricing ends January 1' : 'SeaPerch North Africa 2027 is open for registration';
+  const facts = `<p>Students design, build and pilot their own underwater robots. The regional final takes place in Cairo in March, and the winning teams qualify for the International SeaPerch Challenge in the USA on June 5\u20136.</p>${early ? '<p>\uD83C\uDF81 Early-bird discount until January 1.</p>' : ''}<p>\uD83D\uDC49 ${SPNA_URL}</p><p>${hb.trim() ? hb.trim() + ' ' : ''}Many schools enter more than one team, and I'm happy to help you plan that.</p><p>Best regards,</p>`;
   return {
     part: { s: sOpen, b: `<p>Dear SeaPerch Coach,</p><p><b>Registration for the 8th edition of SeaPerch North Africa is now open, and we'd love to see your students in the pool this year.</b></p>${facts}` },
     partprev: { s: sOpen, b: `<p>Dear SeaPerch Coach,</p><p>It was great having your team with us last season, and we'd love to have you back for the 8th edition.</p><p><b>Registration for SeaPerch North Africa 2027 is now open, and we'd love to see your students in the pool again.</b></p>${facts}` },
-    fup: { s: 'Re: ' + sOpen, b: `<p>Dear SeaPerch Coach,</p><p>A quick follow-up on my note from a few days ago, to make sure it reached the right person. ${early ? 'Early-bird registration for SeaPerch North Africa 2027 is open until January 15.' : 'Registration for SeaPerch North Africa 2027 is open.'} Registration and details are here: ${SPNA_URL}</p><p>If it's easier, reply to this email with any questions and I'll help you get a team registered.</p><p>Best regards,</p>` },
-    rep: { s: 'SeaPerch North Africa 2027: still room for your team', b: `<p>Dear SeaPerch Coach,</p><p>I'm checking in once more about SeaPerch North Africa 2027. Registration is still open, the regional final takes place in Cairo in April, and the winning teams qualify for the international challenge in the USA on June 5\u20136.</p><p>If this isn't the right time, no problem at all. And if someone else at your school handles robotics or STEM competitions, I'd be grateful if you could pass this along: ${SPNA_URL}</p><p>Best regards,</p>` },
+    fup: { s: 'Re: ' + sOpen, b: `<p>Dear SeaPerch Coach,</p><p>A quick follow-up on my note from a few days ago, to make sure it reached the right person. ${early ? 'Early-bird registration for SeaPerch North Africa 2027 is open until January 1.' : 'Registration for SeaPerch North Africa 2027 is open.'} Registration and details are here: ${SPNA_URL}</p><p>If it's easier, reply to this email with any questions and I'll help you get a team registered.</p><p>Best regards,</p>` },
+    rep: { s: 'SeaPerch North Africa 2027: still room for your team', b: `<p>Dear SeaPerch Coach,</p><p>I'm checking in once more about SeaPerch North Africa 2027. Registration is still open, the regional final takes place in Cairo in March, and the winning teams qualify for the international challenge in the USA on June 5\u20136.</p><p>If this isn't the right time, no problem at all. And if someone else at your school handles robotics or STEM competitions, I'd be grateful if you could pass this along: ${SPNA_URL}</p><p>Best regards,</p>` },
     fu: { s: 'Re: Partnership invitation: [Company] x SeaPerch North Africa', b: `<p>Dear ${chip('first')},</p><p>Following up on my note from a few days ago, in case it got buried. We're lining up partners for the 2027 edition, and ${chip('company')} would be a great fit<!--SECTOR-->.<!--PACK--></p><p>Would a 15-minute call this week or next work for you?</p><p>Best regards,</p>` },
-    re: { s: 'SeaPerch North Africa 2027: partner packs', b: `<p>Dear ${chip('first')},</p><p>I wanted to circle back once more on SeaPerch North Africa 2027. The regional final in Cairo is in April, so this is a good time to talk about how ${chip('company')} could be involved.</p><p>If this isn't a fit, a short reply saying so would help me close the loop. And if a colleague handles CSR or sponsorship, I'd appreciate an introduction.</p><p>Best regards,</p>` },
+    re: { s: 'SeaPerch North Africa 2027: partner packs', b: `<p>Dear ${chip('first')},</p><p>I wanted to circle back once more on SeaPerch North Africa 2027. The regional final in Cairo is in March, so this is a good time to talk about how ${chip('company')} could be involved.</p><p>If this isn't a fit, a short reply saying so would help me close the loop. And if a colleague handles CSR or sponsorship, I'd appreciate an introduction.</p><p>Best regards,</p>` },
   };
 };
 const INTRO = `<p>I'm with Global Innovation &amp; Entrepreneurship (GIE), and we run <b>{PROJECT}</b>. {HINT}</p>`;
@@ -1004,11 +1048,11 @@ function openCompose(emails, pids, followup, fromPid) {
   render();
   autoPack();
 }
-// Each project's partner pack is attached automatically to sponsor emails (participants get none for now).
+// Each project's partner pack is attached automatically to sponsor emails, and its participants guide to participant emails.
 async function autoPack() {
   const C = S.compose; if (!C || !W.pack) return;
   const p = C.pids.length === 1 && PROJECTS.find((x) => x.id === C.pids[0]);
-  const want = p && p.pack && C.to.every((x) => x.sponsor) ? p.pack : null;
+  const want = !p ? null : C.to.every((x) => x.sponsor) ? (p.pack || null) : C.to.every((x) => !x.sponsor) ? (p.guide || null) : null;
   if (!want) { if (C.autoPack) { C.attachment = null; C.autoPack = false; render(); } return; }
   if (C.autoPack && C.attachment && C.attachment.name === want) return;
   if (C.attachment && !C.autoPack) return;
@@ -1105,19 +1149,32 @@ function rememberFrom(C) { const sendFrom = { ...(S.settings.sendFrom || {}), [`
 // The sheet is the record: each message adds "WhatsApp first|follow-up|reminder by <email> on <date>" to column J,
 // so the whole team sees it, the daily limit counts everyone, and nobody gets the same message twice.
 const WA_DAILY = 20, WA_FU_DAYS = 3, WA_RE_DAYS = 7;
-const WA_STOP = 'لو مش حابين توصلكم رسايل تانية ابعتولنا "لا" وهنشيل الرقم.';
+// Every WhatsApp message goes out in Arabic, with the English underneath. The participants guide link goes in the first message (new teams and last year's teams).
+const WA_GUIDE_URL = 'https://drive.google.com/file/d/1U6gKy4NZoPuGg71dHRQBvB_3ezHNkwM6/view?usp=drivesdk';
+const WA_STOP = 'لو مش حابين توصلكم رسايل تانية ابعتولنا "لا" وهنشيل الرقم.\nIf you would rather not get more messages, reply "No" and we will remove your number.';
 const WA_TPL = {
   spna: () => {
-    const e = Date.now() < Date.parse('2027-01-16T00:00:00+02:00'); const L = '👇 https://seaperchnorthafrica.org';
+    const e = Date.now() < Date.parse('2027-01-02T00:00:00+02:00'); const L = '👇 https://seaperchnorthafrica.org';
+    const two = (ar, en) => `${ar}\n\n${en}`;
+    const G = `\n\n📄 دليل المسابقة (PDF): ${WA_GUIDE_URL}\nرد علينا لو وصلك الدليل 🙏\n\n📄 Competition guide (PDF): ${WA_GUIDE_URL}\nReply to let us know you received it 🙏`;
     return {
-      first: `أهلاً بحضرتك 👋 مستقبل ولادنا بيتبني من النهاردة 🌟 مسابقة SeaPerch North Africa 2027 بيصمم فيها الطالب روبوت تحت الماية ويبنيه ويشغّله بنفسه، وبيتعلم معاها هندسة وشغل فريق وثقة في النفس 🤖🌊 أكتر من 5,500 طالب شاركوا قبل كده. النهائي في القاهرة في أبريل، والفرق الفايزة بتسافر أمريكا في يونيو 🇺🇸 ${e ? 'خصم التسجيل المبكر لحد 15 يناير ⏳ ' : ''}${L}`,
-      prev: `أهلاً بحضرتك 👋 سي بيرش رجعت! 🌊🤖 كنا مبسوطين جدًا بفريقكم السنة اللي فاتت، وعارفين قد إيه التجربة دي بتفرق مع الطلاب 💙 النسخة الثامنة 2027 فتحت: النهائي في القاهرة في أبريل، والفرق الفايزة بتسافر أمريكا في يونيو 🇺🇸 ${e ? 'وفيه خصم للتسجيل المبكر لحد 15 يناير ⏳ ' : ''}التسجيل ${L}`,
+      first: two(
+        `أهلاً بحضرتك 👋 مستقبل ولادنا بيتبني من النهاردة 🌟 مسابقة SeaPerch North Africa 2027 بيصمم فيها الطالب روبوت تحت الماية ويبنيه ويشغّله بنفسه، وبيتعلم معاها هندسة وشغل فريق وثقة في النفس 🤖🌊 أكتر من 5,500 طالب شاركوا قبل كده. النهائي في القاهرة في مارس، والفرق الفايزة بتسافر أمريكا في يونيو 🇺🇸 ${e ? 'خصم التسجيل المبكر لحد 1 يناير ⏳ ' : ''}${L}`,
+        `Hello 👋 Our children's future is built from today 🌟 In SeaPerch North Africa 2027, students design, build and pilot their own underwater robot, and learn engineering, teamwork and confidence along the way 🤖🌊 More than 5,500 students have taken part before. The final is in Cairo in March, and the winning teams travel to the USA in June 🇺🇸 ${e ? 'Early-bird discount until January 1 ⏳ ' : ''}${L}`) + G,
+      prev: two(
+        `أهلاً بحضرتك 👋 سي بيرش رجعت! 🌊🤖 كنا مبسوطين جدًا بفريقكم السنة اللي فاتت، وعارفين قد إيه التجربة دي بتفرق مع الطلاب 💙 النسخة الثامنة 2027 فتحت: النهائي في القاهرة في مارس، والفرق الفايزة بتسافر أمريكا في يونيو 🇺🇸 ${e ? 'وفيه خصم للتسجيل المبكر لحد 1 يناير ⏳ ' : ''}التسجيل ${L}`,
+        `Hello 👋 SeaPerch is back! 🌊🤖 We loved having your team last year, and we know how much this experience means to students 💙 The 8th edition, 2027, is now open: the final is in Cairo in March, and the winning teams travel to the USA in June 🇺🇸 ${e ? 'Early-bird discount until January 1 ⏳ ' : ''}Register ${L}`) + G,
       fu: [
-        `أهلاً بحضرتك 👋 فرصة قد ما بتبان صغيرة بتفرق في مستقبل الطالب 🌟 SeaPerch بيخلّيه يبني روبوت بإيده ويتعلم شغل الفريق من دلوقتي 🤖 ${e ? 'خصم التسجيل المبكر فاضل عليه أيام ⏳ ' : ''}${L}`,
-        `أهلاً بحضرتك 👋 تخيل ابنك أو طالبكم واقف في النهائي بروبوت صممه وبناه بنفسه 🤖🌊 ${e ? 'التسجيل المبكر لحد 15 يناير' : 'التسجيل مفتوح'} ${L}`,
-        `أهلاً بحضرتك 👋 فريقكم ممكن يبقى واحد من الفرق اللي بتسافر أمريكا في يونيو 🇺🇸 البداية بتسجيل فريق في SeaPerch North Africa 2027${e ? '، والخصم المبكر لحد 15 يناير ⏳' : ''} ${L}`,
+        two(`أهلاً بحضرتك 👋 فرصة قد ما بتبان صغيرة بتفرق في مستقبل الطالب 🌟 SeaPerch بيخلّيه يبني روبوت بإيده ويتعلم شغل الفريق من دلوقتي 🤖 ${e ? 'خصم التسجيل المبكر فاضل عليه أيام ⏳ ' : ''}${L}`,
+            `Hello 👋 An opportunity that looks small can shape a student's future 🌟 SeaPerch lets them build a robot with their own hands and learn teamwork from now 🤖 ${e ? 'Only a few days left on the early-bird discount ⏳ ' : ''}${L}`),
+        two(`أهلاً بحضرتك 👋 تخيل ابنك أو طالبكم واقف في النهائي بروبوت صممه وبناه بنفسه 🤖🌊 ${e ? 'التسجيل المبكر لحد 1 يناير' : 'التسجيل مفتوح'} ${L}`,
+            `Hello 👋 Imagine your child or student standing in the final with a robot they designed and built themselves 🤖🌊 ${e ? 'Early-bird registration until January 1' : 'Registration is open'} ${L}`),
+        two(`أهلاً بحضرتك 👋 فريقكم ممكن يبقى واحد من الفرق اللي بتسافر أمريكا في يونيو 🇺🇸 البداية بتسجيل فريق في SeaPerch North Africa 2027${e ? '، والخصم المبكر لحد 1 يناير ⏳' : ''} ${L}`,
+            `Hello 👋 Your team could be one of the teams travelling to the USA in June 🇺🇸 It starts by registering a team in SeaPerch North Africa 2027${e ? ', with the early-bird discount until January 1 ⏳' : ''} ${L}`),
       ],
-      re: `أهلاً بحضرتك 👋 بنراجع مع المدارس والسناتر المهتمة 🌊 لسه فيه فرصة تدخلوا فريق في SeaPerch North Africa 2027، تجربة بيبني فيها الطلاب مهارات هتفضل معاهم 🤖 النهائي في القاهرة في أبريل، وأمريكا في يونيو 🇺🇸 لو عندكم أي سؤال ابعتولنا هنا ${L}`,
+      re: two(
+        `أهلاً بحضرتك 👋 بنراجع مع المدارس والسناتر المهتمة 🌊 لسه فيه فرصة تدخلوا فريق في SeaPerch North Africa 2027، تجربة بيبني فيها الطلاب مهارات هتفضل معاهم 🤖 النهائي في القاهرة في مارس، وأمريكا في يونيو 🇺🇸 لو عندكم أي سؤال ابعتولنا هنا ${L}`,
+        `Hello 👋 We are checking in with interested schools and centres 🌊 There is still a chance to enter a team in SeaPerch North Africa 2027, an experience where students build skills that stay with them 🤖 The final is in Cairo in March, and the USA in June 🇺🇸 If you have any questions, message us here ${L}`),
     };
   },
 };
@@ -1472,7 +1529,7 @@ $app.addEventListener('click', async (e) => {
   if (ins && S.compose) { e.preventDefault(); const ed = lastEditor || document.getElementById('c-body'); ed.focus(); restoreSel(); document.execCommand('insertHTML', false, chip(ins.dataset.insert) + '&nbsp;'); readEditors(); refreshPreview(); return; }
   const tbtn = e.target.closest('.tbtn[data-cmd]');
   if (tbtn && S.compose) { e.preventDefault(); const cmd = tbtn.dataset.cmd; (lastEditor || document.getElementById('c-body')).focus(); restoreSel(); if (cmd === 'createLink') { const u = prompt('Link address (https://…)'); if (u && /^https?:\/\//.test(u)) document.execCommand('createLink', false, u); } else document.execCommand(cmd, false, tbtn.dataset.val || null); readEditors(); refreshPreview(); return; }
-  const t = e.target.closest('[data-go],[data-country],[data-project],[data-side],[data-ptab],[data-pick],[data-contact],[data-status],[data-action],[data-open],[data-goto],[data-warm],[data-warmf],[data-list],[data-tagf],[data-fuall],[data-pf]');
+  const t = e.target.closest('[data-go],[data-country],[data-project],[data-side],[data-ptab],[data-pick],[data-contact],[data-status],[data-action],[data-open],[data-goto],[data-warm],[data-warmf],[data-list],[data-tagf],[data-fuall],[data-pf],[data-rf]');
   if (!t) return;
   const d = t.dataset;
   if (d.action === 'closepop') { if (t.classList.contains('overlay') && e.target !== t) return; S.fitPop = null; S.warmPop = null; return render(); }
@@ -1480,6 +1537,7 @@ $app.addEventListener('click', async (e) => {
   if (d.warmf !== undefined) { S.warmF = d.warmf; return render(); }
   if (d.list) { S.view = 'list'; S.list = d.list; S.q = ''; S.tagF = ''; return render(); }
   if (d.tagf !== undefined) { S.tagF = d.tagf; return render(); }
+  if (d.rf !== undefined) { S.rf = d.rf; return render(); }
   if (d.fuall) { const p = PROJECTS.find((q) => q.id === d.fuall); return openCompose(contactsOf(p).filter((x) => !x.bounced && x.sponsor && followUpDue(x)).map((x) => x.email), null, true, p.id); }
   if (d.pf !== undefined) { S.ptab = 'contacts'; S.q = ''; S.onlyNew = d.pf === 'new'; S.pf = d.pf === 'new' ? '' : d.pf; if (S.pf) S.side = 'sponsor'; S.sel.clear(); return render(); }
   if (d.pick) { e.stopPropagation(); if (S.sel.has(d.pick)) S.sel.delete(d.pick); else { const cap = batchCap(); if (S.sel.size >= cap) { toast(capMsg(cap), 6000); return render(); } S.sel.add(d.pick); } return render(); }
@@ -1538,6 +1596,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'composeone') openCompose([d.email]);
   if (a === 'groupoffer') openCompose([d.email], d.pids.split(','));
   if (a === 'followup') openCompose([d.email], null, true);
+  if (a === 'exportres') { const p = PROJECTS.find((q) => q.id === S.pid); if (p) exportResults(p); return; }
   if (a === 'followupall') { const p = PROJECTS.find((q) => q.id === S.pid); openCompose(contactsOf(p).filter((x) => !x.bounced && followUpDue(x)).map((x) => x.email), null, true); }
   if (a === 'closecompose') { S.compose = null; render(); }
   if (a === 'clearpf') { S.pf = ''; render(); }

@@ -1,7 +1,7 @@
 {
   "name": "wasel-gie",
   "productName": "Wasel GIE",
-  "version": "0.1.32",
+  "version": "0.1.33",
   "description": "Wasel GIE \u2013 outreach app for GIE projects. Developed by Ahmed Emad.",
   "main": "src/main.js",
   "author": {
