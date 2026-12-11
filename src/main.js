@@ -106,6 +106,16 @@ handle('data:load', async () => {
   if (!bridgeUrl) throw new Error('NO_SHEET');
   return google.bridge(bridgeUrl, { action: 'load' });
 });
+// Owner-only tools (the data bridge refuses anyone else).
+handle('data:reset', ({ tab, side, expect }) => google.bridge(settings().bridgeUrl, { action: 'reset', tab, side, expect }));
+handle('data:export', async ({ tab, side, name }) => {
+  const rows = await google.bridge(settings().bridgeUrl, { action: 'export', tab, side });
+  const day = new Date().toISOString().slice(0, 10);
+  const r = await dialog.showSaveDialog(win, { defaultPath: `${String(name || tab).replace(/[^A-Za-z0-9]+/g, '-')}-${side}-${day}.xlsx`, filters: [{ name: 'Excel', extensions: ['xlsx'] }] });
+  if (r.canceled || !r.filePath) return { saved: false };
+  fs.writeFileSync(r.filePath, require('./xlsx').xlsx(rows, tab));
+  return { saved: true, count: Math.max(0, rows.length - 1), file: path.basename(r.filePath) };
+});
 handle('data:setStatus', ({ tab, row, email, status, note }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note }));
 handle('mail:send', async ({ to, subject, html, attachment, attachment2, from, fromName }) => {
   if (sentToday() >= DAILY_LIMIT) throw new Error(`Daily limit reached (${DAILY_LIMIT}). This protects the gie.xyz domain from spam filters.`);

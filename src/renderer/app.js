@@ -56,7 +56,7 @@ const capMsg = (cap) => (cap <= 0 ? "Today's sending limit is used up. Pick agai
 const notSentYet = (x) => x.status === 'لسه متبعتلوش' && !x.bounced && !history(x).length && !replyAnywhere(x);
 
 // ---------- state ----------
-const S = { opened: new Set(), pf: '', showAll: false, warmF: '', list: 'replies', tagF: '', splash: true, user: null, settings: {}, tabs: null, loading: false, view: 'login', country: 'EG', pid: null, side: 'sponsor', ptab: 'contacts', q: '', onlyNew: false, sel: new Set(), active: null, compose: null, update: null, lastSync: null };
+const S = { opened: new Set(), pf: '', lastF: '', pd: null, showAll: false, warmF: '', list: 'replies', tagF: '', splash: true, user: null, settings: {}, tabs: null, loading: false, view: 'login', country: 'EG', pid: null, side: 'sponsor', ptab: 'contacts', q: '', onlyNew: false, sel: new Set(), active: null, compose: null, update: null, lastSync: null };
 
 // ---------- helpers ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -215,6 +215,21 @@ function alsoIn(x) { const o = elsewhere(x); if (!o.length) return ''; const nm 
 function replyTagElsewhere(x) { const r = replyAnywhere(x); if (!r || r.p.id === x.p.id) return ''; const c = REPLY_C[r.tag] || REPLY_C.Maybe; return `<div style="margin-top:3px"><span class="chip" style="background:${c[0]};color:${c[1]};font-size:10.5px">Replied in ${esc(r.p.name)} · ${esc(r.tag)}</span></div>`; }
 // Writes a row's status/note. Rows without an email send no email to check against.
 const setRow = (a) => W.setStatus({ ...a, email: /^tel:/.test(a.email || '') ? '' : a.email });
+// 0.1.34: "Reset to Not sent" starts a new edition. Reads use only the part of the note after the last reset
+// (the full note stays in the sheet as the permanent record); prevTag is how the person answered last edition.
+const RESET_MARK = 'Reset to Not sent on ';
+const cycleOf = (note) => { const n = String(note || ''); const i = n.lastIndexOf(RESET_MARK); return i < 0 ? n : n.slice(i); };
+const cn = (c) => String(c.cyc ?? c.note ?? '');
+const WAS_TAG = { 'رد': 'Replied', 'مهتم': 'Interested', 'مش مهتم': 'Not interested' };
+function prevTagOf(note) {
+  const n = String(note || ''); const i = n.lastIndexOf(RESET_MARK); if (i < 0) return '';
+  const before = n.slice(0, i); const after = n.slice(i);
+  const was = (after.match(/\(was: ([^)]*)\)/) || [])[1] || '';
+  if (WAS_TAG[was.trim()] === 'Not interested') return 'Not interested';
+  const m = [...before.slice(before.lastIndexOf(RESET_MARK) < 0 ? 0 : before.lastIndexOf(RESET_MARK)).matchAll(/Reply \((Interested|Maybe|Not now)\) on /g)];
+  if (m.length) return m[m.length - 1][1];
+  return WAS_TAG[was.trim()] || '';
+}
 function contactsOf(p) {
   const rows = S.tabs?.[p.tab] || [];
   const out = [];
@@ -225,13 +240,15 @@ function contactsOf(p) {
     // No email: only participants with a phone number show (for WhatsApp). Their key is "tel:<digits>".
     if (noEmail) { const ph = String(r[5] || '').replace(/\D/g, ''); if ((r[0] || '').trim() === 'سبونسر' || ph.length < 8) continue; email = `tel:${ph}`; }
     const note = r[9] || '';
+    const cyc = cycleOf(note);
     const d = lastDate(note);
     const status = (r[8] || 'لسه متبعتلوش').trim();
     out.push({
       p, row: i + 1, sponsor: (r[0] || '').trim() === 'سبونسر', org: r[1] || '', name: r[2] || '', role: r[3] || '',
       email, noEmail, phone: r[5] || '', why: r[6] || '', source: r[7] || '', status, note,
       isNew: !!d && daysAgo(d) <= NEW_DAYS, date: d,
-      bounced: /BOUNCED/i.test(note),
+      cyc, prevTag: prevTagOf(note),
+      bounced: /BOUNCED/i.test(cyc),
       via: (String(note).match(/(Lusha|Apollo|Hunter|Skrapp|Prospeo|ContactOut|Tomba|LinkedIn)/i) || [])[1] || '',
       grade: (String(note).match(/ثقة\s*([A-F][+-]?)/) || [])[1] || '',
       fit: parseFit(r[10]),
@@ -246,10 +263,10 @@ const all = () => PROJECTS.flatMap(contactsOf);
 const byCountry = (c) => PROJECTS.filter((p) => p.c === c);
 const statusOf = (s) => STATUS[s] || STATUS['لسه متبعتلوش'];
 // Date of the most recent email or follow-up we sent to this contact.
-function sentDate(c) { if (c.status !== 'اتبعت') return null; const m = [...String(c.note).matchAll(/(?:Sent|Follow-up) by .*? on (\d{4}-\d{2}-\d{2})/g)]; return m.length ? new Date(m[m.length - 1][1]) : c.date; }
+function sentDate(c) { if (c.status !== 'اتبعت') return null; const m = [...cn(c).matchAll(/(?:Sent|Follow-up) by .*? on (\d{4}-\d{2}-\d{2})/g)]; return m.length ? new Date(m[m.length - 1][1]) : c.date; }
 // Every send / follow-up logged in the note: who and when
 const shortName = (email) => { const n = String(email || '').split('@')[0].split(/[._-]/)[0]; return n ? n[0].toUpperCase() + n.slice(1) : '?'; };
-function history(c) { return [...String(c.note).matchAll(/(Sent|Follow-up) by (\S+?) on (\d{4}-\d{2}-\d{2})/g)].map((m) => ({ type: m[1], by: m[2], who: m[2] === S.user?.email ? 'You' : shortName(m[2]), date: new Date(m[3]) })); }
+function history(c) { return [...cn(c).matchAll(/(Sent|Follow-up) by (\S+?) on (\d{4}-\d{2}-\d{2})/g)].map((m) => ({ type: m[1], by: m[2], who: m[2] === S.user?.email ? 'You' : shortName(m[2]), date: new Date(m[3]) })); }
 
 // ---------- 0.1.27: one person across projects ----------
 // The same email can be a lead in several projects (one row per project). The index links them.
@@ -340,7 +357,7 @@ const INTEREST = [
 function replyTag(r) { const t = `${r.subject} ${r.snippet}`; if (r.auto || AUTO_RE.test(t)) return 'Auto-reply'; for (const [k, re] of INTEREST) if (re.test(t)) return k; return 'Maybe'; }
 const clean = (t) => String(t).replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/[|"\n\r]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
 // Latest reply saved in the note: { tag, date, text }
-function lastReply(c) { const m = [...String(c.note).matchAll(/Reply \((Interested|Maybe|Not now|Auto-reply)\) on (\d{4}-\d{2}-\d{2}): ([^|]*)/g)]; const l = m[m.length - 1]; return l ? { tag: l[1], date: new Date(l[2]), text: cleanReply(l[3]) || l[3].trim() } : null; }
+function lastReply(c) { const m = [...cn(c).matchAll(/Reply \((Interested|Maybe|Not now|Auto-reply)\) on (\d{4}-\d{2}-\d{2}): ([^|]*)/g)]; const l = m[m.length - 1]; return l ? { tag: l[1], date: new Date(l[2]), text: cleanReply(l[3]) || l[3].trim() } : null; }
 const REPLY_C = { Interested: ['#E3F3E8', '#1F6B3A'], Maybe: ['#FBF3E2', '#7A4B00'], 'Not now': ['#FBE3DF', '#8A2A1F'], 'Auto-reply': ['#EEF0F0', '#4B5457'] };
 let checkingReplies = false;
 setTimeout(() => checkReplies(true), 30000); setInterval(() => checkReplies(true), 10 * 60 * 1000);
@@ -357,7 +374,7 @@ async function checkReplies(silent) {
     const today = new Date().toISOString().slice(0, 10);
     let real = 0, auto = 0;
     for (const x of mine) {
-      if (bounced.includes(x.email.toLowerCase()) && !/BOUNCED/.test(x.note)) { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note} | BOUNCED ${today}` }); continue; }
+      if (bounced.includes(x.email.toLowerCase()) && !/BOUNCED/.test(cn(x))) { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note} | BOUNCED ${today}` }); continue; }
       const since = (sentDate(x) || history(x).slice(-1)[0]?.date || new Date(0)).getTime();
       const iso = (t) => new Date(t).toISOString().slice(0, 10);
       const seen = lastReply(x) ? iso(lastReply(x).date) : '';
@@ -384,10 +401,10 @@ function statusBlock(c, k) {
   return h.length ? '' : 'Send the email from Wasel first';
 }
 // Sends plus manual status marks, in order, for the Contact history panel.
-function timeline(c) { return [...String(c.note).matchAll(/(Sent|Follow-up|Replied|Marked [A-Za-z]+(?: [a-z]+)?) (?:by|to) (\S+?) on (\d{4}-\d{2}-\d{2})/g)].map((m) => ({ type: m[1], by: m[2], who: m[2] === S.user?.email ? 'You' : shortName(m[2]), date: new Date(m[3]) })); }
+function timeline(c) { return [...cn(c).matchAll(/(Sent|Follow-up|Replied|Marked [A-Za-z]+(?: [a-z]+)?) (?:by|to) (\S+?) on (\d{4}-\d{2}-\d{2})/g)].map((m) => ({ type: m[1], by: m[2], who: m[2] === S.user?.email ? 'You' : shortName(m[2]), date: new Date(m[3]) })); }
 const lastTouch = (c) => { const h = history(c); return h.length ? h[h.length - 1] : null; };
-const followUps = (c) => (String(c.note).match(/Follow-up by/g) || []).length;
-const followUpDue = (c) => { const d = sentDate(c); return !!d && daysAgo(d) >= FOLLOW_UP_DAYS && !replyAnywhere(c) && !/Auto follow-up planned/.test(c.note); };
+const followUps = (c) => (cn(c).match(/Follow-up by/g) || []).length;
+const followUpDue = (c) => { const d = sentDate(c); return !!d && daysAgo(d) >= FOLLOW_UP_DAYS && !replyAnywhere(c) && !/Auto follow-up planned/.test(cn(c)); };
 
 async function sync(silent) {
   S.loading = true; render();
@@ -524,7 +541,7 @@ ${S.tabs ? `<div style="display:flex;align-items:center;justify-content:space-be
 const PF = { replied: ['Replied', (x) => !!replyAnywhere(x)], due: ['Follow-up due', (x) => followUpDue(x)], dm: ['Decision-makers', (x) => x.sponsor && roleClass(x) === 'top'] };
 function filtered(p, allRoles) {
   const q = S.q.toLowerCase();
-  return contactsOf(p).filter((x) => (S.ptab === 'review' ? x.bounced : !x.bounced) && x.sponsor === (S.side === 'sponsor') && (!S.onlyNew || x.isNew) && (!S.pf || PF[S.pf][1](x)) && (allRoles || S.showAll || S.pf || roleClass(x) !== 'out') && (!q || `${x.name} ${x.org} ${x.email} ${x.role}`.toLowerCase().includes(q))).sort((a, b) => S.byFit ? (b.fit?.score ?? -1) - (a.fit?.score ?? -1) : 0);
+  return contactsOf(p).filter((x) => (S.ptab === 'review' ? x.bounced : !x.bounced) && x.sponsor === (S.side === 'sponsor') && (!S.onlyNew || x.isNew) && (!S.lastF || (S.lastF === 'any' ? !!x.prevTag : x.prevTag === S.lastF)) && (!S.pf || PF[S.pf][1](x)) && (allRoles || S.showAll || S.pf || roleClass(x) !== 'out') && (!q || `${x.name} ${x.org} ${x.email} ${x.role}`.toLowerCase().includes(q))).sort((a, b) => S.byFit ? (b.fit?.score ?? -1) - (a.fit?.score ?? -1) : 0);
 }
 function vProject() {
   const p = PROJECTS.find((x) => x.id === S.pid);
@@ -543,7 +560,7 @@ function vProject() {
 <section class="card" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden">
 <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #EEF0F0;gap:10px">
 <div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors · ${uniqCount(list.filter((x) => x.sponsor))}</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants · ${list.filter((x) => !x.sponsor).length}</button></div>
-<div style="display:flex;gap:8px;align-items:center">${S.side === 'sponsor' ? `<span style="font-size:12px;color:#4B5457;white-space:nowrap">${totalsLine(sideList)}</span>` : ''}${S.pf ? `<button class="fpill" data-action="clearpf" title="Show everyone">${esc(PF[S.pf][0])} ×</button>` : ''}${S.side === 'sponsor' && (hidden > 0 || S.showAll) && !S.pf ? `<button class="btn btn-s" style="height:34px;font-size:12.5px;${S.showAll ? 'background:#EEF0F0' : ''}" data-action="showall" title="People whose role is not right for sponsorship are hidden, not deleted">${S.showAll ? 'Hide wrong roles' : `Show all · ${hidden} hidden`}</button>` : ''}<button class="btn btn-p" style="height:34px;font-size:13px;white-space:nowrap" data-action="selnext" title="Picks the next people in this list (top to bottom) that nobody has emailed yet, up to ${BATCH}">Select next ${BATCH}</button><button class="btn btn-s" style="height:34px;font-size:13px;${S.onlyNew ? 'background:#FBF3E2;border-color:#E0A940' : ''}" data-action="onlynew">New only</button>
+<div style="display:flex;gap:8px;align-items:center">${sideList.some((x) => x.prevTag) || S.lastF ? `<select id="lastf" class="input" style="height:34px;width:auto;font-size:12.5px" title="How they answered before this project was reset to Not sent"><option value="">Last edition: everyone</option>${[['any', 'Any reply'], ['Interested', 'Interested'], ['Maybe', 'Maybe'], ['Not now', 'Not now'], ['Not interested', 'Not interested']].map(([v, t]) => `<option value="${v}" ${S.lastF === v ? 'selected' : ''}>Last edition: ${t}</option>`).join('')}</select>` : ''}${S.side === 'sponsor' ? `<span style="font-size:12px;color:#4B5457;white-space:nowrap">${totalsLine(sideList)}</span>` : ''}${S.pf ? `<button class="fpill" data-action="clearpf" title="Show everyone">${esc(PF[S.pf][0])} ×</button>` : ''}${S.side === 'sponsor' && (hidden > 0 || S.showAll) && !S.pf ? `<button class="btn btn-s" style="height:34px;font-size:12.5px;${S.showAll ? 'background:#EEF0F0' : ''}" data-action="showall" title="People whose role is not right for sponsorship are hidden, not deleted">${S.showAll ? 'Hide wrong roles' : `Show all · ${hidden} hidden`}</button>` : ''}<button class="btn btn-p" style="height:34px;font-size:13px;white-space:nowrap" data-action="selnext" title="Picks the next people in this list (top to bottom) that nobody has emailed yet, up to ${BATCH}">Select next ${BATCH}</button><button class="btn btn-s" style="height:34px;font-size:13px;${S.onlyNew ? 'background:#FBF3E2;border-color:#E0A940' : ''}" data-action="onlynew">New only</button>
 <input id="q" class="input" style="height:34px;width:220px" placeholder="Search name, company, email" value="${esc(S.q)}"></div></div>
 <div class="label trow ${showPh ? 'hasph' : ''}" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:10px 18px;border-bottom:1px solid #EEF0F0;font-size:10.5px"><input type="checkbox" data-action="selall" title="Select up to ${BATCH}" ${S.sel.size && (rows.every((x) => S.sel.has(x.email)) || S.sel.size >= batchCap()) ? 'checked' : ''}><span>Name</span><button class="fithead" data-action="byfit" title="Fit score: how well they match this project. Click to sort.">Fit ${S.byFit ? '↓' : '⇅'}</button><span class="c-org">Organization</span><span>Email</span>${showPh ? '<span>Phone</span>' : ''}<span>Outreach</span></div>
 <div class="scroll" style="flex:1">${rows.map((x) => {
@@ -641,7 +658,7 @@ ${x.phone ? row('Phone', `<span class="mono">${esc(x.phone)}</span>`) : ''}
 </div></aside>`;
 }
 // ---------- 0.1.33: campaign results per project (sent / failed / replies) ----------
-const waSent = (c) => /WhatsApp (first|follow-up|reminder) by/.test(String(c.note));
+const waSent = (c) => /WhatsApp (first|follow-up|reminder) by/.test(cn(c));
 const touched = (c) => history(c).length > 0 || waSent(c) || c.bounced;
 function resultRows(p, list) {
   const L = list.filter((x) => x.sponsor === (S.side === 'sponsor') && touched(x));
@@ -831,7 +848,7 @@ function vList() {
   if (k === 'replies') {
     const reps = one(everyone.filter((x) => replyAnywhere(x))).map((x) => replyAnywhere(x)).filter((r) => (!S.tagF || r.tag === S.tagF) && match(r.y)).sort((a, b) => (b.date || 0) - (a.date || 0));
     head = `<div class="wfilt">${['', 'Interested', 'Maybe', 'Not now'].map((t) => `<button class="${(S.tagF || '') === t ? 'on' : ''}" data-tagf="${t}">${t || 'All'}</button>`).join('')}</div>`;
-    body = reps.map((r) => { const c = REPLY_C[r.tag] || REPLY_C.Maybe; const to = (String(r.y.note).match(/Replied to (\S+?) on/g) || []).slice(-1)[0]; return `<div class="row lrow" data-goto="${r.p.id}|${esc(r.y.email)}" style="grid-template-columns:1.2fr 1.6fr 120px">${person(r.y)}<div style="min-width:0"><div class="mono" style="font-size:12px;color:#4B5457">${esc(r.y.email)}</div><div style="font-size:12.5px;color:#1E2426;margin-top:3px;line-height:1.45">${r.text ? `${quoteText(r.text)}` : '<span style="color:#6B7477">Reply text not saved yet</span>'}</div><div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap"><span class="chip" style="background:${tint(PCOLOR[r.p.id], 0.1)};color:${PCOLOR[r.p.id]}">${esc(r.p.name)}</span>${to ? `<span style="font-size:11.5px;color:#6B7477">to ${esc(shortName(to.replace(/Replied to | on/g, '')))}</span>` : ''}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><span class="chip" style="background:${c[0]};color:${c[1]};font-weight:700">${esc(r.tag)}</span><span style="font-size:11.5px;color:#6B7477">${r.date ? fmtDate(r.date) : ''}</span></div></div>`; }).join('');
+    body = reps.map((r) => { const c = REPLY_C[r.tag] || REPLY_C.Maybe; const to = (cn(r.y).match(/Replied to (\S+?) on/g) || []).slice(-1)[0]; return `<div class="row lrow" data-goto="${r.p.id}|${esc(r.y.email)}" style="grid-template-columns:1.2fr 1.6fr 120px">${person(r.y)}<div style="min-width:0"><div class="mono" style="font-size:12px;color:#4B5457">${esc(r.y.email)}</div><div style="font-size:12.5px;color:#1E2426;margin-top:3px;line-height:1.45">${r.text ? `${quoteText(r.text)}` : '<span style="color:#6B7477">Reply text not saved yet</span>'}</div><div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap"><span class="chip" style="background:${tint(PCOLOR[r.p.id], 0.1)};color:${PCOLOR[r.p.id]}">${esc(r.p.name)}</span>${to ? `<span style="font-size:11.5px;color:#6B7477">to ${esc(shortName(to.replace(/Replied to | on/g, '')))}</span>` : ''}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><span class="chip" style="background:${c[0]};color:${c[1]};font-weight:700">${esc(r.tag)}</span><span style="font-size:11.5px;color:#6B7477">${r.date ? fmtDate(r.date) : ''}</span></div></div>`; }).join('');
     if (!body) body = emptyState('No replies yet', 'Replies show up here automatically, from every project.');
   } else if (k === 'followups') {
     const due = one(everyone.filter((x) => x.sponsor && followUpDue(x)).filter(match).sort((a, b) => sentDate(a) - sentDate(b)));
@@ -1220,7 +1237,7 @@ function waPhone(x) {
 }
 const WA_RE = /WhatsApp (first|follow-up|reminder) by \S+ on (\d{4}-\d{2}-\d{2})/g;
 function waLog(x) {
-  const n = String(x.note || ''); const o = { first: null, fu: null, re: null };
+  const n = cn(x); const o = { first: null, fu: null, re: null };
   for (const m of n.matchAll(WA_RE)) o[{ first: 'first', 'follow-up': 'fu', reminder: 're' }[m[1]]] = m[2];
   o.replied = /WhatsApp reply seen/.test(n); o.stop = /WhatsApp opt-out/.test(n); o.invalid = /WhatsApp: no account/.test(n);
   return o;
@@ -1418,6 +1435,31 @@ async function sendAll() {
 }
 
 // ---------- settings ----------
+// 0.1.34: project data (owner only): Excel export and "Reset to Not sent" for a new edition.
+// The backend checks the owner too; this card only hides the buttons from everyone else.
+const OWNER_EMAIL = 'ahmed.emad@gie.xyz';
+const isOwner = () => String(S.user?.email || '').toLowerCase() === OWNER_EMAIL;
+const PD_SIDES = [['participant', 'Participants'], ['sponsor', 'Sponsors'], ['all', 'Both']];
+const pdState = () => ({ pid: S.pd?.pid || PROJECTS[0]?.id, side: S.pd?.side || 'participant' });
+// Same rule as the backend: a row counts when its status isn't Not sent, or this edition's note has a send, reply, bounce or WhatsApp.
+function resetCount(p, side) {
+  const rows = S.tabs?.[p.tab] || []; let n = 0;
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i]; if (!r || !r[1]) continue;
+    const sp = String(r[0] || '').trim() === 'سبونسر'; if (side !== 'all' && (side === 'sponsor') !== sp) continue;
+    const st = String(r[8] || '').trim() || 'لسه متبعتلوش';
+    if (st !== 'لسه متبعتلوش' || /(Sent|Follow-up) by |Reply \(|BOUNCED|WhatsApp (first|follow-up|reminder) by/.test(cycleOf(r[9]))) n++;
+  }
+  return n;
+}
+function projectDataCard() {
+  const { pid, side } = pdState(); const p = PROJECTS.find((x) => x.id === pid);
+  const n = p ? resetCount(p, side) : 0;
+  return `<div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px"><span class="label">Project data · only you see this</span>
+<p style="margin:0;font-size:13.5px;color:#4B5457;line-height:1.5">Download a project as an Excel file, or start a new edition: everyone you contacted goes back to Not sent. Nothing is deleted: the history stays in the notes, and "Last edition" in the project shows how each person answered before.</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><select id="pd-proj" class="input" style="flex:2;min-width:220px">${PROJECTS.map((q) => `<option value="${q.id}" ${q.id === pid ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</select><select id="pd-side" class="input" style="flex:1;min-width:150px">${PD_SIDES.map(([v, t]) => `<option value="${v}" ${v === side ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn btn-s" data-action="pdexport">Export Excel</button><button class="btn btn-s" data-action="pdreset" ${n ? '' : 'disabled'} style="${n ? 'color:#8A2A1F;border-color:#E9B8B0' : ''}">Reset to Not sent${n ? ` · ${n}` : ''}</button><span style="font-size:12px;color:#6B7477">${n ? `${n} ${n === 1 ? 'person' : 'people'} contacted in this edition` : 'Nobody to reset: everyone is Not sent'}</span></div></div>`;
+}
 function vSettings() {
   return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${S.user ? topbar('') : ''}
 <main style="max-width:720px;width:100%;margin:40px auto;display:flex;flex-direction:column;gap:18px">
@@ -1431,6 +1473,7 @@ ${S.gsig ? `<p style="margin:0;font-size:13.5px;color:#4B5457">Wasel adds your G
 <div style="display:flex;gap:10px;flex-wrap:wrap"><select id="sigTitle" class="input" style="flex:1;min-width:200px"><option value="">Choose your role…</option>${SIG_TITLES.map((t) => `<option ${S.settings.sigTitle === t ? 'selected' : ''}>${t}</option>`).join('')}</select><input id="sigPhone" class="input" style="flex:1;min-width:180px" placeholder="Phone (optional)" value="${esc(S.settings.sigPhone || '')}"></div>
 ${sigHtml() ? `<div style="border:1px solid #E3E6E7;border-radius:10px;padding:14px;background:#fff">${sigHtml()}</div>` : ''}`}
 <div style="display:flex;gap:8px">${S.gsig ? '' : '<button class="btn btn-p" data-action="savesig">Save signature</button>'}<button class="btn btn-s" data-action="refreshsig">Refresh from Gmail</button></div></div>
+${isOwner() ? projectDataCard() : ''}
 <div class="card" style="padding:22px;display:flex;justify-content:space-between;align-items:center"><div><div class="label">Account</div><div style="margin-top:6px;font-size:14px">${esc(S.user?.email || '')}</div></div><button class="btn btn-s" data-action="signout">Sign out</button></div>
 <div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:20px"><div><div class="label">WhatsApp follow-ups</div><div style="margin-top:6px;font-size:13.5px;color:#4B5457;line-height:1.5">After the first WhatsApp message, a follow-up after ${WA_FU_DAYS} days and a reminder ${WA_RE_DAYS} days later, only to people who haven't replied on WhatsApp or email. Sent 10:00 to 17:00 Cairo time, not on Friday or Saturday, at most ${WA_DAILY} a day per number, and only while Wasel is open. Anything missed goes out when you open Wasel again.</div></div>
 <button class="btn ${S.settings.waAuto ? 'btn-p' : 'btn-s'}" data-action="waauto">${S.settings.waAuto ? 'On' : 'Off'}</button></div>
@@ -1511,6 +1554,8 @@ function restoreSel() { if (!lastRange) return; const s = window.getSelection();
 document.addEventListener('keydown', (e) => { if (e.target.id === 'c-subject' && e.key === 'Enter') e.preventDefault(); });
 document.addEventListener('mousedown', (e) => { if (e.target.closest('.tbtn,.tokbtn')) e.preventDefault(); });
 $app.addEventListener('change', (e) => {
+  if (e.target.id === 'lastf') { S.lastF = e.target.value; render(); return; }
+  if (e.target.id === 'pd-proj' || e.target.id === 'pd-side') { S.pd = { ...(S.pd || {}), [e.target.id === 'pd-proj' ? 'pid' : 'side']: e.target.value }; render(); return; }
   if (e.target.id === 'c-from' && S.compose) { readEditors(); S.compose.from = e.target.value; rememberFrom(S.compose); render(); return; }
   if (e.target.id === 'c-fud' && S.compose) { const v = Math.max(1, Math.min(60, parseInt(e.target.value, 10) || 3)); S.compose.fuDays = v; e.target.value = v; return; }
   if (e.target.id === 'c-red' && S.compose) { S.compose.reDays = Number(e.target.value) || 0; return; }
@@ -1651,6 +1696,19 @@ $app.addEventListener('click', async (e) => {
   if (a === 'togglecard' && S.compose) { readEditors(); S.compose.card = S.compose.card === false; render(); }
   if (a === 'savesig') { await W.setSettings({ sigTitle: document.getElementById('sigTitle').value, sigPhone: document.getElementById('sigPhone').value.trim() }); S.settings = await W.getSettings(); render(); toast('Signature saved.'); }
   if (a === 'refreshsig') { try { S.gsig = (await W.signature()) || ''; render(); toast(S.gsig ? 'Gmail signature loaded.' : 'No signature found in Gmail.'); } catch (err) { toast('Could not read Gmail: ' + err.message, 5000); } }
+  if (a === 'pdexport' && isOwner()) {
+    const { pid, side } = pdState(); const p = PROJECTS.find((x) => x.id === pid); if (!p) return;
+    try { const r = await W.exportProject({ tab: p.tab, side, name: p.name }); if (r && r.saved) toast(`Saved ${r.count} ${r.count === 1 ? 'row' : 'rows'} to ${r.file}.`); } catch (err) { toast(err.message, 6000); }
+    return;
+  }
+  if (a === 'pdreset' && isOwner()) {
+    const { pid, side } = pdState(); const p = PROJECTS.find((x) => x.id === pid); if (!p) return;
+    const n = resetCount(p, side); if (!n) return;
+    const who = { participant: 'participants', sponsor: 'sponsors', all: 'people' }[side];
+    if (!confirm(`Reset ${n} ${who} in ${p.name} to Not sent?\n\nThis starts a new edition: they can be emailed again. Nothing is deleted. Their history stays in the notes, and "Last edition" shows how they answered before.`)) return;
+    try { const r = await W.resetProject({ tab: p.tab, side, expect: n }); toast(`${r.count} ${r.count === 1 ? 'person is' : 'people are'} back to Not sent in ${p.name}.`, 6000); await sync(true); } catch (err) { toast(err.message, 8000); }
+    return;
+  }
   if (a === 'savesheet') {
     const v = document.getElementById('sheet').value.trim();
     await W.setSettings({ bridgeUrl: v }); S.settings = await W.getSettings(); S.view = 'country'; sync();

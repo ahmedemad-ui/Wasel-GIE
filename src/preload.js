@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('wasel', {
   setSettings: (patch) => call('settings:set', patch),
   loadData: () => call('data:load'),
   setStatus: (args) => call('data:setStatus', args),
+  resetProject: (args) => call('data:reset', args),
+  exportProject: (args) => call('data:export', args),
   send: (msg) => call('mail:send', msg),
   draft: (msg) => call('mail:draft', msg),
   openExternal: (url) => call('open:url', url),

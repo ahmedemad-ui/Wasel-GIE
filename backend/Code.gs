@@ -6,6 +6,9 @@
 var CLIENT_ID = '67607896076-7c0qeu4u42et05n5314vel81rup8emqv.apps.googleusercontent.com';
 var ALLOWED_DOMAINS = ['gie.xyz', 'gie.ae', 'dsqr.xyz'];
 var SKIP_TABS = ['Dropdown options'];
+// Exporting a project's data and resetting it to "Not sent" are for the owner only (checked here, on Google's server).
+var OWNER = 'ahmed.emad@gie.xyz';
+var NOT_SENT = 'لسه متبعتلوش';
 
 function doPost(e) {
   try {
@@ -14,6 +17,8 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     if (req.action === 'load') return json_({ ok: true, data: loadAll_(ss) });
     if (req.action === 'setStatus') return json_({ ok: true, data: setStatus_(ss, req, user) });
+    if (req.action === 'export') { ownerOnly_(user); return json_({ ok: true, data: export_(ss, req) }); }
+    if (req.action === 'reset') { ownerOnly_(user); return json_({ ok: true, data: reset_(ss, req, user) }); }
     return json_({ ok: false, error: 'Unknown action' });
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
@@ -56,6 +61,50 @@ function setStatus_(ss, req, user) {
     sh.getRange(row, 9).setValue(req.status);
     if (req.note !== undefined && req.note !== null) sh.getRange(row, 10).setValue(req.note);
     return { by: user };
+  } finally { lock.releaseLock(); }
+}
+
+function ownerOnly_(user) { if (String(user).toLowerCase() !== OWNER) throw new Error('Only the owner of Wasel can do this.'); }
+// side: 'sponsor' (column A = سبونسر), 'participant' (everyone else) or 'all'
+function sideOk_(a, side) { var sp = String(a).trim() === 'سبونسر'; return side === 'all' || (side === 'sponsor' ? sp : !sp); }
+
+// A project's rows (columns A to K, with the header), for the Excel export.
+function export_(ss, req) {
+  var sh = ss.getSheetByName(req.tab);
+  if (!sh) throw new Error('Tab not found');
+  var last = sh.getLastRow();
+  if (last < 1) return [];
+  var v = sh.getRange(1, 1, last, 11).getDisplayValues();
+  return [v[0]].concat(v.slice(1).filter(function (r) { return r[1] && sideOk_(r[0], req.side || 'all'); }));
+}
+
+// New edition: everyone touched in this project goes back to "Not sent". Column J is never wiped;
+// a line "Reset to Not sent on <date> by <email> (was: <old status>)" is added, so the last edition stays readable.
+function reset_(ss, req, user) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sh = ss.getSheetByName(req.tab);
+    if (!sh) throw new Error('Tab not found');
+    var last = sh.getLastRow();
+    if (last < 2) return { count: 0 };
+    var ab = sh.getRange(2, 1, last - 1, 2).getValues();
+    var ij = sh.getRange(2, 9, last - 1, 2).getValues();
+    var day = Utilities.formatDate(new Date(), 'Africa/Cairo', 'yyyy-MM-dd');
+    var n = 0;
+    for (var i = 0; i < ij.length; i++) {
+      if (!ab[i][1] || !sideOk_(ab[i][0], req.side || 'all')) continue;
+      var st = String(ij[i][0] || '').trim() || NOT_SENT, note = String(ij[i][1] || '');
+      var cyc = note.lastIndexOf('Reset to Not sent on ') >= 0 ? note.slice(note.lastIndexOf('Reset to Not sent on ')) : note;
+      var touched = st !== NOT_SENT || /(Sent|Follow-up) by |Reply \(|BOUNCED|WhatsApp (first|follow-up|reminder) by/.test(cyc);
+      if (!touched) continue;
+      ij[i][0] = NOT_SENT;
+      ij[i][1] = (note ? note + ' | ' : '') + 'Reset to Not sent on ' + day + ' by ' + user + ' (was: ' + st + ')';
+      n++;
+    }
+    if (req.expect !== undefined && Number(req.expect) !== n) throw new Error('The sheet changed since you looked (' + n + ' people now, not ' + req.expect + '). Sync and try again.');
+    if (n) sh.getRange(2, 9, last - 1, 2).setValues(ij);
+    return { count: n };
   } finally { lock.releaseLock(); }
 }
 
