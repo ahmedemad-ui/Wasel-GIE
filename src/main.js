@@ -107,9 +107,9 @@ handle('data:load', async () => {
   return google.bridge(bridgeUrl, { action: 'load' });
 });
 handle('data:setStatus', ({ tab, row, email, status, note }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note }));
-handle('mail:send', async ({ to, subject, html, attachment, from, fromName }) => {
+handle('mail:send', async ({ to, subject, html, attachment, attachment2, from, fromName }) => {
   if (sentToday() >= DAILY_LIMIT) throw new Error(`Daily limit reached (${DAILY_LIMIT}). This protects the gie.xyz domain from spam filters.`);
-  const r = await google.sendEmail({ to, subject, html, attachment, from, fromName, inline: inlineLogos(html) });
+  const r = await google.sendEmail({ to, subject, html, attachment, attachment2, from, fromName, inline: inlineLogos(html) });
   addSent(1);
   return r;
 });

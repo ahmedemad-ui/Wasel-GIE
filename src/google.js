@@ -139,7 +139,7 @@ function fromHeader(from, fromName) {
   const nm = String(fromName).replace(/[\r\n]/g, ' ');
   return `${/^[\x00-\x7F]*$/.test(nm) ? `"${nm.replace(/["\\]/g, '')}"` : encodeHeader(nm)} <${email}>`;
 }
-function buildRaw({ to, subject, html, attachment, inline, from, fromName }) {
+function buildRaw({ to, subject, html, attachment, attachment2, inline, from, fromName }) {
   const fh = fromHeader(from, fromName);
   const boundary = 'wasel_' + crypto.randomBytes(8).toString('hex');
   const rel = 'wasel_rel_' + crypto.randomBytes(8).toString('hex');
@@ -158,9 +158,10 @@ function buildRaw({ to, subject, html, attachment, inline, from, fromName }) {
     for (const im of inline) mime.push(`--${rel}`, `Content-Type: ${im.type}; name="${im.name}"`, 'Content-Transfer-Encoding: base64', `Content-ID: <${im.cid}>`, `Content-Disposition: inline; filename="${im.name}"`, '', wrap76(im.base64));
     mime.push(`--${rel}--`);
   } else mime.push(...htmlPart);
-  if (attachment) {
-    mime.push(`--${boundary}`, `Content-Type: ${attachment.type || 'application/pdf'}; name="${attachment.name}"`,
-      'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${attachment.name}"`, '', attachment.base64);
+  for (const at of [attachment, attachment2]) {
+    if (!at) continue;
+    mime.push(`--${boundary}`, `Content-Type: ${at.type || 'application/pdf'}; name="${at.name}"`,
+      'Content-Transfer-Encoding: base64', `Content-Disposition: attachment; filename="${at.name}"`, '', wrap76(at.base64));
   }
   mime.push(`--${boundary}--`);
   return b64url(Buffer.from(mime.join('\r\n')));

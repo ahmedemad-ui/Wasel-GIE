@@ -111,6 +111,7 @@ details summary{list-style:none}details summary::before{content:'▸ ';}details[
 .pnode{transition:transform .2s}
 @media (max-width:1380px){
   .trow{grid-template-columns:32px 1.4fr 64px 1.5fr 150px !important}
+  .trow.hasph{grid-template-columns:32px 1.4fr 64px 1.5fr 112px 150px !important}
   .trow .c-org{display:none !important}
   .org-inline{display:block}
 }
