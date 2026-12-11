@@ -390,8 +390,13 @@ async function checkReplies(silent) {
     const mine = pool.filter((x) => ['اتبعت', 'رد', 'مهتم'].includes(x.status) && history(x).some((h) => h.by === S.user.email));
     if (!mine.length) { if (!silent) toast('No emails sent from your account to check yet.'); return; }
     if (!silent) toast('Checking Gmail for replies…');
-    const replies = await W.replies([...new Set(mine.filter((x) => !x.noEmail).map((x) => x.email))]);
-    const bounced = mine.filter((x) => x.status === 'اتبعت').length ? await W.bounces(mine.filter((x) => x.status === 'اتبعت' && !x.noEmail).map((x) => x.email)) : [];
+    const inbox = async (list, acct) => {
+      const em = [...new Set(list.filter((x) => !x.noEmail).map((x) => x.email))]; const sent = list.filter((x) => x.status === 'اتبعت' && !x.noEmail).map((x) => x.email);
+      if (!em.length || (acct === 'olo' && !S.olo)) return { r: [], b: [] };
+      return { r: await W.replies(em, acct), b: sent.length ? await W.bounces(sent, acct) : [] };
+    };
+    const a1 = await inbox(mine.filter((x) => x.p.id !== 'olo')); const a2 = await inbox(mine.filter((x) => x.p.id === 'olo'), 'olo');
+    const replies = [...a1.r, ...a2.r]; const bounced = [...a1.b, ...a2.b];
     const today = new Date().toISOString().slice(0, 10);
     let real = 0, auto = 0;
     for (const x of mine) {
@@ -1228,7 +1233,7 @@ ${C.sending ? `<button class="btn btn-s" data-action="bgclose" title="Close this
 <div class="scroll" style="padding:14px 20px;display:flex;flex-direction:column;gap:10px;border-right:1px solid #EEF0F0">
 ${warn}
 <div style="display:flex;flex-direction:column;gap:6px"><span class="label" style="font-size:10px">To · click a name to preview their email${!C.followup && C.why ? ' · <span class="whyok">✓</span> = approved reason' : ''}</span><div class="rlist">${recips}</div><span style="font-size:11.5px;color:#6B7477">Showing ${Math.min(3, C.to.length)} of ${C.to.length}${C.to.length > 3 ? ' · scroll for the rest' : ''}</span></div>
-${isOlo(C) ? `<div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">From</span>${oloAlias() ? `<span style="font-size:13px">${esc(oloAlias().email)}${oloCc() ? ` · CC ${esc(oloCc())}` : ''}</span>` : '<span style="font-size:13px;color:#B3261E">Pick the 3olomngy address in Settings before sending.</span>'}</div>` : fromList(C).length > 1 ? `<div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">From</span><select id="c-from" class="input tplsel" title="Which address the email is sent from"${C.sending ? ' disabled' : ''}>${fromList(C).map((a) => `<option value="${esc(a.email)}" ${(C.from || primaryFrom()) === a.email ? 'selected' : ''}>${esc(a.name ? a.name + ' · ' : '')}${esc(a.email)}</option>`).join('')}</select></div>` : ''}
+${isOlo(C) ? `<div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">From</span>${oloAlias() ? `<span style="font-size:13px">${esc(oloAlias().email)}${oloCc() ? ` · CC ${esc(oloCc())}` : ''}</span>` : '<span style="font-size:13px;color:#B3261E">Sign in with the 3olomngy Gmail in Settings before sending.</span>'}</div>` : fromList(C).length > 1 ? `<div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">From</span><select id="c-from" class="input tplsel" title="Which address the email is sent from"${C.sending ? ' disabled' : ''}>${fromList(C).map((a) => `<option value="${esc(a.email)}" ${(C.from || primaryFrom()) === a.email ? 'selected' : ''}>${esc(a.name ? a.name + ' · ' : '')}${esc(a.email)}</option>`).join('')}</select></div>` : ''}
 <div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">Template</span>${tplSel}${!C.followup && C.tpl === 'auto' ? `<span style="font-size:12px;color:#6B7477;white-space:nowrap">Editing: <b>${esc(TPL_NAME[k])}</b></span>` : ''}<button class="lnk" data-action="tplreset" title="Back to the standard text of this template">Reset</button></div>
 <div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">Subject</span><div id="c-subject" class="rte rte-line" style="flex:1" contenteditable="true" spellcheck="true">${C.pids.length > 1 ? C.subjMulti : subjFor(C, k)}</div></div>
 <div class="rte-wrap">${toolbar}<div id="c-body" class="rte" contenteditable="true" spellcheck="true">${bodyFor(C, k)}</div></div>
@@ -1253,13 +1258,14 @@ ${C.followup ? `<div>${ic('mail', 12)} Follow-up to people the team already emai
 const primaryFrom = () => ((S.sendas || []).find((a) => a.primary) || {}).email || '';
 // The 3olomngy address sends 3olomngy emails only, and stays out of the From list everywhere else.
 const isOlo = (C) => !!C && (C.pids || []).includes('olo');
-const oloFrom = () => String(S.settings.oloFrom || '').toLowerCase();
-const oloAlias = () => (oloFrom() ? (S.sendas || []).find((a) => a.email.toLowerCase() === oloFrom()) : null);
+// The 3olomngy Gmail is its own signed-in account (Settings), used for 3olomngy emails only.
+const oloFrom = () => String(S.olo?.email || '').toLowerCase();
+const oloAlias = () => (S.olo ? { email: S.olo.email, name: S.olo.name || '', primary: false } : null);
 const fromList = (C) => (S.sendas || []).filter((a) => (isOlo(C) ? a.email.toLowerCase() === oloFrom() : a.email.toLowerCase() !== oloFrom()));
-const fromObj = (C) => { if (isOlo(C)) { const o = oloAlias(); const cc = oloCc() ? { cc: oloCc() } : {}; return o && !o.primary ? { from: o.email, fromName: o.name || '', ...cc } : cc; } const a = fromList(C).find((z) => z.email === C.from); return a && !a.primary ? { from: a.email, fromName: a.name || '' } : {}; };
+const fromObj = (C) => { if (isOlo(C)) return { acct: 'olo', ...(oloCc() ? { cc: oloCc() } : {}) }; const a = fromList(C).find((z) => z.email === C.from); return a && !a.primary ? { from: a.email, fromName: a.name || '' } : {}; };
 const OLO_EMAIL_RE = /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/;
 const oloCc = () => { const v = String(S.settings.oloCc || '').trim(); return OLO_EMAIL_RE.test(v) ? v : ''; };
-function oloBlocked(C) { if (!isOlo(C) || oloAlias()) return false; toast('Pick the 3olomngy address in Settings first. Nothing was sent.', 6000); return true; }
+function oloBlocked(C) { if (!isOlo(C) || oloAlias()) return false; toast('Sign in with the 3olomngy Gmail in Settings first. Nothing was sent.', 6000); return true; }
 function rememberFrom(C) { const sendFrom = { ...(S.settings.sendFrom || {}), [`${C.pids[0]}|${C.aud}`]: C.from }; S.settings.sendFrom = sendFrom; W.setSettings({ sendFrom }); }
 // ---------- WhatsApp ----------
 // Each project with approved WhatsApp texts uses its own number, linked once by QR (project header or Settings).
@@ -1444,6 +1450,7 @@ function confirmElsewhere(C) {
 }
 async function scheduleAll() {
   if (oloBlocked(S.compose)) return;
+  if (isOlo(S.compose)) { toast('Scheduled sending is not ready for 3olomngy yet. Use Send now.', 6000); return; }
   const C = S.compose; readEditors();
   const whenEl = document.getElementById('c-when'); C.when = whenEl ? whenEl.value : C.when;
   const at = new Date(C.when);
@@ -1455,7 +1462,7 @@ async function scheduleAll() {
   try { S.tabs = await W.loadData(); IDX = null; } catch {}
   const day = localStamp(at).slice(0, 10), hm = `${pad2(at.getHours())}:${pad2(at.getMinutes())}`;
   const fresh = C.to.map((x) => contactsOf(x.p).find((y) => y.email.toLowerCase() === x.email.toLowerCase()) || x).slice(0, 40);
-  const ids = []; let skipped = 0; const plan = newPlan(C, at.getTime()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl;
+  const ids = []; let skipped = 0; const plan = newPlan(C, at.getTime()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl && !isOlo(C);
   for (const x of fresh) {
     if (!C.followup && x.status !== 'لسه متبعتلوش') { skipped++; continue; }
     try {
@@ -1492,7 +1499,7 @@ async function sendAll() {
   const today = new Date().toISOString().slice(0, 10);
   // Re-check the shared sheet right before sending, in case a teammate just emailed someone
   try { S.tabs = await W.loadData(); IDX = null; } catch {}
-  const plan = newPlan(C, Date.now()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl;
+  const plan = newPlan(C, Date.now()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl && !isOlo(C);
   const fresh = C.to.map((x) => contactsOf(x.p).find((y) => y.email.toLowerCase() === x.email.toLowerCase()) || x);
   const todo = fresh.filter((x) => C.followup || x.status === 'لسه متبعتلوش');
   const skipped = fresh.length - todo.length;
@@ -1599,15 +1606,10 @@ function projectDataCard() {
 }
 function oloCard() {
   const on = !!S.settings.showOlo; const st = S.settings;
-  if (on && S.sendas === undefined) W.sendAs().then((v) => { S.sendas = v || []; render(); }).catch(() => { S.sendas = []; });
-  const ready = !!oloAlias();
-  const status = !oloFrom() ? '' : ready ? `<span style="font-size:12.5px;color:#1F8F55">✓ Confirmed in Gmail. 3olomngy emails go from this address.</span>` : `<span style="font-size:12.5px;color:#B3261E;line-height:1.5">Not confirmed in Gmail yet. Press "Add in Gmail", add this address under "Send mail as", then type the code Gmail sends to it. Come back and press Check.</span>`;
-  return `<div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:20px"><div><div class="label">3olomngy Science Show</div><div style="margin-top:6px;font-size:13.5px;color:#4B5457;line-height:1.5">Shows the 3olomngy section on the home screen. Its emails go only from the address below, and that address stays hidden in every other project.</div></div>
+  return `<div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:20px"><div><div class="label">3olomngy Science Show</div><div style="margin-top:6px;font-size:13.5px;color:#4B5457;line-height:1.5">Shows the 3olomngy section on the home screen. Its emails go only from the 3olomngy Gmail you sign in with here, and its replies are checked there. That account is never used for other projects.</div></div>
 <button class="btn ${on ? 'btn-p' : 'btn-s'}" data-action="olotoggle">${on ? 'On' : 'Off'}</button></div>
-${on ? `<div style="display:flex;gap:10px;align-items:center"><span class="label" style="font-size:10px;width:72px">Send from</span><input id="olo-from" class="input" style="flex:1" placeholder="the 3olomngy Gmail address" value="${esc(st.oloFrom || '')}"></div>
-<div style="display:flex;gap:10px;align-items:center"><span class="label" style="font-size:10px;width:72px">CC</span><input id="olo-cc" class="input" style="flex:1" placeholder="optional: gets a copy of every 3olomngy email" value="${esc(st.oloCc || '')}"></div>
-${status}
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p" data-action="olosave">Save</button>${oloFrom() && !ready ? '<button class="btn btn-s" data-action="olomail">Add in Gmail</button>' : ''}<button class="btn btn-s" data-action="olorefresh">Check</button></div>` : ''}</div>`;
+${on ? `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid #EEF0F0;padding-top:12px">${S.olo ? `<span style="font-size:13.5px"><span style="color:#1F8F55">✓</span> Signed in as <b>${esc(S.olo.email)}</b></span><button class="btn btn-s" data-action="olosignout">Sign out</button>` : `<span style="font-size:13.5px;color:#4B5457">No 3olomngy Gmail yet.</span><button class="btn btn-p" data-action="olosignin">Sign in with the 3olomngy Gmail</button>`}</div>
+<div style="display:flex;gap:10px;align-items:center"><span class="label" style="font-size:10px;width:72px">CC</span><input id="olo-cc" class="input" style="flex:1" placeholder="optional: gets a copy of every 3olomngy email" value="${esc(st.oloCc || '')}"><button class="btn btn-s" data-action="olosave">Save</button></div>` : ''}</div>`;
 }
 function vSettings() {
   return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${S.user ? topbar('') : ''}
@@ -1811,9 +1813,9 @@ $app.addEventListener('click', async (e) => {
   if (a === 'waopen') { const p = PROJECTS.find((q) => q.id === (d.pid || S.pid)); if (!p) return; await W.waOpen({ pid: p.id, title: p.name }); if (!waReady(p.id)) toast(`On the ${p.name} phone: WhatsApp → Linked devices → Link a device, then scan the code. Then close the window; it keeps working in the background.`, 15000); [30, 60, 120].forEach((t) => setTimeout(() => waCheck(p), t * 1000)); }
   if (a === 'waunlink') { const p = PROJECTS.find((q) => q.id === d.pid); if (!p || !confirm(`Unlink WhatsApp for ${p.name} on this computer?`)) return; await W.waUnlink({ pid: p.id }); S.wa = { ...(S.wa || {}), [p.id]: 'qr' }; render(); toast('Unlinked on this computer.'); }
   if (a === 'olotoggle') { await W.setSettings({ showOlo: !S.settings.showOlo }); S.settings = await W.getSettings(); render(); toast(S.settings.showOlo ? '3olomngy is on. Its section is on the home screen.' : '3olomngy is hidden.'); }
-  if (a === 'olosave') { const f = (document.getElementById('olo-from')?.value || '').trim(); const cc = (document.getElementById('olo-cc')?.value || '').trim(); if (f && !OLO_EMAIL_RE.test(f)) { toast('The send-from address looks wrong.'); return; } if (cc && !OLO_EMAIL_RE.test(cc)) { toast('The CC address looks wrong.'); return; } await W.setSettings({ oloFrom: f, oloCc: cc }); S.settings = await W.getSettings(); try { S.sendas = (await W.sendAs()) || []; } catch {} render(); toast(oloAlias() ? 'Saved. The address is confirmed in Gmail.' : f ? 'Saved. Now confirm the address in Gmail.' : 'Saved.'); }
-  if (a === 'olomail') W.openExternal('https://mail.google.com/mail/u/0/#settings/accounts');
-  if (a === 'olorefresh') { try { S.sendas = (await W.sendAs()) || []; } catch {} render(); }
+  if (a === 'olosave') { const cc = (document.getElementById('olo-cc')?.value || '').trim(); if (cc && !OLO_EMAIL_RE.test(cc)) { toast('The CC address looks wrong.'); return; } await W.setSettings({ oloCc: cc }); S.settings = await W.getSettings(); render(); toast(cc ? `Every 3olomngy email will copy ${cc}.` : 'No CC on 3olomngy emails.'); }
+  if (a === 'olosignin') { toast('Finish signing in with the 3olomngy Gmail in your browser…', 8000); try { S.olo = await W.oloSignIn(); render(); toast(`3olomngy emails will go from ${S.olo.email}.`); } catch (e) { toast(e.message, 7000); } }
+  if (a === 'olosignout') { await W.oloSignOut(); S.olo = null; render(); toast('The 3olomngy Gmail is signed out. 3olomngy emails stop until you sign in again.'); }
   if (a === 'waauto') { await W.setSettings({ waAuto: !S.settings.waAuto }); S.settings = await W.getSettings(); render(); toast(S.settings.waAuto ? 'WhatsApp follow-ups on. They go out while Wasel is open.' : 'WhatsApp follow-ups off.'); if (S.settings.waAuto) waAuto(); }
   if (a === 'wasend') {
     const p = PROJECTS.find((q) => q.id === S.pid); if (!WA_TPL[p.id]) return;
@@ -1882,6 +1884,7 @@ setTimeout(() => { S.splash = false; render(); }, 3800);
 (async function start() {
   try { S.settings = await W.getSettings(); S.settingsLoaded = true; } catch {}
   try { S.user = await W.session(); } catch { S.user = null; }
+  try { S.olo = await W.oloSession(); } catch {}
   if (S.user) { S.settings = await W.getSettings(); S.view = 'country'; render(); await sync(true); setInterval(() => sync(true), 3 * 60 * 1000); checkUnfinished(); }
   else render();
   setTimeout(waAuto, 90 * 1000); setInterval(waAuto, 10 * 60 * 1000);

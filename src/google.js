@@ -33,7 +33,8 @@ function signOut() { tokens = null; try { fs.unlinkSync(tokenFile()); } catch {}
 
 const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-function signIn() {
+// The browser sign-in itself (loopback + PKCE). Returns Google's token answer.
+function authorize(hint) {
   return new Promise((resolve, reject) => {
     const verifier = b64url(crypto.randomBytes(32));
     const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
@@ -56,13 +57,7 @@ function signIn() {
         });
         const t = await r.json();
         if (!r.ok) throw new Error(t.error_description || t.error || 'Token error');
-        tokens = { ...t, expires_at: Date.now() + (t.expires_in - 60) * 1000 };
-        const me = await profile();
-        const domain = (me.email || '').split('@')[1];
-        if (!ALLOWED_DOMAINS.includes(domain)) { signOut(); throw new Error('Please use your GIE account (@gie.xyz or @gie.ae).'); }
-        tokens.email = me.email; tokens.name = me.name; tokens.picture = me.picture;
-        save();
-        resolve(me);
+        resolve({ ...t, expires_at: Date.now() + (t.expires_in - 60) * 1000 });
       } catch (e) { reject(e); }
     });
     let port;
@@ -73,15 +68,45 @@ function signIn() {
         code_challenge: challenge, code_challenge_method: 'S256',
         redirect_uri: `http://127.0.0.1:${port}/callback`,
         // No "hd" here: it allows only one domain, and Wasel accepts gie.xyz, gie.ae and dsqr.xyz (checked after sign-in).
-        access_type: 'offline', prompt: 'consent',
+        access_type: 'offline', prompt: hint === 'olo' ? 'select_account consent' : 'consent',
       });
       shell.openExternal(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
     });
     setTimeout(() => { try { server.close(); } catch {} reject(new Error('Sign-in timed out')); }, 5 * 60 * 1000);
   });
 }
+async function signIn() {
+  tokens = await authorize();
+  const me = await profile();
+  const domain = (me.email || '').split('@')[1];
+  if (!ALLOWED_DOMAINS.includes(domain)) { signOut(); throw new Error('Please use your GIE account (@gie.xyz or @gie.ae).'); }
+  tokens.email = me.email; tokens.name = me.name; tokens.picture = me.picture;
+  save();
+  return me;
+}
 
-async function accessToken() {
+// ---- The 3olomngy Gmail: a second, separate account used only for 3olomngy emails ----
+let olo = null;
+const oloFile = () => path.join(app.getPath('userData'), 'olo.bin');
+function oloSave() { const raw = JSON.stringify(olo); fs.writeFileSync(oloFile(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(raw) : Buffer.from(raw)); }
+function oloLoad() { try { const d = fs.readFileSync(oloFile()); olo = JSON.parse(safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(d) : d.toString()); } catch { olo = null; } return olo; }
+function oloSignOut() { olo = null; try { fs.unlinkSync(oloFile()); } catch {} }
+function oloSession() { if (!olo) oloLoad(); return olo ? { email: olo.email, name: olo.name } : null; }
+async function oloSignIn() {
+  const t = await authorize('olo');
+  const r = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${t.access_token}` } });
+  const me = await r.json().catch(() => ({}));
+  if (!r.ok || !me.email) throw new Error('Could not read the 3olomngy account. Try again.');
+  if (!tokens) load();
+  if (tokens && String(tokens.email).toLowerCase() === String(me.email).toLowerCase()) throw new Error('That is your main account. Sign in with the 3olomngy Gmail instead.');
+  if (!t.refresh_token) throw new Error('Google did not give Wasel lasting access. Try again and allow every box.');
+  olo = { ...t, email: me.email, name: me.name || '' };
+  oloSave();
+  return { email: me.email, name: me.name || '' };
+}
+
+async function accessToken(acct) {
+  if (acct === 'olo') return oloToken();
   if (!tokens) load();
   if (!tokens) throw new Error('NOT_SIGNED_IN');
   if (Date.now() < tokens.expires_at) return tokens.access_token;
@@ -99,8 +124,19 @@ async function accessToken() {
   return tokens.access_token;
 }
 
-async function api(url, opts = {}) {
-  const token = await accessToken();
+async function oloToken() {
+  if (!olo) oloLoad();
+  if (!olo) throw new Error('OLO_NOT_SIGNED_IN');
+  if (Date.now() < olo.expires_at) return olo.access_token;
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id, client_secret, refresh_token: olo.refresh_token, grant_type: 'refresh_token' }) });
+  const t = await r.json();
+  if (!r.ok) { oloSignOut(); throw new Error('OLO_NOT_SIGNED_IN'); }
+  olo.access_token = t.access_token; olo.expires_at = Date.now() + (t.expires_in - 60) * 1000; oloSave();
+  return olo.access_token;
+}
+
+async function api(url, opts = {}, acct) {
+  const token = await accessToken(acct);
   const r = await fetch(url, { ...opts, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(opts.headers || {}) } });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error?.message || `Google error ${r.status}`);
@@ -168,13 +204,12 @@ function buildRaw({ to, cc, subject, html, attachment, attachment2, attachment3,
   return b64url(Buffer.from(mime.join('\r\n')));
 }
 async function sendEmail(msg) {
-  return api('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', body: JSON.stringify({ raw: buildRaw(msg) }) });
+  return api('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', body: JSON.stringify({ raw: buildRaw(msg) }) }, msg.acct);
 }
 // Scheduled emails wait as Gmail drafts; the scheduler sends them at the chosen time.
 async function createDraft(msg) {
-  if (!tokens) load();
-  if (!String(tokens && tokens.scope || '').includes('gmail.compose')) throw new Error('SIGN_IN_AGAIN');
-  const r = await api('https://gmail.googleapis.com/gmail/v1/users/me/drafts', { method: 'POST', body: JSON.stringify({ message: { raw: buildRaw(msg), ...(msg.threadId ? { threadId: msg.threadId } : {}) } }) });
+  if (msg.acct !== 'olo') { if (!tokens) load(); if (!String(tokens && tokens.scope || '').includes('gmail.compose')) throw new Error('SIGN_IN_AGAIN'); }
+  const r = await api('https://gmail.googleapis.com/gmail/v1/users/me/drafts', { method: 'POST', body: JSON.stringify({ message: { raw: buildRaw(msg), ...(msg.threadId ? { threadId: msg.threadId } : {}) } }) }, msg.acct);
   return r.id;
 }
 // The signature the person set in Gmail (primary send-as address).
@@ -194,14 +229,14 @@ async function sendAsList() {
 // Replies from a list of addresses in the last 60 days: [{ email, date, subject, snippet, auto }]
 // 0.1.34: only real replies count. A message counts when it is in a thread where I sent this person an email,
 // and I'm in its To line (a mail where I'm only in CC is someone writing to someone else).
-async function repliesFrom(addresses) {
+async function repliesFrom(addresses, acct) {
   const out = [];
-  const mine = new Set([(session()?.email || '').toLowerCase()]);
-  try { for (const a of await sendAsList()) mine.add(a.email.toLowerCase()); } catch {}
+  const mine = new Set([((acct === 'olo' ? oloSession() : session())?.email || '').toLowerCase()]);
+  if (acct !== 'olo') { try { for (const a of await sendAsList()) mine.add(a.email.toLowerCase()); } catch {} }
   const threads = new Map();
   const sentTo = async (tid, addr) => {
     if (!threads.has(tid)) {
-      const t = await api(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${tid}?format=metadata&metadataHeaders=To&metadataHeaders=Cc`).catch(() => ({ messages: [] }));
+      const t = await api(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${tid}?format=metadata&metadataHeaders=To&metadataHeaders=Cc`, {}, acct).catch(() => ({ messages: [] }));
       threads.set(tid, (t.messages || []).filter((x) => (x.labelIds || []).includes('SENT')).map((x) => (x.payload?.headers || []).filter((hh) => /^(to|cc)$/i.test(hh.name)).map((hh) => hh.value).join(',').toLowerCase()));
     }
     return threads.get(tid).some((to) => to.includes(addr));
@@ -210,9 +245,9 @@ async function repliesFrom(addresses) {
   for (let i = 0; i < addresses.length; i += 20) {
     const chunk = addresses.slice(i, i + 20);
     const q = `newer_than:60d -in:sent (${chunk.map((a) => `from:${a}`).join(' OR ')})`;
-    const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&includeSpamTrash=true&q=${encodeURIComponent(q)}`);
+    const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&includeSpamTrash=true&q=${encodeURIComponent(q)}`, {}, acct);
     for (const m of r.messages || []) {
-      const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Auto-Submitted&metadataHeaders=X-Autoreply&metadataHeaders=X-Autorespond`);
+      const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Auto-Submitted&metadataHeaders=X-Autoreply&metadataHeaders=X-Autorespond`, {}, acct);
       const h = (n) => (msg.payload.headers.find((x) => x.name.toLowerCase() === n.toLowerCase())?.value || '');
       if ((msg.labelIds || []).includes('TRASH')) continue;
       const spam = (msg.labelIds || []).includes('SPAM');
@@ -231,15 +266,15 @@ async function repliesFrom(addresses) {
 }
 
 // Find bounce notices (mailer-daemon) in the last 90 days that mention any of these addresses.
-async function bouncesFor(addresses) {
+async function bouncesFor(addresses, acct) {
   const want = addresses.map((a) => a.toLowerCase());
   const found = {};
   let pageToken = '';
   for (let page = 0; page < 5; page++) {
     const q = 'newer_than:90d from:(mailer-daemon OR postmaster)';
-    const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&includeSpamTrash=true&q=${encodeURIComponent(q)}${pageToken ? '&pageToken=' + pageToken : ''}`);
+    const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&includeSpamTrash=true&q=${encodeURIComponent(q)}${pageToken ? '&pageToken=' + pageToken : ''}`, {}, acct);
     for (const m of r.messages || []) {
-      const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=X-Failed-Recipients&metadataHeaders=Subject`);
+      const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=X-Failed-Recipients&metadataHeaders=Subject`, {}, acct);
       const text = ((msg.snippet || '') + ' ' + (msg.payload.headers || []).map((h) => h.value).join(' ')).toLowerCase();
       want.forEach((a) => { if (text.includes(a)) found[a] = true; });
     }
@@ -249,4 +284,4 @@ async function bouncesFor(addresses) {
   return Object.keys(found);
 }
 
-module.exports = { createDraft, sendAsList, signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor };
+module.exports = { createDraft, sendAsList, signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor, oloSignIn, oloSignOut, oloSession };

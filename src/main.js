@@ -152,6 +152,9 @@ const handle = (name, fn) => ipcMain.handle(name, async (_e, ...args) => {
 handle('auth:session', () => google.session());
 handle('auth:signIn', () => google.signIn());
 handle('auth:signOut', () => google.signOut());
+handle('olo:session', () => google.oloSession());
+handle('olo:signIn', () => google.oloSignIn());
+handle('olo:signOut', () => google.oloSignOut());
 handle('settings:get', () => ({ ...settings(), sentToday: sentToday(), dailyLimit: DAILY_LIMIT, version: app.getVersion() }));
 handle('settings:set', (patch) => { const s = { ...readSettings(), ...patch }; writeSettings(s); return s; });
 handle('data:load', async () => {
@@ -170,9 +173,9 @@ handle('data:export', async ({ tab, side, name }) => {
   return { saved: true, count: Math.max(0, rows.length - 1), file: path.basename(r.filePath) };
 });
 handle('data:setStatus', ({ tab, row, email, status, note }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note }));
-handle('mail:send', async ({ to, cc, subject, html, attachment, attachment2, attachment3, from, fromName }) => {
+handle('mail:send', async ({ to, cc, subject, html, attachment, attachment2, attachment3, from, fromName, acct }) => {
   if (sentToday() >= DAILY_LIMIT) throw new Error(`Daily limit reached (${DAILY_LIMIT}). This protects the gie.xyz domain from spam filters.`);
-  const r = await google.sendEmail({ to, cc, subject, html, attachment, attachment2, attachment3, from, fromName, inline: inlineLogos(html) });
+  const r = await google.sendEmail({ to, cc, subject, html, attachment, attachment2, attachment3, from, fromName, acct: acct === 'olo' ? 'olo' : undefined, inline: inlineLogos(html) });
   addSent(1);
   return r;
 });
@@ -183,12 +186,12 @@ handle('batch:save', (b) => { const old = readBatch() || {}; for (const k of ['s
 handle('batch:clear', () => { try { fs.unlinkSync(batchFile()); } catch {} return true; });
 handle('batch:progress', (p) => { sending = p && p.running ? { done: p.done, total: p.total } : null; trayMenu(); return true; });
 handle('batch:notify', ({ title, body }) => { try { new Notification({ title: String(title), body: String(body) }).show(); } catch {} return true; });
-handle('open:url', (url) => { if (/^https:\/\/script\.google\.com\//.test(url) || url === 'https://mail.google.com/mail/u/0/#settings/accounts') shell.openExternal(url); });
+handle('open:url', (url) => { if (/^https:\/\/script\.google\.com\//.test(url)) shell.openExternal(url); });
 handle('mail:draft', (msg) => google.createDraft({ ...msg, inline: inlineLogos(msg.html) }));
 handle('mail:signature', () => google.signature());
 handle('mail:sendas', () => google.sendAsList());
-handle('mail:replies', (addresses) => google.repliesFrom(addresses));
-handle('mail:bounces', (addresses) => google.bouncesFor(addresses));
+handle('mail:replies', (addresses, acct) => google.repliesFrom(addresses, acct === 'olo' ? 'olo' : undefined));
+handle('mail:bounces', (addresses, acct) => google.bouncesFor(addresses, acct === 'olo' ? 'olo' : undefined));
 handle('wa:status', ({ pid, title }) => wa.status(pid, title));
 handle('wa:open', ({ pid, title }) => wa.open(pid, title));
 handle('wa:unlink', ({ pid }) => wa.unlink(pid));
