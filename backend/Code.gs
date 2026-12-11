@@ -11,8 +11,9 @@ var OWNER = 'ahmed.emad@gie.xyz';
 var NOT_SENT = 'لسه متبعتلوش';
 // The 3olomngy Gmail may use Wasel too (this one address, not all of Gmail), and sees and changes only its own tab.
 var OLO_EMAIL = 'essam3olomngy@gmail.com';
-// Client id of the separate 3olomngy Google sign-in project (oauth-olo.json). Empty until it exists.
-var OLO_CLIENT_ID = '';
+// Olomngy's own Google sign-in client (separate project). Matched by its project number so a misread letter can't break it.
+var OLO_CLIENT_ID = '191238506864-sj8q2e4u7bi83a1apmko70r107lg4r79.apps.googleusercontent.com';
+var OLO_CLIENT_PREFIX = '191238506864-';
 var OLO_TAB = 'علومنجي';
 function isOlo_(user) { return String(user).toLowerCase() === OLO_EMAIL; }
 
@@ -37,7 +38,7 @@ function verify_(idToken) {
   if (res.getResponseCode() !== 200) throw new Error('NOT_SIGNED_IN');
   var t = JSON.parse(res.getContentText());
   var domain = String(t.email || '').split('@')[1];
-  if ((t.aud !== CLIENT_ID && !(OLO_CLIENT_ID && t.aud === OLO_CLIENT_ID && isOlo_(t.email))) || String(t.email_verified) !== 'true' || (ALLOWED_DOMAINS.indexOf(domain) < 0 && !isOlo_(t.email))) throw new Error('Access denied');
+  if ((t.aud !== CLIENT_ID && !((t.aud === OLO_CLIENT_ID || (String(t.aud).indexOf(OLO_CLIENT_PREFIX) === 0 && /\.apps\.googleusercontent\.com$/.test(String(t.aud)))) && isOlo_(t.email))) || String(t.email_verified) !== 'true' || (ALLOWED_DOMAINS.indexOf(domain) < 0 && !isOlo_(t.email))) throw new Error('Access denied');
   return t.email;
 }
 
