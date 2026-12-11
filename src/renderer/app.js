@@ -177,7 +177,7 @@ function vLoading() {
 }
 function footer() {
   return `<footer style="height:30px;flex-shrink:0;background:#151B1D;color:#9AA3A6;display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-size:11.5px" class="mono">
-<span style="display:flex;align-items:center;gap:10px"><span class="led ${S.loading ? 'busy' : ''}" style="width:6px;height:6px"></span>${S.loading ? 'SYNCING' : 'ONLINE'} · ${fmtNum(S.tabs ? all().length : 0)} CONTACTS · SENT TODAY ${S.settings.sentToday || 0}/${S.settings.dailyLimit || 40}</span>
+<span style="display:flex;align-items:center;gap:10px"><span class="led ${S.loading ? 'busy' : ''}" style="width:6px;height:6px"></span>${S.loading ? 'SYNCING' : 'ONLINE'} · ${fmtNum(S.tabs ? all().length : 0)} CONTACTS · SENT TODAY ${S.settings.sentToday || 0}/${S.settings.dailyLimit || 40}${S.bg && S.bg.running ? ` · <span id="bgcount" style="color:#2FA36B;font-weight:700">SENDING ${S.bg.done}/${S.bg.total}</span>` : ''}</span>
 <span>WASEL GIE v${esc(S.settings.version || '')} · ${CREDIT.toUpperCase()}</span></footer>`;
 }
 // One look for every project mark: a white tile, the official logo (or the name), a strip in the project's colour.
@@ -1161,7 +1161,7 @@ ${!C.followup && C.auto ? `<div class="optrow" style="cursor:default"><span><b>F
   return `<div class="overlay" style="padding-top:24px"><div class="card compose" style="width:1180px;max-height:calc(100vh - 54px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.25)">
 <div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid #EEF0F0;gap:16px">
 <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0"><span class="sg" style="font-size:18px;font-weight:700;white-space:nowrap">${C.followup ? 'Follow up with' : 'Send to'} ${C.to.length} ${C.to.length === 1 ? 'person' : 'people'}</span><span class="dlim ${left < C.to.length ? 'low' : ''}" title="Emails sent today from your account, out of the daily limit">Daily limit ${S.settings.sentToday || 0}/${S.settings.dailyLimit || 40}</span>${projChips}${C.followup ? '' : `<span style="position:relative"><button class="addp" data-action="addproj">+ Add project</button>${addMenu}</span>`}</div>
-<button class="btn btn-s" data-action="closecompose" ${C.sending ? 'disabled' : ''}>Close</button></div>
+${C.sending ? `<button class="btn btn-s" data-action="bgclose" title="Close this screen. Sending goes on in the background.">Done</button>` : `<button class="btn btn-s" data-action="closecompose">Close</button>`}</div>
 <div style="display:grid;grid-template-columns:1.05fr 1fr;flex:1;min-height:0">
 <div class="scroll" style="padding:14px 20px;display:flex;flex-direction:column;gap:10px;border-right:1px solid #EEF0F0">
 ${warn}
@@ -1183,7 +1183,7 @@ ${C.followup ? `<div>${ic('mail', 12)} Follow-up to people the team already emai
 <div style="color:#6B7477">Each person gets their own email, one by one, from your Gmail.</div></div>
 </div></div>
 <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #EEF0F0;position:relative"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : `${C.card !== false ? 'Numbers card on' : 'Numbers card off'} · ${C.followup ? '' : `Why you ${C.why ? `on (${C.to.filter((y) => hasReason(C, y)).length}/${C.to.length} reasons)` : 'off'} · `}${C.attachment ? '1 attachment' : 'No attachment'}${!C.followup && C.auto ? ` · Auto follow-up in ${C.fuDays}d${C.reDays ? ' + reminder' : ''}` : ''}`}</span>
-<div style="display:flex;gap:8px;align-items:center">${C.scheduling ? `<input id="c-when" type="datetime-local" class="input" style="height:38px;width:220px" value="${esc(C.when || defaultWhen())}" min="${esc(localNow())}"><button class="btn btn-s" data-action="schedcancel">Cancel</button><button class="btn btn-p" data-action="schedule" ${C.sending ? 'disabled' : ''}>${ic('clock', 15, '#fff')}Schedule ${Math.min(C.to.length, 40)}</button>` : `<span style="position:relative"><button class="btn btn-s" data-action="opts" ${C.sending ? 'disabled' : ''}>⚙ Options ▾</button>${options}</span><button class="btn btn-p" data-action="send" ${C.sending || left <= 0 ? 'disabled' : ''}>${ic('send', 15, '#fff')}Send ${Math.min(C.to.length, Math.max(left, 0))} email${C.to.length > 1 ? 's' : ''}</button>`}</div></div>
+<div style="display:flex;gap:8px;align-items:center">${C.scheduling ? `<input id="c-when" type="datetime-local" class="input" style="height:38px;width:220px" value="${esc(C.when || defaultWhen())}" min="${esc(localNow())}"><button class="btn btn-s" data-action="schedcancel">Cancel</button><button class="btn btn-p" data-action="schedule" ${C.sending ? 'disabled' : ''}>${ic('clock', 15, '#fff')}Schedule ${Math.min(C.to.length, 40)}</button>` : `<span style="position:relative"><button class="btn btn-s" data-action="opts" ${C.sending ? 'disabled' : ''}>⚙ Options ▾</button>${options}</span><button class="btn btn-p" data-action="send" ${C.sending || left <= 0 || (S.bg && S.bg.running) ? 'disabled' : ''} ${S.bg && S.bg.running && !C.sending ? `title="Another send is running (${S.bg.done}/${S.bg.total})"` : ''}>${ic('send', 15, '#fff')}Send ${Math.min(C.to.length, Math.max(left, 0))} email${C.to.length > 1 ? 's' : ''}</button>`}</div></div>
 </div></div>`;
 }
 // ---------- send-from address ----------
@@ -1405,7 +1405,13 @@ async function scheduleAll() {
   S.compose = null; S.sel.clear();
   await sync(true);
 }
+// 0.1.34: a send runs in the background. "Done" closes this screen and sending goes on;
+// the count shows at the bottom and next to the clock. One send at a time.
+// Each step is logged on this computer, so a send that stops halfway can be reported and finished.
+const isLimitErr = (m) => /Daily limit|SIGN_IN_AGAIN|sign in again|invalid_grant/i.test(String(m));
+function bgProgress() { const b = S.bg; W.batchProgress(b && b.running ? { running: true, done: b.done, total: b.total } : { running: false }).catch(() => {}); }
 async function sendAll() {
+  if (S.bg && S.bg.running) return toast(`Another send is still running (${S.bg.done}/${S.bg.total}). Wait for it to finish.`, 5000);
   const C = S.compose; readEditors();
   if (!confirmElsewhere(C)) return;
   saveTemplates(C);
@@ -1413,29 +1419,85 @@ async function sendAll() {
   const today = new Date().toISOString().slice(0, 10);
   // Re-check the shared sheet right before sending, in case a teammate just emailed someone
   try { S.tabs = await W.loadData(); IDX = null; } catch {}
-  let skipped = 0; const plan = newPlan(C, Date.now()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl;
+  const plan = newPlan(C, Date.now()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl;
   const fresh = C.to.map((x) => contactsOf(x.p).find((y) => y.email.toLowerCase() === x.email.toLowerCase()) || x);
-  for (const x of fresh) {
-    if (!C.followup && x.status !== 'لسه متبعتلوش') { skipped++; continue; }
+  const todo = fresh.filter((x) => C.followup || x.status === 'لسه متبعتلوش');
+  const skipped = fresh.length - todo.length;
+  const bg = S.bg = { running: true, total: todo.length, done: 0, failed: [], noSheet: [] };
+  const log = { startedAt: Date.now(), followup: !!C.followup, pids: C.pids, fromPid: (todo[0] || fresh[0] || C.to[0])?.p?.id, by: S.user?.email, people: todo.map((x) => ({ email: x.email, name: x.name || x.org, state: 'pending' })) };
+  try { await W.batchSave(log); } catch {}
+  bgProgress(); bgTick(C);
+  let streak = 0;
+  for (const [i, x] of todo.entries()) {
+    const row = log.people[i];
     try {
       const e = emailFor(C, x, false);
       await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true))), attachment: C.attachment, attachment2: C.legacy, ...fromObj(C) });
-      const planned = useAuto ? await planAutoFor(C, plan, x, e.pids) : '';
-      for (const pid of e.pids) {
-        const y = findRow(pid, x.email);
-        if (y) await setRow({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}${planned}` });
-      }
-      C.done++; render();
-      await new Promise((r) => setTimeout(r, 4000 + Math.random() * 4000));
-    } catch (e) { toast(e.message, 6000); break; }
+      row.state = 'sent'; row.t = Date.now(); log.lastAt = row.t; bg.done++; C.done = bg.done; streak = 0;
+      try {
+        const planned = useAuto ? await planAutoFor(C, plan, x, e.pids) : '';
+        for (const pid of e.pids) {
+          const y = findRow(pid, x.email);
+          if (y) await setRow({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}${planned}` });
+        }
+      } catch (err) { bg.noSheet.push(x.name || x.org); row.sheetErr = err.message; }
+    } catch (err) {
+      row.state = 'failed'; row.err = err.message; bg.failed.push({ name: x.name || x.org, email: x.email, err: err.message });
+      // Stop when nothing more can go out today, or three in a row fail (usually the connection).
+      if (isLimitErr(err.message) || ++streak >= 3) { log.stop = err.message; try { await W.batchSave(log); } catch {} break; }
+    }
+    try { await W.batchSave(log); } catch {}
+    bgProgress(); bgTick(C);
+    if (i < todo.length - 1) await new Promise((r) => setTimeout(r, 4000 + Math.random() * 4000));
   }
-  S.settings = await W.getSettings();
+  bg.running = false; bgProgress();
+  try { S.settings = await W.getSettings(); } catch {}
   const opened = openPlan(plan, [], 0);
-  toast(`Sent ${C.done} email${C.done === 1 ? '' : 's'}.${opened ? ` An automatic follow-up is set for ${fmtDate(new Date(plan.fuAt))}: confirm once in the browser tab that opened.` : ''}${plan.err ? ' The automatic follow-up could not be set up: sign in again once and send the next batch.' : ''}${skipped ? ` ${skipped} skipped: a teammate already emailed them.` : ''}`, 9000);
-  S.compose = null; S.sel.clear();
+  const left = log.people.filter((r) => r.state === 'pending');
+  // Done: one notice with what was sent, what failed and who is left, until it is closed.
+  S.bgDone = { sent: bg.done, total: bg.total, failed: bg.failed, noSheet: bg.noSheet, left: left.map((r) => ({ name: r.name, email: r.email })), stop: log.stop || '', pids: log.pids, fromPid: log.fromPid, followup: log.followup, skipped,
+    extra: `${opened ? ` An automatic follow-up is set for ${fmtDate(new Date(plan.fuAt))}: confirm once in the browser tab that opened.` : ''}${plan.err ? ' The automatic follow-up could not be set up: sign in again once and send the next batch.' : ''}` };
+  try { await W.batchClear(); } catch {}
+  W.notify({ title: 'Wasel: Done', body: `Sent ${bg.done} of ${bg.total}.${bg.failed.length ? ` ${bg.failed.length} failed.` : ''}${left.length ? ` ${left.length} not sent yet.` : ''}` }).catch(() => {});
+  if (S.compose === C) { S.compose = null; S.sel.clear(); }
+  S.bg = null;
   await sync(true);
 }
+// Only the send screen is redrawn while it is open; otherwise just the count at the bottom changes,
+// so whatever the person is typing elsewhere is left alone.
+function bgTick(C) {
+  if (S.compose === C) return render();
+  const el = document.getElementById('bgcount');
+  if (el) el.textContent = `SENDING ${S.bg.done}/${S.bg.total}`; else if (!S.compose) render();
+}
+// "Done" on the send screen: the screen closes and sending goes on.
+function bgClose() { S.compose = null; S.sel.clear(); render(); toast('Sending goes on in the background. The count is at the bottom of the window.', 5000); }
 
+// The notice when a send ends, and the report of a send that stopped while Wasel was closed.
+function nameList(l, max = 12) { return l.slice(0, max).map((r) => `<li>${esc(r.name || r.email)}${r.err ? ` <span style="color:#A33">· ${esc(r.err)}</span>` : ''}</li>`).join('') + (l.length > max ? `<li>and ${l.length - max} more</li>` : ''); }
+function vBgDone() {
+  const d = S.bgDone; const left = d.left.length;
+  const why = d.report ? d.why : d.stop ? `It stopped: ${d.stop}` : '';
+  return `<div class="overlay pop"><div class="card" style="width:520px;max-width:92vw;padding:22px 24px;display:flex;flex-direction:column;gap:12px">
+<div class="sg" style="font-size:18px;font-weight:700">${d.report ? 'Your last send did not finish' : 'Done'}</div>
+<div style="font-size:14px;line-height:1.55">Sent <b>${d.sent} of ${d.total}</b>.${d.failed.length ? ` <b>${d.failed.length}</b> failed.` : ''}${left ? ` <b>${left}</b> not sent yet.` : ''}${d.skipped ? ` ${d.skipped} skipped: a teammate already emailed them.` : ''}${d.lastAt ? ` Last email went out ${fmtDate(new Date(d.lastAt))}, ${new Date(d.lastAt).toTimeString().slice(0, 5)}.` : ''}${d.extra || ''}</div>
+${why ? `<div style="font-size:13px;color:#7A4B00;background:#FFF7E6;border-radius:8px;padding:8px 12px">${esc(why)}</div>` : ''}
+${d.noSheet && d.noSheet.length ? `<div style="font-size:13px;color:#A33">${d.noSheet.length} ${d.noSheet.length === 1 ? 'was' : 'were'} sent but not written to the sheet: ${esc(d.noSheet.join(', '))}. Mark them as Sent so nobody emails them twice.</div>` : ''}
+${d.failed.length ? `<div><div class="label" style="font-size:10px">Failed</div><ul style="margin:4px 0 0 18px;font-size:13px">${nameList(d.failed)}</ul></div>` : ''}
+${left ? `<div><div class="label" style="font-size:10px">Not sent yet</div><ul style="margin:4px 0 0 18px;font-size:13px">${nameList(d.left)}</ul></div>` : ''}
+<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px"><button class="btn btn-s" data-action="bgdoneok">OK</button>${left || d.failed.length ? `<button class="btn btn-p" data-action="bgrest">Send the rest (${left + d.failed.length})</button>` : ''}</div></div></div>`;
+}
+async function checkUnfinished() {
+  let log = null; try { log = await W.batchGet(); } catch {}
+  if (!log || log.endedAt || !log.people) return;
+  const sent = log.people.filter((r) => r.state === 'sent');
+  const failed = log.people.filter((r) => r.state === 'failed');
+  const left = log.people.filter((r) => r.state === 'pending');
+  const why = log.stop ? `It stopped: ${log.stop}` : log.sleptAt ? 'The computer went to sleep while sending.' : log.shutdownAt ? 'The computer was shut down while sending.' : log.quitAt ? 'Wasel was closed while sending.' : 'Wasel was closed or the computer went to sleep while sending.';
+  S.bgDone = { report: true, why, sent: sent.length, total: log.people.length, failed: failed.map((r) => ({ name: r.name, email: r.email, err: r.err })), left: left.map((r) => ({ name: r.name, email: r.email })), lastAt: log.lastAt, pids: log.pids, fromPid: log.fromPid, followup: log.followup };
+  try { await W.batchClear(); } catch {}
+  render();
+}
 // ---------- settings ----------
 // 0.1.34: project data (owner only): Excel export and "Reset to Not sent" for a new edition.
 // The backend checks the owner too; this card only hides the buttons from everyone else.
@@ -1539,6 +1601,7 @@ function render() {
   else html = ({ country: vCountry, projects: vProjects, project: vProject, dashboard: vDashboard, settings: vSettings, list: vList }[S.view] || vCountry)();
   if (S.user && !S.splash && S.settings.welcomed) html += footer();
   if (S.compose) html += vCompose();
+  else if (S.bgDone) html += vBgDone();
   else if (S.fitPop) html += vFitPop();
   else if (S.warmPop) html += vWarmPop();
   const viewKey = (S.splash ? 's' : '') + (S.user ? S.view + ':' + (S.pid || '') + ':' + S.ptab + ':' + (S.view === 'list' ? S.list : '') : 'login') + (S.loading && !S.tabs ? ':load' : '');
@@ -1649,7 +1712,7 @@ $app.addEventListener('click', async (e) => {
   }
   if (a === 'signout') { await W.signOut(); S.user = null; S.tabs = null; render(); }
   if (a === 'sync') sync();
-  if (a === 'install') { toast('Installing… Wasel will open again in a few seconds.', 10000); W.installUpdate(); }
+  if (a === 'install') { const ok = await W.installUpdate(); if (ok !== false) toast('Installing… Wasel will open again in a few seconds.', 10000); }
   if (a === 'beta') { await W.setSettings({ beta: !S.settings.beta }); S.settings = await W.getSettings(); render(); W.checkUpdate(); toast(S.settings.beta ? 'Beta on: you will get test versions first.' : 'Beta off: stable versions only.'); }
   if (a === 'onlynew') { S.onlyNew = !S.onlyNew; render(); }
   if (a === 'byfit') { S.byFit = !S.byFit; render(); }
@@ -1676,6 +1739,9 @@ $app.addEventListener('click', async (e) => {
   if (a === 'exportres') { const p = PROJECTS.find((q) => q.id === S.pid); if (p) exportResults(p); return; }
   if (a === 'followupall') { const p = PROJECTS.find((q) => q.id === S.pid); openCompose(contactsOf(p).filter((x) => !x.bounced && followUpDue(x)).map((x) => x.email), null, true); }
   if (a === 'closecompose') { S.compose = null; render(); }
+  if (a === 'bgclose') bgClose();
+  if (a === 'bgdoneok') { S.bgDone = null; render(); }
+  if (a === 'bgrest') { const d = S.bgDone; S.bgDone = null; render(); if (S.bg && S.bg.running) return toast('Another send is still running. Wait for it to finish.', 5000); openCompose([...d.left, ...d.failed].map((r) => r.email), d.pids, d.followup, d.fromPid); }
   if (a === 'clearpf') { S.pf = ''; render(); }
   if (a === 'showall') { S.showAll = !S.showAll; render(); }
   if (a === 'whycancel' && S.fitPop) { S.fitPop.edit = null; render(); }
@@ -1725,7 +1791,7 @@ setTimeout(() => { S.splash = false; render(); }, 3800);
 (async function start() {
   try { S.settings = await W.getSettings(); S.settingsLoaded = true; } catch {}
   try { S.user = await W.session(); } catch { S.user = null; }
-  if (S.user) { S.settings = await W.getSettings(); S.view = 'country'; render(); await sync(true); setInterval(() => sync(true), 3 * 60 * 1000); }
+  if (S.user) { S.settings = await W.getSettings(); S.view = 'country'; render(); await sync(true); setInterval(() => sync(true), 3 * 60 * 1000); checkUnfinished(); }
   else render();
   setTimeout(waAuto, 90 * 1000); setInterval(waAuto, 10 * 60 * 1000);
 })();

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, powerMonitor, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const google = require('./google');
@@ -29,6 +29,45 @@ function addSent(n) {
 }
 
 let win, splash;
+// 0.1.34: Wasel keeps running when its window is closed. Only "Quit Wasel" next to the clock
+// (or installing an update) really quits, so sending and the background checks go on.
+let tray = null, quitting = false, sending = null; // sending: { done, total } while a batch runs
+const batchFile = () => path.join(app.getPath('userData'), 'batch.json');
+function readBatch() { try { return JSON.parse(fs.readFileSync(batchFile(), 'utf8')); } catch { return null; } }
+function writeBatch(b) { fs.writeFileSync(batchFile(), JSON.stringify(b)); }
+// Marks an unfinished batch so the next report can say why it stopped.
+function markBatch(key) { const b = readBatch(); if (b && !b.endedAt) { b[key] = Date.now(); writeBatch(b); } }
+function showWin() { const w = win || splash; if (!w) { createWindow(); return; } if (w.isMinimized()) w.restore(); w.show(); w.focus(); }
+function trayMenu() {
+  if (!tray) return;
+  const login = app.getLoginItemSettings().openAtLogin;
+  tray.setToolTip(sending ? `Wasel GIE · Sending ${sending.done}/${sending.total}` : 'Wasel GIE');
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open Wasel', click: showWin },
+    { label: sending ? `Sending ${sending.done}/${sending.total}` : 'Not sending', enabled: false },
+    { type: 'separator' },
+    { label: 'Open when the computer starts', type: 'checkbox', checked: login, click: (m) => { app.setLoginItemSettings({ openAtLogin: m.checked }); trayMenu(); } },
+    { label: 'Quit Wasel', click: () => quitApp() },
+  ]));
+}
+function createTray() {
+  try {
+    tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'assets', 'tray.png')));
+    tray.on('click', () => { if (process.platform !== 'darwin') showWin(); });
+    trayMenu();
+  } catch (e) { console.error('tray', e); }
+}
+// Asks first when a send is still running. Returns false if the person chose to keep Wasel open.
+async function okToQuit(action) {
+  if (!sending) return true;
+  const r = await dialog.showMessageBox(win && win.isVisible() ? win : null, { type: 'warning', buttons: ['Keep sending', action], defaultId: 0, cancelId: 0, message: `Sending is still running (${sending.done}/${sending.total}).`, detail: `If you ${action.toLowerCase()} now, the rest stops. Next time you open Wasel, it shows who was sent and who is left.` });
+  return r.response === 1;
+}
+async function quitApp() {
+  if (!(await okToQuit('Quit'))) return;
+  if (sending) markBatch('quitAt');
+  quitting = true; app.quit();
+}
 // A small window that shows right away while the app loads (so a second click doesn't feel needed).
 function createSplash() {
   splash = new BrowserWindow({ width: 360, height: 240, frame: false, resizable: false, movable: true, show: true, center: true, skipTaskbar: false, backgroundColor: '#151B1D', title: 'Wasel GIE', webPreferences: { sandbox: true, contextIsolation: true } });
@@ -39,10 +78,24 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1440, height: 900, minWidth: 1180, minHeight: 760,
     backgroundColor: '#151B1D', title: 'Wasel GIE — by Ahmed Emad', show: false,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+    // Sending goes on while the window is hidden, so its timers must not be slowed down.
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false },
   });
   win.removeMenu();
-  // WhatsApp windows stay open hidden in the background, so closing the main window quits the app.
+  // Closing the window only hides it; Wasel keeps running next to the clock.
+  win.on('close', (e) => {
+    if (quitting) return;
+    e.preventDefault(); win.hide();
+    const s = readSettings();
+    if (!s.trayHint && tray) {
+      writeSettings({ ...s, trayHint: true });
+      const where = process.platform === 'darwin' ? 'in the menu bar at the top of the screen' : 'next to the clock';
+      try { new Notification({ title: 'Wasel is still running', body: `Sending and reply checks go on. To open or quit Wasel, use its icon ${where}.` }).show(); } catch {}
+    }
+  });
+  // Windows shutting down or signing out: let it close.
+  win.on('session-end', () => { if (sending) markBatch('shutdownAt'); quitting = true; });
+  // WhatsApp windows stay open hidden in the background, so once the main window is really gone the app quits.
   win.on('closed', () => { win = null; app.quit(); });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
   win.once('ready-to-show', () => { win.show(); win.focus(); if (splash) setTimeout(() => { try { splash.close(); } catch {} }, 150); });
@@ -77,7 +130,7 @@ function setupUpdates() {
     const check = () => { autoUpdater.allowPrerelease = !!readSettings().beta; autoUpdater.checkForUpdates().catch(() => {}); };
     check();
     setInterval(check, 2 * 60 * 60 * 1000);
-    ipcMain.handle('update:install', () => setImmediate(() => autoUpdater.quitAndInstall(true, true)));
+    ipcMain.handle('update:install', async () => { if (!(await okToQuit('Restart'))) return false; if (sending) markBatch('quitAt'); quitting = true; setImmediate(() => autoUpdater.quitAndInstall(true, true)); return true; });
     ipcMain.handle('update:check', () => check());
   } catch (e) { console.error('updater', e); }
 }
@@ -123,6 +176,13 @@ handle('mail:send', async ({ to, subject, html, attachment, attachment2, from, f
   addSent(1);
   return r;
 });
+// The log of the batch being sent, kept on this computer so an interrupted send can be reported and finished.
+handle('batch:get', () => readBatch());
+// Keeps the marks the main process added (sleep, quit, shutdown) when the window saves its copy.
+handle('batch:save', (b) => { const old = readBatch() || {}; for (const k of ['sleptAt', 'quitAt', 'shutdownAt']) if (old[k] && !b[k] && old.startedAt === b.startedAt) b[k] = old[k]; writeBatch(b); return true; });
+handle('batch:clear', () => { try { fs.unlinkSync(batchFile()); } catch {} return true; });
+handle('batch:progress', (p) => { sending = p && p.running ? { done: p.done, total: p.total } : null; trayMenu(); return true; });
+handle('batch:notify', ({ title, body }) => { try { new Notification({ title: String(title), body: String(body) }).show(); } catch {} return true; });
 handle('open:url', (url) => { if (/^https:\/\/script\.google\.com\//.test(url)) shell.openExternal(url); });
 handle('mail:draft', (msg) => google.createDraft({ ...msg, inline: inlineLogos(msg.html) }));
 handle('mail:signature', () => google.signature());
@@ -155,11 +215,25 @@ handle('file:pick', async () => {
   return { name: path.basename(p), type: 'application/pdf', base64: buf.toString('base64'), size: buf.length };
 });
 
-if (!app.requestSingleInstanceLock()) { app.quit(); }
+if (!app.requestSingleInstanceLock()) { quitting = true; app.quit(); }
 else {
-  app.on('second-instance', () => { const w = win && win.isVisible() ? win : splash || win; if (w) { if (w.isMinimized()) w.restore(); w.show(); w.focus(); } });
-  app.whenReady().then(() => { createSplash(); createWindow(); setupUpdates(); });
+  app.on('second-instance', () => showWin());
+  app.whenReady().then(() => {
+    // On a Mac, Cmd+Q only hides the window; Quit is in the menu bar icon. Copy and paste keep working.
+    if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([
+      { label: app.name, submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { label: 'Close Wasel window', accelerator: 'Cmd+Q', click: () => { if (win) win.hide(); } }] },
+      { role: 'editMenu' }, { role: 'windowMenu' },
+    ]));
+    createSplash(); createWindow(); createTray(); setupUpdates();
+    // The computer going to sleep stops sending; note it so the report can say so.
+    powerMonitor.on('suspend', () => { if (sending) markBatch('sleptAt'); });
+    // Mac and Linux shutting down or logging out: let Wasel close.
+    powerMonitor.on('shutdown', () => { if (sending) markBatch('shutdownAt'); quitting = true; app.quit(); });
+  });
 }
-app.on('before-quit', () => wa.setQuitting());
+// Any real quit (the icon's Quit, an update, the computer shutting down or logging out) lets every window close.
+app.on('before-quit', () => { if (sending) markBatch('quitAt'); quitting = true; wa.setQuitting(); });
+// Signals from the system (Linux, terminals) are real quits too.
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { quitting = true; app.quit(); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+app.on('activate', () => showWin());
