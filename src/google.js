@@ -191,14 +191,27 @@ async function sendAsList() {
     .map((a) => ({ email: a.sendAsEmail, name: a.displayName || '', primary: !!a.isPrimary }));
 }
 // Replies from a list of addresses in the last 60 days: [{ email, date, subject, snippet, auto }]
+// 0.1.34: only real replies count. A message counts when it is in a thread where I sent this person an email,
+// and I'm in its To line (a mail where I'm only in CC is someone writing to someone else).
 async function repliesFrom(addresses) {
   const out = [];
+  const mine = new Set([(session()?.email || '').toLowerCase()]);
+  try { for (const a of await sendAsList()) mine.add(a.email.toLowerCase()); } catch {}
+  const threads = new Map();
+  const sentTo = async (tid, addr) => {
+    if (!threads.has(tid)) {
+      const t = await api(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${tid}?format=metadata&metadataHeaders=To&metadataHeaders=Cc`).catch(() => ({ messages: [] }));
+      threads.set(tid, (t.messages || []).filter((x) => (x.labelIds || []).includes('SENT')).map((x) => (x.payload?.headers || []).filter((hh) => /^(to|cc)$/i.test(hh.name)).map((hh) => hh.value).join(',').toLowerCase()));
+    }
+    return threads.get(tid).some((to) => to.includes(addr));
+  };
+  const toMe = (to) => [...mine].some((a) => a && to.includes(a));
   for (let i = 0; i < addresses.length; i += 20) {
     const chunk = addresses.slice(i, i + 20);
     const q = `newer_than:60d -in:sent (${chunk.map((a) => `from:${a}`).join(' OR ')})`;
     const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&includeSpamTrash=true&q=${encodeURIComponent(q)}`);
     for (const m of r.messages || []) {
-      const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Auto-Submitted&metadataHeaders=X-Autoreply&metadataHeaders=X-Autorespond`);
+      const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Auto-Submitted&metadataHeaders=X-Autoreply&metadataHeaders=X-Autorespond`);
       const h = (n) => (msg.payload.headers.find((x) => x.name.toLowerCase() === n.toLowerCase())?.value || '');
       if ((msg.labelIds || []).includes('TRASH')) continue;
       const spam = (msg.labelIds || []).includes('SPAM');
@@ -206,8 +219,11 @@ async function repliesFrom(addresses) {
       const email = chunk.find((a) => from.includes(a.toLowerCase()));
       if (!email) continue;
       const as = h('Auto-Submitted').toLowerCase();
+      const autoHdr = (as && as !== 'no') || !!h('X-Autoreply') || !!h('X-Autorespond');
+      // Auto-replies keep their old handling (ignored later); real mail must be to me and in a thread I emailed them in.
+      if (!autoHdr && (!toMe(h('To').toLowerCase()) || !(await sentTo(msg.threadId, email.toLowerCase())))) continue;
       const auto = (as && as !== 'no') || !!h('X-Autoreply') || !!h('X-Autorespond');
-      out.push({ email: email.toLowerCase(), id: m.id, date: Number(msg.internalDate), subject: h('Subject'), snippet: (spam ? '(found in spam) ' : '') + (msg.snippet || ''), auto, spam });
+      out.push({ email: email.toLowerCase(), id: m.id, threadId: msg.threadId, date: Number(msg.internalDate), subject: h('Subject'), snippet: (spam ? '(found in spam) ' : '') + (msg.snippet || ''), auto, spam });
     }
   }
   return out;

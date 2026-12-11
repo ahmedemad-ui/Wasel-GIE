@@ -220,6 +220,8 @@ const setRow = (a) => W.setStatus({ ...a, email: /^tel:/.test(a.email || '') ? '
 const RESET_MARK = 'Reset to Not sent on ';
 const cycleOf = (note) => { const n = String(note || ''); const i = n.lastIndexOf(RESET_MARK); return i < 0 ? n : n.slice(i); };
 const cn = (c) => String(c.cyc ?? c.note ?? '');
+// Test rows ("TEST ROW" in the note) stay in the sheet but their replies don't show in Warm or Replies.
+const isTestRow = (c) => /TEST ROW/.test(String(c.note || ''));
 const WAS_TAG = { 'رد': 'Replied', 'مهتم': 'Interested', 'مش مهتم': 'Not interested' };
 function prevTagOf(note) {
   const n = String(note || ''); const i = n.lastIndexOf(RESET_MARK); if (i < 0) return '';
@@ -706,7 +708,7 @@ function vPipeline(p, list) {
   const groups = [
     ['Ready to contact', '#2E58A6', 'Verified email, not contacted yet. Start with the newest.', sp.filter((x) => x.status === 'لسه متبعتلوش' && !replyAnywhere(x) && (S.showAll || roleClass(x) !== 'out')).sort((a, b) => (b.date || 0) - (a.date || 0))],
     ['Follow up', '#C28A1E', `Everyone we emailed who hasn't replied yet (in any project). "Due" = ${FOLLOW_UP_DAYS}+ days with no reply.`, sp.filter((x) => x.status === 'اتبعت' && !replyAnywhere(x)).sort((a, b) => (sentDate(b) || 0) - (sentDate(a) || 0))],
-    ['Warm', '#1F7A8C', 'Replied here or in another project. Click a name to read the reply.', sp.filter((x) => x.status !== 'مش مهتم' && replyAnywhere(x) && (!S.warmF || replyAnywhere(x).tag === S.warmF))],
+    ['Warm', '#1F7A8C', 'Replied here or in another project. Click a name to read the reply.', sp.filter((x) => x.status !== 'مش مهتم' && !isTestRow(x) && replyAnywhere(x) && (!S.warmF || replyAnywhere(x).tag === S.warmF))],
   ];
   const orgCount = {};
   sp.forEach((x) => { orgCount[x.org] = (orgCount[x.org] || 0) + 1; });
@@ -846,7 +848,7 @@ function vList() {
   const projChips = (x) => rowsOf(x.email).map((y) => `<span class="chip" style="background:${tint(PCOLOR[y.p.id], 0.1)};color:${PCOLOR[y.p.id]};white-space:nowrap">${esc(y.p.name)}</span>`).join('');
   const person = (x) => `<div style="display:flex;gap:10px;align-items:center;min-width:0">${orgLogo(x.email, x.org, 32)}<div style="min-width:0"><div style="font-weight:600;font-size:13.5px;display:flex;gap:6px;align-items:center">${esc(x.name || x.org)}${roleDot(x)}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.role)} · ${esc(x.org)}</div></div></div>`;
   if (k === 'replies') {
-    const reps = one(everyone.filter((x) => replyAnywhere(x))).map((x) => replyAnywhere(x)).filter((r) => (!S.tagF || r.tag === S.tagF) && match(r.y)).sort((a, b) => (b.date || 0) - (a.date || 0));
+    const reps = one(everyone.filter((x) => !isTestRow(x) && replyAnywhere(x))).map((x) => replyAnywhere(x)).filter((r) => (!S.tagF || r.tag === S.tagF) && match(r.y)).sort((a, b) => (b.date || 0) - (a.date || 0));
     head = `<div class="wfilt">${['', 'Interested', 'Maybe', 'Not now'].map((t) => `<button class="${(S.tagF || '') === t ? 'on' : ''}" data-tagf="${t}">${t || 'All'}</button>`).join('')}</div>`;
     body = reps.map((r) => { const c = REPLY_C[r.tag] || REPLY_C.Maybe; const to = (cn(r.y).match(/Replied to (\S+?) on/g) || []).slice(-1)[0]; return `<div class="row lrow" data-goto="${r.p.id}|${esc(r.y.email)}" style="grid-template-columns:1.2fr 1.6fr 120px">${person(r.y)}<div style="min-width:0"><div class="mono" style="font-size:12px;color:#4B5457">${esc(r.y.email)}</div><div style="font-size:12.5px;color:#1E2426;margin-top:3px;line-height:1.45">${r.text ? `${quoteText(r.text)}` : '<span style="color:#6B7477">Reply text not saved yet</span>'}</div><div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap"><span class="chip" style="background:${tint(PCOLOR[r.p.id], 0.1)};color:${PCOLOR[r.p.id]}">${esc(r.p.name)}</span>${to ? `<span style="font-size:11.5px;color:#6B7477">to ${esc(shortName(to.replace(/Replied to | on/g, '')))}</span>` : ''}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><span class="chip" style="background:${c[0]};color:${c[1]};font-weight:700">${esc(r.tag)}</span><span style="font-size:11.5px;color:#6B7477">${r.date ? fmtDate(r.date) : ''}</span></div></div>`; }).join('');
     if (!body) body = emptyState('No replies yet', 'Replies show up here automatically, from every project.');
