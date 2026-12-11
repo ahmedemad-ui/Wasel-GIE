@@ -1,0 +1,32 @@
+name: Build Mac only
+
+# Run by hand when the Mac build of a release needs to be made again (for example when
+# GitHub has no free Apple Silicon Mac). It builds only the Mac app (universal, same as
+# the main workflow) on an Intel Mac and adds it to the release of the current version.
+# Windows is never built or touched here.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-mac:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm run check
+      - name: Build and publish (Mac only)
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [[ "$VERSION" == *-* ]]; then export EP_PRE_RELEASE=true; fi
+          echo "Publishing Mac $VERSION (prerelease: ${EP_PRE_RELEASE:-false})"
+          npx electron-builder --mac --publish always
