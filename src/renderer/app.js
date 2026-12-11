@@ -886,7 +886,7 @@ const spnaTpl = () => {
 const INTRO = `<p>I'm with Global Innovation &amp; Entrepreneurship (GIE), and we run <b>{PROJECT}</b>. {HINT}</p>`;
 // Sponsors: the ask comes first (what we want from them), then why the program is worth it.
 const ASKFIRST = `<p><b>We'd like ${chip('company')} to join {PROJECT} as a lead partner for the coming edition.</b> {HINT}</p>`;
-const ASK = `<p>What a partnership gives you:</p><p>Could we have 15 minutes next week? I'll walk you through the partner tiers and shape one around ${chip('company')}'s CSR goals.</p><p>Best regards,</p>`;
+const ASK = `<p>What a partnership gives you:</p><p>Could we have a quick 15-minute meeting next week? I'll walk you through the partner tiers and shape one around ${chip('company')}'s CSR goals.</p><p>Best regards,</p>`;
 const OPEN = `<p>Dear ${chip('first')},</p><p>${chip('why')}</p>${ASKFIRST}`;
 // One standard email per sector. The app picks one for each person; the sender can pick another.
 const TPL = {
@@ -989,14 +989,31 @@ function placeBlock(inner, block) {
 // Without a block, drop the line that introduces it.
 const noCard = (inner) => String(inner).replace(/<p>\s*(Here is a short look at what we offer|What a partnership gives you):\s*<\/p>/g, '').replace(/\s*(Here is a short look at what we offer|What a partnership gives you):/g, '');
 const emailHtml = (inner) => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1E2426;max-width:640px">${inner}</div>`;
-const stripSignoff = (h) => String(h).replace(/(Best regards,)\s*<br>\s*<span class="tok"[^>]*data-tok="me"[^>]*>[^<]*<\/span>\s*(<br>\s*GIE\s*)?(?=<\/p>)/i, '$1');
+const stripSignoff = (h) => String(h).replace(/(Best regards,)\s*<br>\s*<span class="tok"[^>]*data-tok="me"[^>]*>[^<]*<\/span>\s*(<br>\s*GIE\s*)?(?=<\/p>)/i, '$1')
+  .replace(/(<p>\s*(?:Best regards|Kind regards|Warm regards|Regards),?\s*<\/p>)\s*<p>\s*<span class="tok"[^>]*data-tok="me"[^>]*>[^<]*<\/span>\s*(?:<br>\s*GIE\s*)?<\/p>/i, '$1');
 
+// Company links (approved 9 Dec): each on its own line with a label. Sponsors get both, participants the portfolio only.
+// They sit at the end of the message, before the meeting ask, and appear once in a combined email.
+const PORTFOLIO_URL = 'https://drive.google.com/file/d/1gg-GxZcfYHDMVV_zrCJvPyL8bZf6KzZn/view?usp=drivesdk';
+const IMPACT_URL = 'https://gie.xyz/gie-impact-report/';
+const lnk = (u) => `<a href="${u}" style="color:#0E7C9B">${u}</a>`;
+const linksHtml = (sponsor) => `<p>Company portfolio: ${lnk(PORTFOLIO_URL)}${sponsor ? `<br>Impact record: ${lnk(IMPACT_URL)}` : ''}</p>`;
+function addLinks(inner, sponsor) {
+  const h = String(inner); const block = linksHtml(sponsor);
+  const so = h.match(/<p>\s*(?:Best regards|Kind regards|Warm regards|Regards|Many thanks|Thanks|Thank you)[^<]*<\/p>\s*$/i);
+  const end = so ? so.index : h.length;
+  // The meeting ask stays last: the links go just above the paragraph that asks for it.
+  const paras = [...h.slice(0, end).matchAll(/<p>(?:(?!<\/p>).)*<\/p>/gs)];
+  const last = paras[paras.length - 1];
+  const at = last && /\?/.test(last[0]) && /(meeting|minutes|call|questions|let me know)/i.test(last[0]) ? last.index : end;
+  return h.slice(0, at) + block + h.slice(at);
+}
 // ---- templates per person ----
 const projTpl = (pids) => (pids && pids.length === 1 && pids[0] === 'spna' ? spnaTpl() : {});
 const stdBody = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.b : (k === 'partprev' ? TPL.part : TPL[k] || TPL.csr); };
 const SUBJ = { fu: FU_SUBJECT, re: RE_SUBJECT, fup: FUP_SUBJECT, rep: REP_SUBJECT, part: PART_SUBJECT, partprev: PART_SUBJECT };
 const stdSubject = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.s : SUBJ[k] || STD_SUBJECT; };
-const TPL_V = 3; // bump when the standard emails change, so old saved copies don't hide the new text
+const TPL_V = 4; // bump when the standard emails change, so old saved copies don't hide the new text
 const savedBody = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tpl || {})[k]) || stdBody(k, pids);
 const savedSubject = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tplS || {})[k]) || subjectRich(stdSubject(k, pids));
 const prevYear = (x) => !x.sponsor && x.p.id === 'spna' && /\(2025\)/.test(x.role);
@@ -1022,7 +1039,7 @@ function emailFor(C, x, preview) {
   const body = swapProjectSpans(bodyFor(C, k), ps);
   const sw = { bank: 'banking and finance', energy: 'energy and marine', tech: 'technology' }[sectorOf(x)];
   const inner = merge(body, x, false, C.followup ? '' : whyOf(C, x), preview).replace('<!--SECTOR-->', sw ? ` given your work in ${sw}` : '').replace('<!--PACK-->', C.attachment ? (C.legacy ? ' The partner pack and legacy deck are attached again for convenience.' : ' The partner pack is attached again for convenience.') : (C.legacy ? ' The legacy deck is attached again for convenience.' : ''));
-  return { k, pids: ps, subject: merge(subj, x, true), inner };
+  return { k, pids: ps, subject: merge(subj, x, true), inner: addLinks(inner, !!x.sponsor) };
 }
 const curKey = (C) => keyOf(C, C.to[C.cur] || C.to[0]);
 function openCompose(emails, pids, followup, fromPid) {
