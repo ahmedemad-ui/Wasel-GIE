@@ -35,7 +35,10 @@ const PROJECTS = [
 // 3olomngy stays hidden until it is turned on in Settings. PROJECTS is filtered in place, so every view follows it.
 const ALL_PROJECTS = PROJECTS.slice();
 PROJECTS.splice(0, PROJECTS.length, ...ALL_PROJECTS.filter((p) => !p.hidden));
-function syncProjects() { const want = ALL_PROJECTS.filter((p) => !p.hidden || !!(S.settings && S.settings.showOlo)); if (want.length !== PROJECTS.length) PROJECTS.splice(0, PROJECTS.length, ...want); }
+// The 3olomngy Gmail signed in to Wasel sees only the 3olomngy section; GIE accounts never see it.
+const OLO_USER = 'essam3olomngy@gmail.com';
+const isOloUser = () => String(S.user?.email || '').toLowerCase() === OLO_USER;
+function syncProjects() { const o = isOloUser(); const want = ALL_PROJECTS.filter((p) => (o ? p.id === 'olo' : !p.hidden)); if (want.length !== PROJECTS.length || want.some((p, i) => PROJECTS[i] !== p)) PROJECTS.splice(0, PROJECTS.length, ...want); }
 // Each project has its own color, used for accents across its pages
 const PCOLOR = { spna: '#0E7C9B', gr: '#C2621A', afc: '#1E8E5A', dt: '#6B4FBB', aiiot: '#2E58A6', fanni: '#B8862B', safe: '#3A6FD8', nasa: '#25358C', hack: '#D22630', spwa: '#1F7A8C', olo: '#E2231A' };
 const tint = (hex, a2) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a2})`; };
@@ -1607,6 +1610,12 @@ function projectDataCard() {
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn btn-s" data-action="pdexport">Export Excel</button><button class="btn btn-s" data-action="pdreset" ${n ? '' : 'disabled'} style="${n ? 'color:#8A2A1F;border-color:#E9B8B0' : ''}">Reset to Not sent${n ? ` · ${n}` : ''}</button><span style="font-size:12px;color:#6B7477">${n ? `${n} ${n === 1 ? 'person' : 'people'} contacted in this edition` : 'Nobody to reset: everyone is Not sent'}</span></div></div>`;
 }
 function oloCard() {
+  if (!isOloUser()) return '';
+  const st = S.settings;
+  return `<div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px"><div class="label">3olomngy Science Show</div><div style="font-size:13.5px;color:#4B5457;line-height:1.5">3olomngy emails go from this account, and its replies show here.</div>
+<div style="display:flex;gap:10px;align-items:center"><span class="label" style="font-size:10px;width:72px">CC</span><input id="olo-cc" class="input" style="flex:1" placeholder="optional: gets a copy of every 3olomngy email" value="${esc(st.oloCc || '')}"><button class="btn btn-s" data-action="olosave">Save</button></div></div>`;
+}
+function oloCardOld() {
   const on = !!S.settings.showOlo; const st = S.settings;
   return `<div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:20px"><div><div class="label">3olomngy Science Show</div><div style="margin-top:6px;font-size:13.5px;color:#4B5457;line-height:1.5">Shows the 3olomngy section on the home screen. Its emails go only from the 3olomngy Gmail you sign in with here, and its replies are checked there. That account is never used for other projects.</div></div>
 <button class="btn ${on ? 'btn-p' : 'btn-s'}" data-action="olotoggle">${on ? 'On' : 'Off'}</button></div>
@@ -1798,10 +1807,10 @@ $app.addEventListener('click', async (e) => {
   const a = d.action;
   if (a === 'signin') {
     S.loading = true; render();
-    try { S.user = await W.signIn(); S.settings = await W.getSettings(); S.view = 'country'; S.loading = false; await sync(true); }
+    try { S.user = await W.signIn(); S.settings = await W.getSettings(); try { S.olo = await W.oloSession(); } catch {} S.view = 'country'; S.loading = false; await sync(true); }
     catch (err) { S.loading = false; render(); toast(err.message, 6000); }
   }
-  if (a === 'signout') { await W.signOut(); S.user = null; S.tabs = null; render(); }
+  if (a === 'signout') { await W.signOut(); S.user = null; S.tabs = null; try { S.olo = await W.oloSession(); } catch { S.olo = null; } render(); }
   if (a === 'sync') sync();
   if (a === 'install') { const ok = await W.installUpdate(); if (ok !== false) toast('Installing… Wasel will open again in a few seconds.', 10000); }
   if (a === 'beta') { await W.setSettings({ beta: !S.settings.beta }); S.settings = await W.getSettings(); render(); W.checkUpdate(); toast(S.settings.beta ? 'Beta on: you will get test versions first.' : 'Beta off: stable versions only.'); }

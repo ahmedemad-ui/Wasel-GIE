@@ -9,14 +9,18 @@ var SKIP_TABS = ['Dropdown options'];
 // Exporting a project's data and resetting it to "Not sent" are for the owner only (checked here, on Google's server).
 var OWNER = 'ahmed.emad@gie.xyz';
 var NOT_SENT = 'لسه متبعتلوش';
+// The 3olomngy Gmail may use Wasel too (this one address, not all of Gmail), and sees and changes only its own tab.
+var OLO_EMAIL = 'essam3olomngy@gmail.com';
+var OLO_TAB = 'علومنجي';
+function isOlo_(user) { return String(user).toLowerCase() === OLO_EMAIL; }
 
 function doPost(e) {
   try {
     var req = JSON.parse(e.postData.contents);
     var user = verify_(req.idToken);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    if (req.action === 'load') return json_({ ok: true, data: loadAll_(ss) });
-    if (req.action === 'setStatus') return json_({ ok: true, data: setStatus_(ss, req, user) });
+    if (req.action === 'load') return json_({ ok: true, data: loadAll_(ss, isOlo_(user) ? OLO_TAB : null) });
+    if (req.action === 'setStatus') { if (isOlo_(user) && req.tab !== OLO_TAB) throw new Error('Access denied'); return json_({ ok: true, data: setStatus_(ss, req, user) }); }
     if (req.action === 'export') { ownerOnly_(user); return json_({ ok: true, data: export_(ss, req) }); }
     if (req.action === 'reset') { ownerOnly_(user); return json_({ ok: true, data: reset_(ss, req, user) }); }
     return json_({ ok: false, error: 'Unknown action' });
@@ -31,15 +35,16 @@ function verify_(idToken) {
   if (res.getResponseCode() !== 200) throw new Error('NOT_SIGNED_IN');
   var t = JSON.parse(res.getContentText());
   var domain = String(t.email || '').split('@')[1];
-  if (t.aud !== CLIENT_ID || String(t.email_verified) !== 'true' || ALLOWED_DOMAINS.indexOf(domain) < 0) throw new Error('Access denied');
+  if (t.aud !== CLIENT_ID || String(t.email_verified) !== 'true' || (ALLOWED_DOMAINS.indexOf(domain) < 0 && !isOlo_(t.email))) throw new Error('Access denied');
   return t.email;
 }
 
-function loadAll_(ss) {
+function loadAll_(ss, only) {
   var out = {};
   ss.getSheets().forEach(function (sh) {
     var name = sh.getName();
     if (SKIP_TABS.indexOf(name) >= 0) return;
+    if (only && name !== only) return;
     var last = sh.getLastRow();
     out[name] = last ? sh.getRange(1, 1, last, Math.min(12, Math.max(1, sh.getLastColumn()))).getDisplayValues() : [];
   });

@@ -80,7 +80,8 @@ async function signIn() {
   tokens = await authorize();
   const me = await profile();
   const domain = (me.email || '').split('@')[1];
-  if (!ALLOWED_DOMAINS.includes(domain)) { signOut(); throw new Error('Please use your GIE account (@gie.xyz or @gie.ae).'); }
+  // The 3olomngy Gmail may sign in too (this one address only, not all of Gmail); it sees only the 3olomngy section.
+  if (!ALLOWED_DOMAINS.includes(domain) && String(me.email || '').toLowerCase() !== OLO_EMAIL) { signOut(); throw new Error('Please use your GIE account (@gie.xyz or @gie.ae).'); }
   tokens.email = me.email; tokens.name = me.name; tokens.picture = me.picture;
   save();
   return me;
@@ -92,7 +93,8 @@ const oloFile = () => path.join(app.getPath('userData'), 'olo.bin');
 function oloSave() { const raw = JSON.stringify(olo); fs.writeFileSync(oloFile(), safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(raw) : Buffer.from(raw)); }
 function oloLoad() { try { const d = fs.readFileSync(oloFile()); olo = JSON.parse(safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(d) : d.toString()); } catch { olo = null; } return olo; }
 function oloSignOut() { olo = null; try { fs.unlinkSync(oloFile()); } catch {} }
-function oloSession() { if (!olo) oloLoad(); return olo ? { email: olo.email, name: olo.name } : null; }
+const mainIsOlo = () => { if (!tokens) load(); return !!tokens && String(tokens.email || '').toLowerCase() === OLO_EMAIL; };
+function oloSession() { if (mainIsOlo()) return { email: tokens.email, name: tokens.name || '' }; if (!olo) oloLoad(); return olo ? { email: olo.email, name: olo.name } : null; }
 // The 3olomngy sending Gmail: Google pre-fills it on the sign-in page, and only it is accepted here.
 const OLO_EMAIL = 'essam3olomngy@gmail.com';
 async function oloSignIn() {
@@ -129,6 +131,8 @@ async function accessToken(acct) {
 }
 
 async function oloToken() {
+  // Signed in to Wasel with the 3olomngy Gmail itself: its own account sends and reads replies.
+  if (mainIsOlo()) return accessToken();
   if (!olo) oloLoad();
   if (!olo) throw new Error('OLO_NOT_SIGNED_IN');
   if (Date.now() < olo.expires_at) return olo.access_token;
