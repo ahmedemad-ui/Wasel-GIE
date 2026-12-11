@@ -22,7 +22,7 @@ const $app = document.getElementById('app');
 const PROJECTS = [
   { id: 'spna', edition: '8th Edition · 2027', tag: 'Underwater robotics', key: 1,  name: 'SeaPerch North Africa', legacy: 'SeaPerch-Underwater-Robotics-Legacy-Deck.pdf', tab: 'SeaPerch North Africa', c: 'EG', logo: 'assets/logos/spna.png', pack: 'SeaPerch-North-Africa-2027-Partner-Pack.pdf', guide: 'SeaPerch-North-Africa-2027-Participants-Guide.pdf', hint: 'Students build and pilot their own underwater robots, then compete in a regional final.', highlight: "Its winners qualify to represent the region at the International SeaPerch Challenge in Maryland, USA", stats: [["560+", "teams so far"], ["5,500+", "students"], ["15", "teams sent to the USA"]] },
   { id: 'gr', edition: '8th Edition', tag: 'Ground robotics', key: 1,  name: 'Ground Robotics', legacy: 'Ground-Robotics-Legacy-Deck.pdf', tab: 'Ground Robotics', c: 'EG', logo: 'assets/logos/gr.png', hint: 'School teams design and program ground robots to clear real-world challenge courses.', highlight: "It includes Minesweepers, the first international outdoor robotics competition on humanitarian demining, with IEEE RAS as technical partner", stats: [["8th", "edition"], ["80", "participants"]] },
-  { id: 'afc', edition: '', tag: 'Fintech innovation', key: 1,  name: 'Arab FinTech Challenge', tab: 'Arab FinTech', c: 'EG', logo: 'assets/logos/afc.png', hint: 'Young innovators pitch fintech solutions to banks, investors and regulators.', highlight: "Egypt's teams come through the Central Bank of Egypt's FinTech Got Talent, and the 2026 final ran inside the Jordan FinTech Festival with teams from six Arab countries", stats: [["4", "editions"], ["5+", "countries in each final"]] },
+  { id: 'afc', edition: '', tag: 'Fintech innovation', key: 1,  name: 'Arab FinTech Challenge', pack: 'AFC-2027-Sponsorship-Packages.pdf', tab: 'Arab FinTech', c: 'EG', logo: 'assets/logos/afc.png', hint: 'Young innovators pitch fintech solutions to banks, investors and regulators.', highlight: "Egypt's teams come through the Central Bank of Egypt's FinTech Got Talent, and the 2026 final ran inside the Jordan FinTech Festival with teams from six Arab countries", stats: [["4", "editions"], ["5+", "countries in each final"]] },
   { id: 'dt', edition: '2026 Edition', tag: 'Deep-tech builders', key: 1,  name: 'Deep Tech Geeks', tab: 'Deep Tech Geeks', c: 'EG', logo: 'assets/logos/dt.png', hint: 'A builder program for students working on hard-tech ideas: hardware, biotech, advanced computing.', highlight: "It is sponsored by the Academy of Scientific Research and Technology, with the Ministry of Education and Misr El Kheir Foundation", stats: [["2026", "Egypt edition"], ["6", "deep-tech tracks"]] },
   { id: 'aiiot', edition: '10th Edition', tag: 'AI & IoT', key: 1,  name: 'Egypt AI & IoT', tab: 'Egypt AI & IoT', c: 'EG', logo: 'assets/logos/aiiot.png', hint: 'Hands-on competition where teams ship connected, AI-powered prototypes.', highlight: "It is organized by the Ministry of Education and the NTRA and delivered by GIE, and the 10th edition drew 350+ university projects and 400 STEM-school projects", stats: [["10th", "edition"], ["750+", "projects registered"], ["27", "countries in the network"]] },
   { id: 'fanni', edition: '6th Edition', tag: 'Vocational innovation', key: 0,  name: 'Fanni Mobtaker', tab: 'فني مبتكر', c: 'EG', logo: 'assets/logos/fanni.jpg', hint: 'Technical and vocational students turn practical skills into working inventions.', highlight: "It is Egypt's leading platform for vocational innovation, backed by the Academy of Scientific Research and Technology", stats: [["6th", "edition"], ["2020", "running since"]] },
@@ -326,11 +326,25 @@ function cleanReply(t) {
 // opened its proof link and approved the exact sentence; the approval is saved in the sheet for the team.
 const hashText = (t) => { let h = 0; for (const ch of String(t)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h.toString(36).slice(0, 6); };
 const AR = /[؀-ۿ]/;
+// Legal endings dropped from a company name in the email (Ltd., Inc., Co., S.A.E ...)
+const LEGAL_RE = /[\s,]+(?:ltd|limited|inc|co|corp|llc|plc|s\.?a\.?e|s\.?p\.?a|n\.?v|gmbh|s\.?a)\.?$/i;
+function cleanOrg(o) { let s = String(o || '').split(/\s[|(]|\s?-{2,}/)[0].trim(); for (let i = 0; i < 2; i++) s = s.replace(LEGAL_RE, '').trim(); return s.replace(/[.,\s]+$/, ''); }
+// A title that names a job reads "your role as …"; a department alone reads "your work in …".
+const JOB_RE = /\b(manager|director|head|chief|officer|ceo|cfo|coo|cmo|cto|founder|president|chair\w*|lead|leader|partner|owner|gm|vp|vice|executive|consultant|advisor|adviser|member|secretary|minister|governor|principal|dean|controller|strategist|coordinator|representative|ambassador|trustee|teacher|counsel\w*|professional|senior)\b/i;
+const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function roleLine(x) {
-  const r = String(x.role || '').split(/\s[|–—-]\s|,|\s@\s|\sat\s|\s\|\s/i)[0].replace(/\s+/g, ' ').trim();
-  if (!r || AR.test(r) || r.length > 70) return '';
-  const co = String(x.org || '').trim();
-  return co && !AR.test(co) ? `I'm writing to you directly because of your role as ${r} at ${co}.` : `I'm writing to you directly because of your role as ${r}.`;
+  const co = cleanOrg(x.org); const coOk = !!co && !AR.test(co);
+  let full = String(x.role || '').replace(/،/g, ',').replace(/\s+/g, ' ').split(/\s[|–—]\s|\s@\s|\sat\s|\s\|\s/i)[0].trim();
+  if (coOk) { const c = reEsc(co); full = full.replace(new RegExp(`^${c}\\s*[-–:]\\s*`, 'i'), '').replace(new RegExp(`\\s*[-–]\\s*${c}$`, 'i'), '').trim(); }
+  full = full.replace(/[.,\s]+$/, '');
+  if (!full || AR.test(full) || /\btest\b/i.test(full)) return '';
+  const first = full.split(/,|\s-\s/)[0].trim();
+  let line = '';
+  if (JOB_RE.test(first) && first.length <= 90) line = `your role as ${first}`;
+  else if (JOB_RE.test(full) && full.length <= 90) line = `your role as ${full}`;
+  else if (first.length <= 60) line = `your work in ${first}`;
+  if (!line) return '';
+  return `I'm writing to you directly because of ${line}${coOk ? ` at ${co}` : ''}.`;
 }
 function approvedWhy(x) {
   const n = String(x.note); let last = null;
@@ -903,21 +917,34 @@ const spnaTpl = () => {
   };
 };
 const INTRO = `<p>I'm with Global Innovation &amp; Entrepreneurship (GIE), and we run <b>{PROJECT}</b>. {HINT}</p>`;
-// Sponsors: the ask comes first (what we want from them), then why the program is worth it.
-const ASKFIRST = `<p><b>We'd like ${chip('company')} to join {PROJECT} as a lead partner for the coming edition.</b> {HINT}</p>`;
-const ASK = `<p>What a partnership gives you:</p><p>Could we have a quick 15-minute meeting next week? I'll walk you through the partner tiers and shape one around ${chip('company')}'s CSR goals.</p><p>Best regards,</p>`;
-const OPEN = `<p>Dear ${chip('first')},</p><p>${chip('why')}</p>${ASKFIRST}`;
+// Sponsors (approved 11 Dec): the role line, then straight away what we ask for and what they get,
+// one short proof about the program, the attachments, then one question. About 100 words.
+const GAIN = {
+  bank: 'youth impact with real numbers for your ESG report, and your name in front of the engineers, analysts and founders you will be hiring in a few years',
+  energy: "your name on the program where the region's next engineers learn to build, and STEM impact you can put in your CSR and ESG report",
+  tech: 'an early link to students who want to work in technology, visibility with schools, universities and government partners, and STEM impact you can report',
+  csr: 'a CSR program that is already running and proven: your budget reaches students directly, your brand is on every stage, and you get clear results for your CSR and ESG report',
+};
+const ASKGAIN = (g) => `<p><b>We'd like ${chip('company')} to sponsor {PROJECT} this coming edition. In return, you get ${g}.</b></p><p>{HINT}<!--ATT--></p>`;
+const ASK = `<p>Would you be open to a 15-minute call next week? I'll walk you through the options and shape one around ${chip('company')}'s goals.</p><p>Best regards,</p>`;
+const OPEN = `<p>Dear ${chip('first')},</p><p>${chip('why')}</p>`;
 // One standard email per sector. The app picks one for each person; the sender can pick another.
 const TPL = {
-  bank: `${OPEN}<p>For a bank, this is youth and STEM impact you can put real numbers on in your CSR and ESG report, and your name in front of the engineers, analysts and founders you'll be hiring in a few years.</p>${ASK}`,
-  energy: `${OPEN}<p>Our teams spend months designing, building and testing real machines, the same hands-on engineering your operations run on. Your name goes on the program the region's next engineers grow up in, with clear STEM impact for your CSR and ESG report.</p>${ASK}`,
-  tech: `${OPEN}<p>Many of these students want to work in telecom and technology one day. A partnership gives ${chip('company')} an early link to that talent, visibility with schools, universities and government partners, and STEM impact you can report.</p>${ASK}`,
-  csr: `${OPEN}<p>It's a CSR program that is already running and proven: your budget reaches students directly, your brand is on every stage of the competition, and you get clear results for your CSR and ESG report.</p>${ASK}`,
+  bank: `${OPEN}${ASKGAIN(GAIN.bank)}${ASK}`,
+  energy: `${OPEN}${ASKGAIN(GAIN.energy)}${ASK}`,
+  tech: `${OPEN}${ASKGAIN(GAIN.tech)}${ASK}`,
+  csr: `${OPEN}${ASKGAIN(GAIN.csr)}${ASK}`,
   part: `<p>Dear ${chip('first')},</p><p><b>We'd like a team from ${chip('company')} to compete in {PROJECT} this year.</b> {HINT}</p><p>I'm with Global Innovation &amp; Entrepreneurship (GIE), the organizer, and I'd be glad to send you the dates and how to register.</p><p>Would you have 15 minutes for a quick call this week or next?</p><p>Best regards,</p>`,
   fu: FU_BODY,
   re: RE_BODY,
   fup: FUP_BODY,
   rep: REP_BODY,
+};
+// Arab FinTech Challenge sponsors get their own wording, from the 2027 sponsorship packages.
+const afcTpl = () => {
+  const s = '[Company] x Arab FinTech Challenge 2027';
+  const b = `${OPEN}<p><b>We'd like ${chip('company')} to sponsor the Arab FinTech Challenge 2027. In return, you meet the 10 best early-stage fintech ideas in the Arab region before investors do, with the first right to pilot or invest in the winner.</b></p><p>The 5th edition is planned for September 2027 at the Jordan FinTech Festival. In 2026, 50 teams from 7 countries applied, and the finalists pitched to judges from banks, regulators and investors.<!--ATT--></p>${ASK}`;
+  return { bank: { s, b }, energy: { s, b }, tech: { s, b }, csr: { s, b } };
 };
 const TPL_KEYS = ['bank', 'energy', 'tech', 'csr', 'part', 'partprev'];
 const joinNames = (ns) => (ns.length < 2 ? ns[0] || '' : ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1]);
@@ -938,7 +965,7 @@ function swapProjectSpans(html, pids, toPlaceholders) {
 // In the preview the "why" line is highlighted; the real email has no highlight.
 function merge(html, x, plain, why = '', mark = false) {
   const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html'); const root = doc.body.firstChild;
-  const val = { first: firstName(x.name) || 'team', full: x.name || '', company: x.org, me: S.user?.name || '', why };
+  const val = { first: firstName(x.name) || 'team', full: x.name || '', company: cleanOrg(x.org) || x.org, me: S.user?.name || '', why };
   root.querySelectorAll('.tok').forEach((t) => {
     if (t.dataset.tok === 'why' && mark && why) { const sp = doc.createElement('span'); sp.className = 'whymark'; sp.title = approvedWhy(x) && why === approvedWhy(x).text ? 'Approved reason (only shown here, not in the email)' : 'Role line from LinkedIn (only highlighted here)'; sp.textContent = why; t.replaceWith(sp); return; }
     t.replaceWith(doc.createTextNode(val[t.dataset.tok] ?? ''));
@@ -1016,9 +1043,10 @@ const stripSignoff = (h) => String(h).replace(/(Best regards,)\s*<br>\s*<span cl
 const PORTFOLIO_URL = 'https://drive.google.com/file/d/1gg-GxZcfYHDMVV_zrCJvPyL8bZf6KzZn/view?usp=drivesdk';
 const IMPACT_URL = 'https://gie.xyz/gie-impact-report/';
 const lnk = (u) => `<a href="${u}" style="color:#0E7C9B">${u}</a>`;
-const linksHtml = (sponsor) => `<p>Company portfolio: ${lnk(PORTFOLIO_URL)}${sponsor ? `<br>Impact record: ${lnk(IMPACT_URL)}` : ''}</p>`;
-function addLinks(inner, sponsor) {
-  const h = String(inner); const block = linksHtml(sponsor);
+const PROFILE_PDF = 'GIE-Company-Profile-2026.pdf';
+const linksHtml = (sponsor, profileAttached) => `<p>${sponsor && profileAttached ? '' : `Company portfolio: ${lnk(PORTFOLIO_URL)}`}${sponsor ? `${profileAttached ? '' : '<br>'}Impact record: ${lnk(IMPACT_URL)}` : ''}</p>`;
+function addLinks(inner, sponsor, profileAttached) {
+  const h = String(inner); const block = linksHtml(sponsor, profileAttached);
   const so = h.match(/<p>\s*(?:Best regards|Kind regards|Warm regards|Regards|Many thanks|Thanks|Thank you)[^<]*<\/p>\s*$/i);
   const end = so ? so.index : h.length;
   // The meeting ask stays last: the links go just above the paragraph that asks for it.
@@ -1028,11 +1056,11 @@ function addLinks(inner, sponsor) {
   return h.slice(0, at) + block + h.slice(at);
 }
 // ---- templates per person ----
-const projTpl = (pids) => (pids && pids.length === 1 && pids[0] === 'spna' ? spnaTpl() : {});
+const projTpl = (pids) => (pids && pids.length === 1 ? (pids[0] === 'spna' ? spnaTpl() : pids[0] === 'afc' ? afcTpl() : {}) : {});
 const stdBody = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.b : (k === 'partprev' ? TPL.part : TPL[k] || TPL.csr); };
 const SUBJ = { fu: FU_SUBJECT, re: RE_SUBJECT, fup: FUP_SUBJECT, rep: REP_SUBJECT, part: PART_SUBJECT, partprev: PART_SUBJECT };
 const stdSubject = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.s : SUBJ[k] || STD_SUBJECT; };
-const TPL_V = 4; // bump when the standard emails change, so old saved copies don't hide the new text
+const TPL_V = 5; // bump when the standard emails change, so old saved copies don't hide the new text
 const savedBody = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tpl || {})[k]) || stdBody(k, pids);
 const savedSubject = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tplS || {})[k]) || subjectRich(stdSubject(k, pids));
 const prevYear = (x) => !x.sponsor && x.p.id === 'spna' && /\(2025\)/.test(x.role);
@@ -1052,13 +1080,15 @@ const hasReason = (C, x) => C.why && ((whyPicked(C, x).length && (C.whyText[x.em
 const pidsFor = (C, x) => (C.merge ? [...new Set([...C.pids, ...mergeExtra(C, x)])] : C.pids);
 // Emailed before from another project (date, project, who)
 const sentElsewhere = (x) => elsewhere(x).map((y) => ({ y, t: lastTouch(y) })).filter((o) => o.t);
+// One sentence naming what is attached to a first sponsor email.
+function attLine(C, ps) { const l = []; if (C.attachment) l.push(ps.length === 1 && ps[0] === 'afc' ? 'our sponsorship packages' : 'our partner pack'); if (C.profile) l.push('our company profile'); return l.length ? ` I've attached ${joinNames(l)}.` : ''; }
 function emailFor(C, x, preview) {
   const k = keyOf(C, x); const ps = pidsFor(C, x);
   const subj = ps.length > 1 ? C.subjMulti : swapProjectSpans(subjFor(C, k), ps);
   const body = swapProjectSpans(bodyFor(C, k), ps);
   const sw = { bank: 'banking and finance', energy: 'energy and marine', tech: 'technology' }[sectorOf(x)];
-  const inner = merge(body, x, false, C.followup ? '' : whyOf(C, x), preview).replace('<!--SECTOR-->', sw ? ` given your work in ${sw}` : '').replace('<!--PACK-->', C.attachment ? (C.legacy ? ' The partner pack and legacy deck are attached again for convenience.' : ' The partner pack is attached again for convenience.') : (C.legacy ? ' The legacy deck is attached again for convenience.' : ''));
-  return { k, pids: ps, subject: merge(subj, x, true), inner: addLinks(inner, !!x.sponsor) };
+  const inner = merge(body, x, false, C.followup ? '' : whyOf(C, x), preview).replace('<!--SECTOR-->', sw ? ` given your work in ${sw}` : '').replace('<!--ATT-->', attLine(C, ps)).replace('<!--PACK-->', C.attachment ? (C.legacy ? ' The partner pack and legacy deck are attached again for convenience.' : ' The partner pack is attached again for convenience.') : (C.legacy ? ' The legacy deck is attached again for convenience.' : ''));
+  return { k, pids: ps, subject: merge(subj, x, true), inner: addLinks(inner, !!x.sponsor, !!(x.sponsor && C.profile)) };
 }
 const curKey = (C) => keyOf(C, C.to[C.cur] || C.to[0]);
 function openCompose(emails, pids, followup, fromPid) {
@@ -1096,6 +1126,9 @@ async function autoPack() {
   const wantLegacy = p && C.to.every((x) => x.sponsor) ? (p.legacy || null) : null;
   if (!wantLegacy) { if (C.autoLegacy) { C.legacy = null; C.autoLegacy = false; render(); } }
   else if (!C.noLegacy && !(C.legacy && C.legacy.name === wantLegacy)) { try { const f = await W.pack(wantLegacy); if (f && S.compose === C) { C.legacy = f; C.autoLegacy = true; render(); } } catch {} }
+  // The company profile (PDF) goes with every sponsor email, in every project.
+  if (C.to.every((x) => x.sponsor) && !C.noProfile) { if (!C.profile) { try { const f = await W.pack(PROFILE_PDF); if (f && S.compose === C) { C.profile = f; render(); } } catch {} } }
+  else if (C.profile) { C.profile = null; render(); }
   const want = !p ? null : C.to.every((x) => x.sponsor) ? (p.pack || null) : C.to.every((x) => !x.sponsor) ? (p.guide || null) : null;
   if (!want) { if (C.autoPack) { C.attachment = null; C.autoPack = false; render(); } return; }
   if (C.autoPack && C.attachment && C.attachment.name === want) return;
@@ -1175,7 +1208,7 @@ ${(S.sendas || []).length > 1 ? `<div style="display:flex;gap:8px;align-items:ce
 <div class="scroll" style="padding:14px 20px;display:flex;flex-direction:column;gap:10px;background:#FAFBFB">
 ${C.followup ? '' : whyPanel(C, x)}
 <span class="label">Preview · exactly what ${esc(x.name || x.org)} receives${!C.followup ? ` · ${esc(TPL_NAME[k])}` : ''}</span>
-<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">${(S.sendas || []).length > 1 ? `From: ${esc(C.from || primaryFrom())} · ` : ''}To: ${esc(x.email)}${C.attachment ? ` · 📎 ${esc(C.attachment.name)}` : ''}${C.legacy ? ` · 📎 ${esc(C.legacy.name)}` : ''}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(emailFor(C, x, true).subject)}</div><div id="pv-body" class="pv">${previewHtml(C, x)}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
+<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">${(S.sendas || []).length > 1 ? `From: ${esc(C.from || primaryFrom())} · ` : ''}To: ${esc(x.email)}${C.attachment ? ` · 📎 ${esc(C.attachment.name)}` : ''}${C.legacy ? ` · 📎 ${esc(C.legacy.name)}` : ''}${C.profile && x.sponsor ? ` · 📎 ${esc(C.profile.name)}` : ''}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(emailFor(C, x, true).subject)}</div><div id="pv-body" class="pv">${previewHtml(C, x)}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
 ${xs.length ? `<div style="font-size:12px;color:#8A2A1F">${ic('info', 12, '#8A2A1F')} ${esc(firstName(x.name) || x.org)} was emailed by ${esc(xs[0].t.who)} on ${fmtDate(xs[0].t.date)} from ${esc(xs[0].y.p.name)}.</div>` : ''}
 <div style="font-size:12px;color:#4B5457;display:flex;flex-direction:column;gap:4px">
 <div>${CHECK} All ${C.to.length} emails are verified · ${left >= C.to.length ? CHECK : '⚠️'} ${left} sends left today (limit ${S.settings.dailyLimit || 40})</div>
@@ -1309,9 +1342,9 @@ async function waAuto() {
 const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 function nextWorkday(base, days) { const d = new Date(base); d.setDate(d.getDate() + days); while ([5, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d; }
 async function stageDraft(C, x, pids, stage) {
-  const Cs = { ...C, followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: stage === 'fu' && x.sponsor ? C.attachment : null, legacy: stage === 'fu' && x.sponsor ? C.legacy : null, to: [x], pids, cur: 0, dirty: new Set() };
+  const Cs = { ...C, followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: stage === 'fu' && x.sponsor ? C.attachment : null, legacy: stage === 'fu' && x.sponsor ? C.legacy : null, profile: stage === 'fu' && x.sponsor ? C.profile : null, to: [x], pids, cur: 0, dirty: new Set() };
   const e = emailFor(Cs, x, false);
-  return W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, false, true))), attachment: Cs.attachment, attachment2: Cs.legacy, ...fromObj(C) });
+  return W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, false, true))), attachment: Cs.attachment, attachment2: Cs.legacy, attachment3: Cs.profile, ...fromObj(C) });
 }
 // Drafts for one person. Returns the note text to save, or '' when it could not be planned.
 async function planAutoFor(C, plan, x, pids) {
@@ -1388,7 +1421,7 @@ async function scheduleAll() {
     if (!C.followup && x.status !== 'لسه متبعتلوش') { skipped++; continue; }
     try {
       const e = emailFor(C, x, false);
-      ids.push(await W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true))), attachment: C.attachment, attachment2: C.legacy, ...fromObj(C) }));
+      ids.push(await W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true))), attachment: C.attachment, attachment2: C.legacy, attachment3: C.profile, ...fromObj(C) }));
       const planned = useAuto ? await planAutoFor(C, plan, x, e.pids) : '';
       for (const pid of e.pids) {
         const y = findRow(pid, x.email);
@@ -1432,7 +1465,7 @@ async function sendAll() {
     const row = log.people[i];
     try {
       const e = emailFor(C, x, false);
-      await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true))), attachment: C.attachment, attachment2: C.legacy, ...fromObj(C) });
+      await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true))), attachment: C.attachment, attachment2: C.legacy, attachment3: C.profile, ...fromObj(C) });
       row.state = 'sent'; row.t = Date.now(); log.lastAt = row.t; bg.done++; C.done = bg.done; streak = 0;
       try {
         const planned = useAuto ? await planAutoFor(C, plan, x, e.pids) : '';
