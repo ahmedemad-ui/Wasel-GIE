@@ -512,6 +512,7 @@ function vLogin() {
 <img src="assets/gie.png" alt="Global Innovation & Entrepreneurship" style="width:220px">
 <div><h1 class="sg" style="margin:0 0 8px;font-size:30px;letter-spacing:-.6px">Welcome back</h1><p style="margin:0;font-size:14.5px;color:#4B5457;line-height:1.55">Sign in with your GIE Google account. A browser tab opens to confirm, then you're in.</p></div>
 <button class="btn btn-s" style="height:52px;font-size:15px;border-radius:12px" data-action="signin" ${S.loading ? 'disabled' : ''}>${google}${S.loading ? 'Waiting for Google…' : 'Continue with Google'}</button>
+${S.oloClient ? `<button class="btn" style="height:40px;font-size:13px;border-radius:10px" data-action="signin-olo" ${S.loading ? 'disabled' : ''}>Sign in as 3olomngy</button>` : ''}
 <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#6B7477;border-top:1px solid #EEF0F0;padding-top:18px">
 <span style="display:flex;align-items:center;gap:8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7477" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Only GIE accounts <span class="mono" style="color:#1E2426">gie.xyz · gie.ae</span></span>
 <span style="display:flex;align-items:center;gap:6px;font-size:12px;color:#6B7477">${ic('shield', 14, '#1F6B3A')}Secured by Google Workspace</span></div>
@@ -1807,9 +1808,9 @@ $app.addEventListener('click', async (e) => {
     return;
   }
   const a = d.action;
-  if (a === 'signin') {
+  if (a === 'signin' || a === 'signin-olo') {
     S.loading = true; render();
-    try { S.user = await W.signIn(); S.settings = await W.getSettings(); try { S.olo = await W.oloSession(); } catch {} S.view = 'country'; S.loading = false; await sync(true); }
+    try { S.user = await W.signIn(a === 'signin-olo'); S.settings = await W.getSettings(); try { S.olo = await W.oloSession(); } catch {} S.view = 'country'; S.loading = false; await sync(true); }
     catch (err) { S.loading = false; render(); toast(err.message, 6000); }
   }
   if (a === 'signout') { await W.signOut(); S.user = null; S.tabs = null; try { S.olo = await W.oloSession(); } catch { S.olo = null; } render(); }
@@ -1896,6 +1897,7 @@ if (W.onManualUpdate) W.onManualUpdate((v) => { S.manualUpdate = v; render(); })
 setTimeout(() => { S.splash = false; render(); }, 3800);
 (async function start() {
   try { S.settings = await W.getSettings(); S.settingsLoaded = true; } catch {}
+  try { S.oloClient = await W.hasOloClient(); } catch { S.oloClient = false; }
   try { S.user = await W.session(); } catch { S.user = null; }
   try { S.olo = await W.oloSession(); } catch {}
   if (S.user) { S.settings = await W.getSettings(); S.view = 'country'; render(); await sync(true); setInterval(() => sync(true), 3 * 60 * 1000); checkUnfinished(); }

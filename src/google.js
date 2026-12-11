@@ -4,7 +4,12 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { app, shell, safeStorage } = require('electron');
-const { client_id, client_secret } = require('./oauth.json');
+const pickClient = (j) => (j && (j.installed || j.web)) || j;
+const MAIN_CLIENT = pickClient(require('./oauth.json'));
+// The 3olomngy Gmail signs in through its own Google project (oauth-olo.json), so GIE's sign-in stays GIE-only.
+let OLO_CLIENT = null;
+try { OLO_CLIENT = pickClient(require('./oauth-olo.json')); } catch {}
+const clientOf = (which) => (which === 'olo' && OLO_CLIENT ? OLO_CLIENT : MAIN_CLIENT);
 
 const SCOPES = [
   'openid', 'email', 'profile',
@@ -35,6 +40,7 @@ const b64url = (buf) => buf.toString('base64').replace(/\+/g, '-').replace(/\//g
 
 // The browser sign-in itself (loopback + PKCE). Returns Google's token answer.
 function authorize(hint) {
+  const { client_id, client_secret } = clientOf(hint);
   return new Promise((resolve, reject) => {
     const verifier = b64url(crypto.randomBytes(32));
     const challenge = b64url(crypto.createHash('sha256').update(verifier).digest());
@@ -76,12 +82,14 @@ function authorize(hint) {
     setTimeout(() => { try { server.close(); } catch {} reject(new Error('Sign-in timed out')); }, 5 * 60 * 1000);
   });
 }
-async function signIn() {
-  tokens = await authorize();
+async function signIn(asOlo) {
+  tokens = await authorize(asOlo ? 'olo' : undefined);
+  tokens.client = asOlo && OLO_CLIENT ? 'olo' : 'main';
   const me = await profile();
   const domain = (me.email || '').split('@')[1];
   // The 3olomngy Gmail may sign in too (this one address only, not all of Gmail); it sees only the 3olomngy section.
   if (!ALLOWED_DOMAINS.includes(domain) && String(me.email || '').toLowerCase() !== OLO_EMAIL) { signOut(); throw new Error('Please use your GIE account (@gie.xyz or @gie.ae).'); }
+  if (asOlo && String(me.email || '').toLowerCase() !== OLO_EMAIL) { signOut(); throw new Error(`This button is for ${OLO_EMAIL} only. GIE accounts use Continue with Google.`); }
   tokens.email = me.email; tokens.name = me.name; tokens.picture = me.picture;
   save();
   return me;
@@ -106,7 +114,7 @@ async function oloSignIn() {
   if (tokens && String(tokens.email).toLowerCase() === String(me.email).toLowerCase()) throw new Error('That is your main account. Sign in with the 3olomngy Gmail instead.');
   if (String(me.email).toLowerCase() !== OLO_EMAIL) throw new Error(`Sign in with ${OLO_EMAIL}, the 3olomngy Gmail.`);
   if (!t.refresh_token) throw new Error('Google did not give Wasel lasting access. Try again and allow every box.');
-  olo = { ...t, email: me.email, name: me.name || '' };
+  olo = { ...t, email: me.email, name: me.name || '', client: OLO_CLIENT ? 'olo' : 'main' };
   oloSave();
   return { email: me.email, name: me.name || '' };
 }
@@ -116,6 +124,7 @@ async function accessToken(acct) {
   if (!tokens) load();
   if (!tokens) throw new Error('NOT_SIGNED_IN');
   if (Date.now() < tokens.expires_at) return tokens.access_token;
+  const { client_id, client_secret } = clientOf(tokens.client);
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -136,6 +145,7 @@ async function oloToken() {
   if (!olo) oloLoad();
   if (!olo) throw new Error('OLO_NOT_SIGNED_IN');
   if (Date.now() < olo.expires_at) return olo.access_token;
+  const { client_id, client_secret } = clientOf(olo.client || 'olo');
   const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id, client_secret, refresh_token: olo.refresh_token, grant_type: 'refresh_token' }) });
   const t = await r.json();
   if (!r.ok) { oloSignOut(); throw new Error('OLO_NOT_SIGNED_IN'); }
@@ -292,4 +302,5 @@ async function bouncesFor(addresses, acct) {
   return Object.keys(found);
 }
 
-module.exports = { createDraft, sendAsList, signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor, oloSignIn, oloSignOut, oloSession };
+const hasOloClient = () => !!OLO_CLIENT;
+module.exports = { hasOloClient, createDraft, sendAsList, signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor, oloSignIn, oloSignOut, oloSession };

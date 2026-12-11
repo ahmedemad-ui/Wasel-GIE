@@ -8,7 +8,8 @@ const call = async (name, ...args) => {
 
 contextBridge.exposeInMainWorld('wasel', {
   session: () => call('auth:session'),
-  signIn: () => call('auth:signIn'),
+  signIn: (asOlo) => call('auth:signIn', asOlo === true),
+  hasOloClient: () => call('auth:hasOloClient'),
   signOut: () => call('auth:signOut'),
   oloSession: () => call('olo:session'),
   oloSignIn: () => call('olo:signIn'),

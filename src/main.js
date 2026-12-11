@@ -150,7 +150,8 @@ const handle = (name, fn) => ipcMain.handle(name, async (_e, ...args) => {
 });
 
 handle('auth:session', () => google.session());
-handle('auth:signIn', () => google.signIn());
+handle('auth:signIn', (asOlo) => google.signIn(asOlo === true));
+handle('auth:hasOloClient', () => google.hasOloClient());
 handle('auth:signOut', () => google.signOut());
 handle('olo:session', () => google.oloSession());
 handle('olo:signIn', () => google.oloSignIn());

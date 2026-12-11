@@ -11,6 +11,8 @@ var OWNER = 'ahmed.emad@gie.xyz';
 var NOT_SENT = 'لسه متبعتلوش';
 // The 3olomngy Gmail may use Wasel too (this one address, not all of Gmail), and sees and changes only its own tab.
 var OLO_EMAIL = 'essam3olomngy@gmail.com';
+// Client id of the separate 3olomngy Google sign-in project (oauth-olo.json). Empty until it exists.
+var OLO_CLIENT_ID = '';
 var OLO_TAB = 'علومنجي';
 function isOlo_(user) { return String(user).toLowerCase() === OLO_EMAIL; }
 
@@ -35,7 +37,7 @@ function verify_(idToken) {
   if (res.getResponseCode() !== 200) throw new Error('NOT_SIGNED_IN');
   var t = JSON.parse(res.getContentText());
   var domain = String(t.email || '').split('@')[1];
-  if (t.aud !== CLIENT_ID || String(t.email_verified) !== 'true' || (ALLOWED_DOMAINS.indexOf(domain) < 0 && !isOlo_(t.email))) throw new Error('Access denied');
+  if ((t.aud !== CLIENT_ID && !(OLO_CLIENT_ID && t.aud === OLO_CLIENT_ID && isOlo_(t.email))) || String(t.email_verified) !== 'true' || (ALLOWED_DOMAINS.indexOf(domain) < 0 && !isOlo_(t.email))) throw new Error('Access denied');
   return t.email;
 }
 
