@@ -25,6 +25,12 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run check
+      - name: 3olomngy sign-in file (from the repository secret, never stored in git)
+        env:
+          OLO_OAUTH_JSON: ${{ secrets.OLO_OAUTH_JSON }}
+        shell: bash
+        run: |
+          if [ -n "$OLO_OAUTH_JSON" ]; then printf '%s' "$OLO_OAUTH_JSON" > src/oauth-olo.json; echo "3olomngy sign-in file added"; else echo "No OLO_OAUTH_JSON secret: 3olomngy uses the main sign-in"; fi
       - name: Build and publish
         env:
           # RELEASE_TOKEN can write releases to Wasel-GIE and Wasel-GIE-downloads (the public installers repo).
