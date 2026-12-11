@@ -333,10 +333,6 @@ details summary{list-style:none}details summary::before{content:'▸ ';}details[
 .dlim.low{color:#8A2A1F;background:#FBEDEA}
 .cmb{display:flex;gap:12px;align-items:center;background:#EEF3FB;color:#1F3F7A;border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.4}
 .cmb b{display:block}.cmb span{color:#4B5A78}
-.seg{display:flex;border:1px solid #BFD0EC;border-radius:8px;overflow:hidden;flex-shrink:0}
-.seg button{height:30px;padding:0 12px;border:none;background:#fff;color:#1F3F7A;font-size:12.5px;cursor:pointer;white-space:nowrap}
-.seg button+button{border-left:1px solid #BFD0EC}
-.seg button.on{background:#2E58A6;color:#fff;font-weight:600}
 .rlist{display:flex;flex-direction:column;border:1px solid #E6EAEB;border-radius:10px;max-height:153px;overflow:auto;background:#fff}
 .rrow{display:flex;align-items:center;gap:10px;padding:7px 12px;min-height:50px;border-bottom:1px solid #F1F3F3;cursor:pointer}
 .rrow:hover{background:#F7F9F9}.rrow.on{background:#EEF3FB}
