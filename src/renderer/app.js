@@ -960,6 +960,19 @@ const oloTpl = () => {
   const rb = `<p>Dear ${chip('first')},</p><p>I'm checking in once more about a science show for ${chip('company')}. If this isn't the right time, no problem at all. And if someone else plans student activities at your school, I'd be grateful if you could pass this along.</p><p>Best regards,</p>`;
   return { part: { s, b }, partprev: { s, b }, fup: { s: fs, b: fb }, rep: { s: fs, b: rb } };
 };
+// One sponsor email per project: the ask and what they get first, then the project's own proof.
+const SP_EMAIL = {
+  spna: { s: '[Company] x SeaPerch North Africa 2027', n: 'SeaPerch North Africa 2027', g: "your name on North Africa's underwater robotics competition, and STEM impact you can put in your CSR and ESG report", f: 'Students design, build and pilot their own underwater robots. The regional final is in Cairo in March, and the winning teams go on to the International SeaPerch Challenge in the USA on June 5–6.' },
+  gr: { s: '[Company] x Ground Robotics', n: 'Ground Robotics', g: 'your name on a robotics competition with real-world stakes, and an early link to the engineers who build these robots', f: 'School teams design and program ground robots to clear real challenge courses. The program includes Minesweepers, the first international outdoor robotics competition on humanitarian demining, with IEEE RAS as technical partner.' },
+  dt: { s: '[Company] x Deep Tech Geeks', n: 'Deep Tech Geeks', g: 'early access to students building hardware, biotech and advanced-computing ideas, with your name next to the program’s national backers', f: 'Deep Tech Geeks is a builder program with 6 deep-tech tracks. It is sponsored by the Academy of Scientific Research and Technology, with the Ministry of Education and Misr El Kheir Foundation.' },
+  aiiot: { s: '[Company] x Egypt AI & IoT', n: 'Egypt AI & IoT', g: 'your brand in front of hundreds of teams building AI and connected-device prototypes, in a national competition', f: 'It is organized by the Ministry of Education and the NTRA. The 10th edition drew 350+ university projects and 400 STEM-school projects.' },
+  fanni: { s: '[Company] x Fanni Mobtaker', n: 'Fanni Mobtaker', g: "a direct line to Egypt's best technical and vocational students, the technicians your industry will need, and impact you can report", f: "Running since 2020, Fanni Mobtaker is Egypt's leading platform for vocational innovation, backed by the Academy of Scientific Research and Technology. Students turn practical skills into working inventions." },
+  safe: { s: '[Company] x Safe AI Cup', n: 'the Safe AI Cup', g: "your name on the UAE's competition for safe and responsible AI, next to past sponsors DP World and The Walt Disney Company", f: 'Students build AI that is useful and responsible, judged on safety as much as performance. The 2026 edition ran in partnership with the UAE Cyber Security Council.' },
+  nasa: { s: '[Company] x NASA Space Apps UAE', n: 'NASA Space Apps UAE', g: "your brand on the UAE edition of NASA's global hackathon, and a first look at students who solve problems with real space data", f: "In 2024, a UAE team from this program won NASA's global Most Inspirational Team award. The program runs 7 local hackathons across 2 countries." },
+  hack: { s: '[Company] x UAE Hackathon', n: 'the UAE Hackathon', g: 'your name on the national hackathon launched by the TDRA, and a front-row view of the talent working on national challenges', f: "It is now in its 9th edition, with 18,000+ participants since 2018. Teams prototype solutions to national challenges using government open data." },
+  spwa: { s: '[Company] x SeaPerch West Asia', n: 'SeaPerch West Asia', g: 'your name on the underwater robotics program for schools across West Asia, and STEM impact you can put in your CSR and ESG report', f: 'Students build and pilot their own underwater robots, ending in a live pool final. The winning team qualifies for the International SeaPerch Challenge in Maryland, USA, and the 2026 finals were hosted by Sharjah Maritime Academy.' },
+};
+const spTpl = (id) => { const o = SP_EMAIL[id]; if (!o) return {}; const x = { s: o.s, b: `${OPEN}<p><b>We'd like ${chip('company')} to sponsor ${o.n} this coming edition. In return, you get ${o.g}.</b></p><p>${o.f}<!--ATT--></p>${ASK}` }; return { bank: x, energy: x, tech: x, csr: x }; };
 const TPL_KEYS = ['bank', 'energy', 'tech', 'csr', 'part', 'partprev'];
 const joinNames = (ns) => (ns.length < 2 ? ns[0] || '' : ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1]);
 // With 2+ projects the programs get their own rows in the email, so the hint line stays empty.
@@ -1072,11 +1085,11 @@ function addLinks(inner, sponsor, profileAttached) {
   return h.slice(0, at) + block + h.slice(at);
 }
 // ---- templates per person ----
-const projTpl = (pids) => (pids && pids.length === 1 ? (pids[0] === 'spna' ? spnaTpl() : pids[0] === 'afc' ? afcTpl() : pids[0] === 'olo' ? oloTpl() : {}) : {});
+const projTpl = (pids) => (pids && pids.length === 1 ? (pids[0] === 'spna' ? { ...spnaTpl(), ...spTpl('spna') } : pids[0] === 'afc' ? afcTpl() : pids[0] === 'olo' ? oloTpl() : spTpl(pids[0])) : {});
 const stdBody = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.b : (k === 'partprev' ? TPL.part : TPL[k] || TPL.csr); };
 const SUBJ = { fu: FU_SUBJECT, re: RE_SUBJECT, fup: FUP_SUBJECT, rep: REP_SUBJECT, part: PART_SUBJECT, partprev: PART_SUBJECT };
 const stdSubject = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.s : SUBJ[k] || STD_SUBJECT; };
-const TPL_V = 6; // bump when the standard emails change, so old saved copies don't hide the new text
+const TPL_V = 7; // bump when the standard emails change, so old saved copies don't hide the new text
 const savedBody = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tpl || {})[k]) || stdBody(k, pids);
 const savedSubject = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tplS || {})[k]) || subjectRich(stdSubject(k, pids));
 const prevYear = (x) => !x.sponsor && x.p.id === 'spna' && /\(2025\)/.test(x.role);
