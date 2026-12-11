@@ -327,3 +327,25 @@ details summary{list-style:none}details summary::before{content:'▸ ';}details[
 .mchip i{font-style:normal;font-weight:700;opacity:.75;font-family:'JetBrains Mono',monospace;font-size:10.5px}
 .mchip button{width:18px;height:18px;border-radius:50%;border:none;background:rgba(0,0,0,.06);color:inherit;cursor:pointer;line-height:1;padding:0}
 .mchip.off{opacity:.45;text-decoration:line-through}
+
+/* Send screen (0.1.34): compact two-line rows, clear Combine block, daily limit */
+.dlim{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:#1F3F7A;background:#EEF3FB;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.dlim.low{color:#8A2A1F;background:#FBEDEA}
+.cmb{display:flex;gap:12px;align-items:center;background:#EEF3FB;color:#1F3F7A;border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.4}
+.cmb b{display:block}.cmb span{color:#4B5A78}
+.seg{display:flex;border:1px solid #BFD0EC;border-radius:8px;overflow:hidden;flex-shrink:0}
+.seg button{height:30px;padding:0 12px;border:none;background:#fff;color:#1F3F7A;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.seg button+button{border-left:1px solid #BFD0EC}
+.seg button.on{background:#2E58A6;color:#fff;font-weight:600}
+.rlist{display:flex;flex-direction:column;border:1px solid #E6EAEB;border-radius:10px;max-height:153px;overflow:auto;background:#fff}
+.rrow{display:flex;align-items:center;gap:10px;padding:7px 12px;min-height:50px;border-bottom:1px solid #F1F3F3;cursor:pointer}
+.rrow:hover{background:#F7F9F9}.rrow.on{background:#EEF3FB}
+.rmain{flex:1;min-width:0}
+.rn{font-size:13px;font-weight:600;color:#1E2426;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rs{font-size:11.5px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rproj{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.rtop{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--c) 40%,#fff);color:color-mix(in srgb,var(--c) 80%,#000);font-size:11.5px;font-weight:600}
+.rtop i{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:10.5px;opacity:.8}
+.rmore{height:24px;min-width:30px;border-radius:999px;border:1px solid #D5DBDD;background:#fff;color:#4B5457;font-size:11.5px;font-weight:700;cursor:pointer}
+.rmore.on,.rmore:hover{border-color:#2E58A6;color:#2E58A6}
+.rdet{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px 10px;background:#F7F9F9;border-bottom:1px solid #F1F3F3}
