@@ -170,9 +170,9 @@ handle('data:export', async ({ tab, side, name }) => {
   return { saved: true, count: Math.max(0, rows.length - 1), file: path.basename(r.filePath) };
 });
 handle('data:setStatus', ({ tab, row, email, status, note }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note }));
-handle('mail:send', async ({ to, subject, html, attachment, attachment2, attachment3, from, fromName }) => {
+handle('mail:send', async ({ to, cc, subject, html, attachment, attachment2, attachment3, from, fromName }) => {
   if (sentToday() >= DAILY_LIMIT) throw new Error(`Daily limit reached (${DAILY_LIMIT}). This protects the gie.xyz domain from spam filters.`);
-  const r = await google.sendEmail({ to, subject, html, attachment, attachment2, attachment3, from, fromName, inline: inlineLogos(html) });
+  const r = await google.sendEmail({ to, cc, subject, html, attachment, attachment2, attachment3, from, fromName, inline: inlineLogos(html) });
   addSent(1);
   return r;
 });
@@ -183,7 +183,7 @@ handle('batch:save', (b) => { const old = readBatch() || {}; for (const k of ['s
 handle('batch:clear', () => { try { fs.unlinkSync(batchFile()); } catch {} return true; });
 handle('batch:progress', (p) => { sending = p && p.running ? { done: p.done, total: p.total } : null; trayMenu(); return true; });
 handle('batch:notify', ({ title, body }) => { try { new Notification({ title: String(title), body: String(body) }).show(); } catch {} return true; });
-handle('open:url', (url) => { if (/^https:\/\/script\.google\.com\//.test(url)) shell.openExternal(url); });
+handle('open:url', (url) => { if (/^https:\/\/script\.google\.com\//.test(url) || url === 'https://mail.google.com/mail/u/0/#settings/accounts') shell.openExternal(url); });
 handle('mail:draft', (msg) => google.createDraft({ ...msg, inline: inlineLogos(msg.html) }));
 handle('mail:signature', () => google.signature());
 handle('mail:sendas', () => google.sendAsList());

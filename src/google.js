@@ -139,7 +139,7 @@ function fromHeader(from, fromName) {
   const nm = String(fromName).replace(/[\r\n]/g, ' ');
   return `${/^[\x00-\x7F]*$/.test(nm) ? `"${nm.replace(/["\\]/g, '')}"` : encodeHeader(nm)} <${email}>`;
 }
-function buildRaw({ to, subject, html, attachment, attachment2, attachment3, inline, from, fromName }) {
+function buildRaw({ to, cc, subject, html, attachment, attachment2, attachment3, inline, from, fromName }) {
   const fh = fromHeader(from, fromName);
   const boundary = 'wasel_' + crypto.randomBytes(8).toString('hex');
   const rel = 'wasel_rel_' + crypto.randomBytes(8).toString('hex');
@@ -147,6 +147,7 @@ function buildRaw({ to, subject, html, attachment, attachment2, attachment3, inl
   const mime = [
     ...(fh ? [`From: ${fh}`] : []),
     `To: ${to}`,
+    ...(cc && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(cc) ? [`Cc: ${cc}`] : []),
     `Subject: ${encodeHeader(subject)}`,
     'MIME-Version: 1.0',
     `Content-Type: multipart/mixed; boundary="${boundary}"`, '',
