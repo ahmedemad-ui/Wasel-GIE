@@ -70,6 +70,7 @@ function authorize(hint) {
         // No "hd" here: it allows only one domain, and Wasel accepts gie.xyz, gie.ae and dsqr.xyz (checked after sign-in).
         access_type: 'offline', prompt: hint === 'olo' ? 'select_account consent' : 'consent',
       });
+      if (hint === 'olo') params.set('login_hint', OLO_EMAIL);
       shell.openExternal(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
     });
     setTimeout(() => { try { server.close(); } catch {} reject(new Error('Sign-in timed out')); }, 5 * 60 * 1000);
@@ -92,6 +93,8 @@ function oloSave() { const raw = JSON.stringify(olo); fs.writeFileSync(oloFile()
 function oloLoad() { try { const d = fs.readFileSync(oloFile()); olo = JSON.parse(safeStorage.isEncryptionAvailable() ? safeStorage.decryptString(d) : d.toString()); } catch { olo = null; } return olo; }
 function oloSignOut() { olo = null; try { fs.unlinkSync(oloFile()); } catch {} }
 function oloSession() { if (!olo) oloLoad(); return olo ? { email: olo.email, name: olo.name } : null; }
+// The 3olomngy sending Gmail: Google pre-fills it on the sign-in page, and only it is accepted here.
+const OLO_EMAIL = 'essam3olomngy@gmail.com';
 async function oloSignIn() {
   const t = await authorize('olo');
   const r = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${t.access_token}` } });
@@ -99,6 +102,7 @@ async function oloSignIn() {
   if (!r.ok || !me.email) throw new Error('Could not read the 3olomngy account. Try again.');
   if (!tokens) load();
   if (tokens && String(tokens.email).toLowerCase() === String(me.email).toLowerCase()) throw new Error('That is your main account. Sign in with the 3olomngy Gmail instead.');
+  if (String(me.email).toLowerCase() !== OLO_EMAIL) throw new Error(`Sign in with ${OLO_EMAIL}, the 3olomngy Gmail.`);
   if (!t.refresh_token) throw new Error('Google did not give Wasel lasting access. Try again and allow every box.');
   olo = { ...t, email: me.email, name: me.name || '' };
   oloSave();
