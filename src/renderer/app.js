@@ -903,8 +903,10 @@ const PART_SUBJECT = 'Invitation to take part in {PROJECT}';
 const MULTI_SUBJECT = 'STEM partnership opportunities with GIE';
 const FU_SUBJECT = 'Re: Partnership invitation: [Company] x {PROJECT}';
 const FU_BODY = `<p>Dear ${chip('first')},</p><p>Following up on my note from a few days ago, in case it got buried. We're lining up partners for the coming edition of <b>{PROJECT}</b>, and ${chip('company')} would be a great fit.</p><p>Would a quick 15-minute meeting this week or next work for you?</p><p>Best regards,</p>`;
-const RE_SUBJECT = 'Checking back: [Company] x {PROJECT}';
-const RE_BODY = `<p>Dear ${chip('first')},</p><p>I wanted to circle back once more on <b>{PROJECT}</b>, and see whether there is a way for ${chip('company')} to be involved.</p><p>If this isn't a fit, a short reply saying so would help me close the loop. And if a colleague handles CSR or sponsorship, I'd appreciate an introduction.</p><p>Best regards,</p>`;
+// Sponsors who never replied get a thank-you 30 days after the first email (approved 9 Dec). It is not a close:
+// it thanks them, says we are still interested in this or any other program, and leaves the door open.
+const RE_SUBJECT = 'Re: Partnership invitation: [Company] x {PROJECT}';
+const RE_BODY = `<p>Dear ${chip('first')},</p><p>Thank you for your time since my note about <b>{PROJECT}</b>. We're still very much interested in working with ${chip('company')}, whether on this edition or any of our other competitions and programs.</p><p>We're building a strong group of partners, and we'd be honoured to have ${chip('company')} among them.<!--PACK--></p><p>If anything catches your interest, would a quick meeting help? Just let me know.</p><p>Best regards,</p>`;
 // Participants (schools, centres, universities): no personal name needed; the greeting stays general.
 const FUP_SUBJECT = 'Following up: {PROJECT}';
 const FUP_BODY = `<p>Dear ${chip('first')},</p><p>A quick follow-up on my note about <b>{PROJECT}</b>, to make sure it reached the right person. I'd be glad to send the dates and help you register a team.</p><p>If it's easier, just reply here with any questions.</p><p>Best regards,</p>`;
@@ -923,7 +925,6 @@ const spnaTpl = () => {
     fup: { s: 'Re: ' + sOpen, b: `<p>Dear SeaPerch Coach,</p><p>A quick follow-up on my note from a few days ago, to make sure it reached the right person. ${early ? 'Early-bird registration for SeaPerch North Africa 2027 is open until January 1.' : 'Registration for SeaPerch North Africa 2027 is open.'} Registration and details are here: ${SPNA_URL}</p><p>If it's easier, reply to this email with any questions and I'll help you get a team registered.</p><p>Best regards,</p>` },
     rep: { s: 'SeaPerch North Africa 2027: still room for your team', b: `<p>Dear SeaPerch Coach,</p><p>I'm checking in once more about SeaPerch North Africa 2027. Registration is still open, the regional final takes place in Cairo in March, and the winning teams qualify for the international challenge in the USA on June 5\u20136.</p><p>If this isn't the right time, no problem at all. And if someone else at your school handles robotics or STEM competitions, I'd be grateful if you could pass this along: ${SPNA_URL}</p><p>Best regards,</p>` },
     fu: { s: 'Re: Partnership invitation: [Company] x SeaPerch North Africa', b: `<p>Dear ${chip('first')},</p><p>Following up on my note from a few days ago, in case it got buried. We're lining up partners for the 2027 edition, and ${chip('company')} would be a great fit<!--SECTOR-->.<!--PACK--></p><p>Would a quick 15-minute meeting this week or next work for you?</p><p>Best regards,</p>` },
-    re: { s: 'SeaPerch North Africa 2027: partner packs', b: `<p>Dear ${chip('first')},</p><p>I wanted to circle back once more on SeaPerch North Africa 2027. The regional final in Cairo is in March, so this is a good time to talk about how ${chip('company')} could be involved.</p><p>If this isn't a fit, a short reply saying so would help me close the loop. And if a colleague handles CSR or sponsorship, I'd appreciate an introduction.</p><p>Best regards,</p>` },
   };
 };
 const INTRO = `<p>I'm with Global Innovation &amp; Entrepreneurship (GIE), and we run <b>{PROJECT}</b>. {HINT}</p>`;
@@ -936,7 +937,7 @@ const GAIN = {
   csr: 'a CSR program that is already running and proven: your budget reaches students directly, your brand is on every stage, and you get clear results for your CSR and ESG report',
 };
 const ASKGAIN = (g) => `<p><b>We'd like ${chip('company')} to sponsor {PROJECT} this coming edition. In return, you get ${g}.</b></p><p>{HINT}<!--ATT--></p>`;
-const ASK = `<p>Would you be open to a 15-minute call next week? I'll walk you through the options and shape one around ${chip('company')}'s goals.</p><p>Best regards,</p>`;
+const ASK = `<p>Would you be open to a 15-minute meeting next week? I'll walk you through the options and shape one around ${chip('company')}'s goals.</p><p>Best regards,</p>`;
 const OPEN = `<p>Dear ${chip('first')},</p><p>${chip('why')}</p>`;
 // One standard email per sector. The app picks one for each person; the sender can pick another.
 const TPL = {
@@ -1094,7 +1095,7 @@ const projTpl = (pids) => (pids && pids.length === 1 ? (pids[0] === 'spna' ? { .
 const stdBody = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.b : (k === 'partprev' ? TPL.part : TPL[k] || TPL.csr); };
 const SUBJ = { fu: FU_SUBJECT, re: RE_SUBJECT, fup: FUP_SUBJECT, rep: REP_SUBJECT, part: PART_SUBJECT, partprev: PART_SUBJECT };
 const stdSubject = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.s : SUBJ[k] || STD_SUBJECT; };
-const TPL_V = 7; // bump when the standard emails change, so old saved copies don't hide the new text
+const TPL_V = 8; // bump when the standard emails change, so old saved copies don't hide the new text
 const savedBody = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tpl || {})[k]) || stdBody(k, pids);
 const savedSubject = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tplS || {})[k]) || subjectRich(stdSubject(k, pids));
 const prevYear = (x) => !x.sponsor && x.p.id === 'spna' && /\(2025\)/.test(x.role);
@@ -1148,7 +1149,7 @@ function openCompose(emails, pids, followup, fromPid) {
   const ids = pids && pids.length ? pids : [p.id];
   const aud = to.every((x) => x.sponsor) ? 'sp' : 'pt';
   const saved = ((S.settings.sendFrom || {})[`${ids[0]}|${aud}`]) || '';
-  S.compose = { aud, from: saved, auto: !followup, fuDays: 3, reDays: 7, followup: !!followup, pids: ids, to, tpl: 'auto', bodies: {}, subjects: {}, subjMulti: subjectRich(MULTI_SUBJECT), dirty: new Set(), cur: 0, why: true, whySel: {}, whyText: {}, mergeOff: new Set(), card: to.every((x) => x.sponsor), merge: false, attachment: null, sending: false, done: 0 };
+  S.compose = { aud, from: saved, auto: !followup, fuDays: 3, reDays: to.length && to.every((x) => x.sponsor) ? 30 : 7, followup: !!followup, pids: ids, to, tpl: 'auto', bodies: {}, subjects: {}, subjMulti: subjectRich(MULTI_SUBJECT), dirty: new Set(), cur: 0, why: true, whySel: {}, whyText: {}, mergeOff: new Set(), card: to.every((x) => x.sponsor), merge: false, attachment: null, sending: false, done: 0 };
   render();
   autoPack();
 }
@@ -1221,7 +1222,7 @@ ${C.followup ? '' : opt('togglewhy', 'Why you', C.why, 'On: approved reasons whe
 ${canMerge.length ? opt('togglemerge', 'Combine projects', C.merge, 'One email per person for all their projects') : ''}
 ${C.followup ? '' : opt('toggleauto', 'Auto follow-up', C.auto, C.auto ? `After ${C.fuDays} days if there is no reply, from your Gmail, even when your computer is off` : 'No automatic follow-up')}
 ${!C.followup && C.auto ? `<div class="optrow" style="cursor:default"><span><b>Follow-up after</b><span>Working days only (not Fri or Sat)</span></span><span style="display:flex;gap:6px;align-items:center"><input id="c-fud" type="number" min="1" max="60" class="input" style="width:60px;height:30px" value="${C.fuDays}"> days</span></div>
-<div class="optrow" style="cursor:default"><span><b>Then a reminder</b><span>Only if there is still no reply</span></span><select id="c-red" class="input" style="height:30px;width:130px">${[[0, 'Off'], [7, 'After 7 days'], [14, 'After 14 days'], [30, 'After 30 days']].map(([v, l]) => `<option value="${v}" ${C.reDays === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
+<div class="optrow" style="cursor:default"><span><b>${thxOnly(C) ? 'Then a thank-you' : 'Then a reminder'}</b><span>${thxOnly(C) ? '30 days after the first email, only if there is no reply' : 'Only if there is still no reply'}</span></span><select id="c-red" class="input" style="height:30px;width:130px">${(thxOnly(C) ? [[0, 'Off'], [30, 'On']] : [[0, 'Off'], [7, 'After 7 days'], [14, 'After 14 days'], [30, 'After 30 days']]).map(([v, l]) => `<option value="${v}" ${C.reDays === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
 <div class="optrow" style="cursor:default"><span><b>Partner pack</b><span>${C.attachment ? esc(C.attachment.name) + (C.autoPack ? ' · added automatically' : '') : 'No attachment'}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="attach">${C.attachment ? 'Change' : 'Attach PDF'}</button>${C.attachment ? '<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unattach">Remove</button>' : ''}</span></div>${C.legacy ? `<div class="optrow" style="cursor:default"><span><b>Legacy deck</b><span>${esc(C.legacy.name)}${C.autoLegacy ? ' · added automatically' : ''}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unlegacy">Remove</button></span></div>` : ''}
 <button class="optrow" data-action="schedopen"><span><b>Schedule</b><span>Pick a day and time; it goes out even if your computer is off</span></span>${ic('clock', 16)}</button></div>` : '';
   const xs = sentElsewhere(x);
@@ -1249,7 +1250,7 @@ ${xs.length ? `<div style="font-size:12px;color:#8A2A1F">${ic('info', 12, '#8A2A
 ${C.followup ? `<div>${ic('mail', 12)} Follow-up to people the team already emailed</div>` : `<div>${CHECK} Nobody on the team has emailed ${C.to.length > 1 ? 'these people' : 'this person'} from this project yet</div>`}
 <div style="color:#6B7477">Each person gets their own email, one by one, from your Gmail.</div></div>
 </div></div>
-<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #EEF0F0;position:relative"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : `${C.card !== false ? 'Numbers card on' : 'Numbers card off'} · ${C.followup ? '' : `Why you ${C.why ? `on (${C.to.filter((y) => hasReason(C, y)).length}/${C.to.length} reasons)` : 'off'} · `}${C.attachment ? '1 attachment' : 'No attachment'}${!C.followup && C.auto ? ` · Auto follow-up in ${C.fuDays}d${C.reDays ? ' + reminder' : ''}` : ''}`}</span>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #EEF0F0;position:relative"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : `${C.card !== false ? 'Numbers card on' : 'Numbers card off'} · ${C.followup ? '' : `Why you ${C.why ? `on (${C.to.filter((y) => hasReason(C, y)).length}/${C.to.length} reasons)` : 'off'} · `}${C.attachment ? '1 attachment' : 'No attachment'}${!C.followup && C.auto ? ` · Auto follow-up in ${C.fuDays}d${C.reDays ? (thxOnly(C) ? ' + thank-you at 30d' : ' + reminder') : ''}` : ''}`}</span>
 <div style="display:flex;gap:8px;align-items:center">${C.scheduling ? `<input id="c-when" type="datetime-local" class="input" style="height:38px;width:220px" value="${esc(C.when || defaultWhen())}" min="${esc(localNow())}"><button class="btn btn-s" data-action="schedcancel">Cancel</button><button class="btn btn-p" data-action="schedule" ${C.sending ? 'disabled' : ''}>${ic('clock', 15, '#fff')}Schedule ${Math.min(C.to.length, 40)}</button>` : `<span style="position:relative"><button class="btn btn-s" data-action="opts" ${C.sending ? 'disabled' : ''}>⚙ Options ▾</button>${options}</span><button class="btn btn-p" data-action="send" ${C.sending || left <= 0 || (S.bg && S.bg.running) ? 'disabled' : ''} ${S.bg && S.bg.running && !C.sending ? `title="Another send is running (${S.bg.done}/${S.bg.total})"` : ''}>${ic('send', 15, '#fff')}Send ${Math.min(C.to.length, Math.max(left, 0))} email${C.to.length > 1 ? 's' : ''}</button>`}</div></div>
 </div></div>`;
 }
@@ -1386,7 +1387,7 @@ const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDat
 function nextWorkday(base, days) { const d = new Date(base); d.setDate(d.getDate() + days); while ([5, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d; }
 async function stageDraft(C, x, pids, stage) {
   if (oloBlocked(C)) return;
-  const Cs = { ...C, followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: stage === 'fu' && x.sponsor ? C.attachment : null, legacy: stage === 'fu' && x.sponsor ? C.legacy : null, profile: stage === 'fu' && x.sponsor ? C.profile : null, to: [x], pids, cur: 0, dirty: new Set() };
+  const Cs = { ...C, followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: x.sponsor ? C.attachment : null, legacy: x.sponsor ? C.legacy : null, profile: x.sponsor ? C.profile : null, to: [x], pids, cur: 0, dirty: new Set() };
   const e = emailFor(Cs, x, false);
   return W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, false, true), e.pids)), attachment: Cs.attachment, attachment2: Cs.legacy, attachment3: Cs.profile, ...fromObj(C) });
 }
@@ -1395,10 +1396,11 @@ async function planAutoFor(C, plan, x, pids) {
   try {
     plan.fu.push(await stageDraft(C, x, pids, 'fu'));
     if (plan.reAt) plan.re.push(await stageDraft(C, x, pids, 're'));
-    return ` | Auto follow-up planned for ${ymd(new Date(plan.fuAt))}${plan.reAt ? ` and a reminder on ${ymd(new Date(plan.reAt))}` : ''}`;
+    return ` | Auto follow-up planned for ${ymd(new Date(plan.fuAt))}${plan.reAt ? ` and a ${thxOnly(C) ? 'thank-you' : 'reminder'} on ${ymd(new Date(plan.reAt))}` : ''}`;
   } catch (e) { plan.err = e; return ''; }
 }
-const newPlan = (C, base) => { const fuAt = nextWorkday(base, C.fuDays).getTime(); return { fu: [], re: [], fuAt, reAt: C.reDays > 0 ? nextWorkday(fuAt, C.reDays).getTime() : 0, since: base, err: null }; };
+const thxOnly = (C) => C.to.length > 0 && C.to.every((x) => x.sponsor);
+const newPlan = (C, base) => { const fuAt = nextWorkday(base, C.fuDays).getTime(); return { fu: [], re: [], fuAt, reAt: C.reDays > 0 ? (thxOnly(C) ? nextWorkday(base, 30) : nextWorkday(fuAt, C.reDays)).getTime() : 0, since: base, err: null }; };
 // One tab opens the Scheduler with every job; the person confirms once.
 function openPlan(plan, firstIds, firstAt) {
   if (!plan.fu.length) return false;
