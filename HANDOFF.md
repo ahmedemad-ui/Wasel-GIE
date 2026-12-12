@@ -1,0 +1,32 @@
+# Wasel GIE — READ FIRST (handoff, Dec 12, 2026 ~23:30 Cairo)
+
+## 0. Ahmed's rule for every change (his words, Dec 12)
+> «تعليمات عدم تغير اي شي تاني ابدا او المساس بشيء واحنا بنغير التعديلات دي»
+
+Change **only** what Ahmed asked for. Never remove, alter, restyle or "tidy" anything else (code, text, sheet data, versions, settings) while applying a change. When he says «قولي قبل ما تنفذ», explain the plan and change nothing until he says go. Talk to him in Egyptian Arabic; button and tab names stay in English as on screen.
+
+## 1. Live state right now
+- **Released:** `0.1.35` (Windows + Mac), Dec 12 ~00:35 UTC, from commit `693db34` on `main` (design pass: fonts ship with the app, toolbar/toggle fixes, "0" not "+0", Olomngy's own sign-in, reply preview fixes, 3olomngy portfolio v6). Installers are published to GitHub Releases of `ahmedemad-ui/Wasel-GIE-downloads` and `ahmedemad-ui/Wasel-GIE` (tag `v<version>`).
+- **Nothing local-only is waiting:** `main` on GitHub = the released code. No unapproved app change is pending in git.
+- **Data bridge (Apps Script, bound to the Wasel data sheet):** Version 4 on the same deployment (Olomngy client id + `aud` check). `backend/Code.gs` in this repo is the source.
+- **Website:** home + privacy pages at https://ahmedemad-ui.github.io/Wasel-GIE/ (GitHub Pages from `main` → `/docs`). Don't edit `docs/` unless Ahmed asks.
+- **Olomngy (علومنجي):** signs in with its own Google client (only `essam3olomngy@gmail.com`). The client file `src/oauth-olo.json` is **never** committed (public repo): release builds write it from the repo secret `OLO_OAUTH_JSON`, which Ahmed added himself.
+
+## 2. Open notes (not done — only when Ahmed says)
+1. **Secret in the public repo:** `src/oauth.json` (Wasel's Desktop Google sign-in client, id + secret) is committed and public. Plan offered, not approved: move it to a repo secret written at build time (like `OLO_OAUTH_JSON`), then Ahmed creates a new client secret in Google Cloud and disables the old one after the team has updated. Agents never create, read out or paste secrets.
+2. Project card wording not changed: Ground Robotics card says "8th edition, 80 participants" and "IEEE RAS as technical partner" — check with Ahmed before touching.
+3. The older pending lists (wasel-NEXT-VERSION-changes, addons 9 Dec, links override) live in Ahmed's old claude.ai project files; most items shipped in 0.1.34/0.1.35. Confirm with him before building any of them.
+
+## 3. Rules that stay
+- The repo is **public** (free Actions minutes). Never commit secrets, tokens or `src/oauth-olo.json`.
+- Commit as `git -c user.name="Ahmed Emad" -c user.email="ahmed.emad@gie.xyz" commit`.
+- **Bumping `version` in `package.json` and pushing to `main` builds and publishes Windows** (`release.yml`); installed apps update themselves. Only with Ahmed's explicit go («ارفع»). Batch fixes into one release.
+- Mac: Actions → `release-mac.yml` → Run workflow (manual).
+- Apps Script change = save + new version on the same deployment (Deploy → Manage deployments → Edit → New version).
+
+## 4. Release → Drive → links (only after his go)
+1. Bump version, push; run the Mac workflow; check the Windows `Setup.exe` and Mac `.dmg` are on the GitHub release.
+2. Drive (account `ahmed.emad@gie.xyz`): Windows → folder **"Wasl-GIE/Windows"** (`10W2MbQpHK4WDEFpcuuMOC3PbCZBB7-bS`), Mac → **"Wasl-GIE/Macbook"** (`1zqwKyC9imq_1cUaSq1lSrxNdg344TPxN`). Upload with **Composio `GOOGLEDRIVE_UPLOAD_FROM_URL`** from the public GitHub release URLs (the Drive connector refuses files over ~7 MB), named `Wasel-GIE-Setup-<version>.exe` / `Wasel-GIE-mac-<version>.dmg`. Check sizes match, then trash the previous version's file in each folder (Composio). Touch nothing else; sharing comes from the folders, add no shares.
+   - Now there: `Wasel-GIE-Setup-0.1.35.exe` (`115catr0FYj116bvP5KLGBHg6LtsQm9xn`), `Wasel-GIE-mac-0.1.35.dmg` (`1eqn3tA0uCOJcNheGf4hgv4xPha-X0tgw`).
+   - Other apps (same account): MARSAD → "MARSAD - GIE" (`1dmmy5Avyn0S55pyOAJjt-wOYTTM8S9Hj`); Pulse → "GIE Pulse" (`1N0uc4VQQRer4eNLtzcCQghhy1i4SbRWv`).
+3. Give Ahmed, short, in Egyptian Arabic: the Drive view links `https://drive.google.com/file/d/<id>/view` for Windows and Mac.
