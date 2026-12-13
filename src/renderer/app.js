@@ -240,6 +240,15 @@ function prevTagOf(note) {
   if (m.length) return m[m.length - 1][1];
   return WAS_TAG[was.trim()] || '';
 }
+// 0.1.37: a number the sheet stored as a number (1,224,777,177) shows as a phone again (01224777177).
+// Only for Egypt: the lost leading 0 comes back for mobiles (1xxxxxxxxx) and landlines (2xxxxxxxx).
+function phoneText(v, p) {
+  let t = String(v == null ? '' : v).trim();
+  if (/^\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, '');
+  if (p && p.c === 'EG' && (/^1[0125]\d{8}$/.test(t) || /^[2-9]\d{7,8}$/.test(t))) t = '0' + t;
+  return t;
+}
+const oloShown = () => { if (S.oloShow) return true; try { return localStorage.getItem('wasel.oloDevice') === '1'; } catch { return false; } };
 function contactsOf(p) {
   const rows = S.tabs?.[p.tab] || [];
   const out = [];
@@ -255,7 +264,7 @@ function contactsOf(p) {
     const status = (r[8] || 'لسه متبعتلوش').trim();
     out.push({
       p, row: i + 1, sponsor: (r[0] || '').trim() === 'سبونسر', org: r[1] || '', name: r[2] || '', role: r[3] || '',
-      email, noEmail, phone: r[5] || '', why: r[6] || '', source: r[7] || '', status, note,
+      email, noEmail, phone: phoneText(r[5], p), why: r[6] || '', source: r[7] || '', status, note,
       isNew: !!d && daysAgo(d) <= NEW_DAYS, date: d,
       cyc, prevTag: prevTagOf(note),
       bounced: /BOUNCED/i.test(cyc),
@@ -509,10 +518,10 @@ function vLogin() {
 <section class="grid-bg" style="flex:1;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden">
 <div style="position:absolute;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,rgba(46,88,166,.10),transparent 65%);top:50%;left:50%;transform:translate(-50%,-50%)"></div>
 <div class="card" style="position:relative;width:420px;padding:36px;display:flex;flex-direction:column;gap:24px;box-shadow:0 24px 60px rgba(21,27,29,.10);border-top:3px solid #E0A940">
-<img src="assets/gie.png" alt="Global Innovation & Entrepreneurship" style="width:220px">
+<img src="assets/gie.png" alt="Global Innovation & Entrepreneurship" style="width:220px" data-action="gielogo">
 <div><h1 class="sg" style="margin:0 0 8px;font-size:30px;letter-spacing:-.6px">Welcome back</h1><p style="margin:0;font-size:14.5px;color:#4B5457;line-height:1.55">Sign in with your GIE Google account. A browser tab opens to confirm, then you're in.</p></div>
 <button class="btn btn-s" style="height:52px;font-size:15px;border-radius:12px" data-action="signin" ${S.loading ? 'disabled' : ''}>${google}${S.loading ? 'Waiting for Google…' : 'Continue with Google'}</button>
-${S.oloClient ? `<button class="btn btn-s" style="height:44px;font-size:13.5px;border-radius:12px;gap:10px" data-action="signin-olo" ${S.loading ? 'disabled' : ''}><img src="assets/logos/olo.png" alt="" style="width:20px;height:20px;object-fit:contain;border-radius:4px">Sign in as 3olomngy</button>` : ''}
+${S.oloClient && oloShown() ? `<button class="btn btn-s" style="height:44px;font-size:13.5px;border-radius:12px;gap:10px" data-action="signin-olo" ${S.loading ? 'disabled' : ''}><img src="assets/logos/olo.png" alt="" style="width:20px;height:20px;object-fit:contain;border-radius:4px">Sign in as 3olomngy</button>` : ''}
 <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#6B7477;border-top:1px solid #EEF0F0;padding-top:18px">
 <span style="display:flex;align-items:center;gap:8px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B7477" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Only GIE accounts <span class="mono" style="color:#1E2426">gie.xyz · gie.ae</span></span>
 <span style="display:flex;align-items:center;gap:6px;font-size:12px;color:#6B7477">${ic('shield', 14, '#1F6B3A')}Secured by Google Workspace</span></div>
@@ -1895,9 +1904,11 @@ $app.addEventListener('click', async (e) => {
     return;
   }
   const a = d.action;
+  // 0.1.37: the 3olomngy sign-in button is hidden; 5 clicks on the GIE logo show it (or this computer signed in as 3olomngy before).
+  if (a === 'gielogo') { const now = Date.now(); S.logoClicks = (S.logoClicks || []).filter((t) => now - t < 3000).concat(now); if (S.logoClicks.length >= 5 && !S.oloShow) { S.oloShow = true; S.logoClicks = []; render(); } return; }
   if (a === 'signin' || a === 'signin-olo') {
     S.loading = true; render();
-    try { S.user = await W.signIn(a === 'signin-olo'); S.settings = await W.getSettings(); try { S.olo = await W.oloSession(); } catch {} S.view = 'country'; S.loading = false; await sync(true); }
+    try { S.user = await W.signIn(a === 'signin-olo'); if (a === 'signin-olo') { try { localStorage.setItem('wasel.oloDevice', '1'); } catch {} } S.settings = await W.getSettings(); try { S.olo = await W.oloSession(); } catch {} S.view = 'country'; S.loading = false; await sync(true); }
     catch (err) { S.loading = false; render(); toast(err.message, 6000); }
   }
   if (a === 'signout') { await W.signOut(); S.user = null; S.tabs = null; try { S.olo = await W.oloSession(); } catch { S.olo = null; } render(); }
