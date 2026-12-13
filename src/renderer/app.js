@@ -331,6 +331,8 @@ const totalsLine = (list, strong = '#1E2426') => `<span class="tot"><b class="mo
 // ---------- 0.1.27: reply summary without the signature or quoted text ----------
 function cleanReply(t) {
   let s = String(t || '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  // 0.1.37: drop an email classification label some companies put first ("public access", "Internal", "Confidential")
+  s = s.replace(/^\s*(public|internal|confidential|general|restricted)( access| use( only)?)?\b\s*[-:]?\s*/i, '');
   // Skip the greeting line ("Dear @ahmed.emad@… ,", "Hi Ahmed,") so the preview starts at the real message
   s = s.replace(/^\s*(Dear|Hi|Hello|Hey|Good (morning|afternoon|evening)|Greetings)\b[^]{0,90}?(?:,\s*|(?=\b(Thank|Thanks|I|We|Please|Kindly|Following|Regarding|Many|Noted|Sure|Yes)\b))/i, '');
   const cut = [/\bOn (Mon|Tue|Wed|Thu|Fri|Sat|Sun|\d)[^]{0,120}?wrote:?/i, /-{2,}\s*Original Message/i, /\bFrom:\s/i, /\bSent from my\b/i, /\b(Best|Kind|Warm(est)?|Warm) regards\b/i, /(^|[.!?]\s*)Regards\b/i, /\bMany thanks\b/i, /\bThanks( and regards)?\s*[,!.]?\s*$/i, /\bThank you\s*[,!.]?\s*[A-Z][a-z]+/, /\bCheers\b/i, /\bSincerely\b/i, /مع (خالص )?(التحية|التقدير)/, /وتفضلوا بقبول/, /(?:\+|00)\d[\d\s().-]{7,}/, /\b(Tel|Mob(ile)?|Phone|M|T)\s*[:.]\s*\+?\d/i, /[\w.+-]+@[\w-]+\.[\w.]+/, /linkedin\.com/i, /\bwww\.[\w-]+\./i, /^--\s/m, /\s--\s/];
@@ -385,7 +387,7 @@ function sectorOf(x) { if (!x.sponsor) return 'part'; const t = `${x.org} ${x.em
 // ---- Replies: read them from Gmail, keep a short summary, tag how interested they sound ----
 const AUTO_RE = /out of (the )?office|automatic reply|auto[- ]?reply|autoreply|away from (the )?office|on (annual |sick |maternity )?leave|limited access to (my )?e-?mail|currently (away|travell?ing|out)|will be back|رد تلقائي|خارج المكتب|في إجازة|اجازة/i;
 const INTEREST = [
-  ['Not now', /not (interested|at this time|this year|a fit|in a position)|no budget|budget (is )?(already )?(allocated|closed|exhausted)|unfortunately|we (will|must|have to) (pass|decline)|decline|unable to|can'?t (support|sponsor)|maybe next year|مش (مهتمين|مناسب|السنة دي)|للأسف|نعتذر|لا نستطيع|الميزانية/i],
+  ['Not now', /not (interested|at this time|this year|a fit|in a position)|fall(s)? outside|outside (of )?our (current )?(scope|focus|strategy|priorities|plan)|(does not|doesn'?t|do not|don'?t) (align|fit|match)|not (align|aligned) with|regret to|no budget|budget (is )?(already )?(allocated|closed|exhausted)|unfortunately|we (will|must|have to) (pass|decline)|decline|unable to|can'?t (support|sponsor)|maybe next year|مش (مهتمين|مناسب|السنة دي)|للأسف|نعتذر|لا نستطيع|الميزانية/i],
   ['Interested', /interest|(further|to) discuss|discuss (the |a |this )?(potential |possible )?(collaboration|partnership|sponsorship|opportunity)|let'?s (talk|meet|schedule)|happy to (discuss|meet|connect|talk)|please (share|send)|send (us |me )?(the |more )?(deck|details|proposal|pack|package|info)|book a (call|meeting)|available (on|for|next)|set up a (call|meeting)|sounds (good|great)|we('d| would) (love|like) to|مهتم|ابعت(وا)?( لنا| لي)? (التفاصيل|الباكدج|العرض)|نحدد (ميعاد|موعد)|نتقابل|نتكلم/i],
   ['Maybe', /later|next (quarter|month)|forward(ed)? (this |it )?to|loop(ing)? in|colleague|right person|get back to you|review (it|this|internally)|let me check|more information|question|كمان شوية|هنرجعلك|هنراجع|زميل/i],
 ];
