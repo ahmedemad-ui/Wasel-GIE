@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('wasel', {
   replies: (addresses, acct) => call('mail:replies', addresses, acct),
   bounces: (addresses, acct) => call('mail:bounces', addresses, acct),
   pickFile: () => call('file:pick'),
+  openFile: (f) => call('file:open', f),
+  saveFile: (f) => call('file:save', f),
   pack: (name) => call('pack:get', name),
   waStatus: (a) => call('wa:status', a),
   waOpen: (a) => call('wa:open', a),

@@ -210,6 +210,18 @@ handle('pack:get', (name) => {
   const buf = fs.readFileSync(path.join(__dirname, 'renderer', 'assets', 'packs', name));
   return { name, type: 'application/pdf', base64: buf.toString('base64'), size: buf.length };
 });
+// 0.1.37: an attachment can be opened to look at it, or saved to the computer.
+const safeName = (n) => String(n || 'file.pdf').replace(/[^\w.\- ]+/g, '_').slice(0, 120) || 'file.pdf';
+handle('file:open', async ({ name, base64 }) => {
+  const dir = path.join(app.getPath('temp'), 'wasel-view'); fs.mkdirSync(dir, { recursive: true });
+  const f = path.join(dir, safeName(name)); fs.writeFileSync(f, Buffer.from(String(base64 || ''), 'base64'));
+  const err = await shell.openPath(f); if (err) throw new Error(err); return true;
+});
+handle('file:save', async ({ name, base64 }) => {
+  const r = await dialog.showSaveDialog(win, { defaultPath: safeName(name), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (r.canceled || !r.filePath) return false;
+  fs.writeFileSync(r.filePath, Buffer.from(String(base64 || ''), 'base64')); return true;
+});
 handle('file:pick', async () => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
