@@ -397,7 +397,7 @@ const clean = (t) => String(t).replace(/&#39;/g, "'").replace(/&quot;/g, '"').re
 function lastReply(c) { const m = [...cn(c).matchAll(/Reply \((Interested|Maybe|Not now|Auto-reply)\) on (\d{4}-\d{2}-\d{2}): ([^|]*)/g)]; const l = m[m.length - 1]; return l ? { tag: l[1], date: new Date(l[2]), text: cleanReply(l[3]) || l[3].trim() } : null; }
 const REPLY_C = { Interested: ['#E3F3E8', '#1F6B3A'], Maybe: ['#FBF3E2', '#7A4B00'], 'Not now': ['#FBE3DF', '#8A2A1F'], 'Auto-reply': ['#EEF0F0', '#4B5457'] };
 let checkingReplies = false;
-setTimeout(() => checkReplies(true), 30000); setInterval(() => checkReplies(true), 10 * 60 * 1000);
+setTimeout(() => checkReplies(true), 30000); setInterval(() => checkReplies(true), 3 * 60 * 1000);
 async function checkReplies(silent) {
   if (checkingReplies || !S.tabs || !S.user) return; checkingReplies = true;
   try {
@@ -1252,7 +1252,7 @@ ${C.followup ? '' : opt('toggleauto', 'Auto follow-up', C.auto, C.auto ? `After 
 ${!C.followup && C.auto ? `<div class="optrow" style="cursor:default"><span><b>Follow-up after</b><span>Working days only (not Fri or Sat)</span></span><span style="display:flex;gap:6px;align-items:center"><input id="c-fud" type="number" min="1" max="60" class="input" style="width:60px;height:30px" value="${C.fuDays}"> days</span></div>
 <div class="optrow" style="cursor:default"><span><b>Then a second follow-up</b><span>After the first follow-up, only if there is still no reply</span></span><select id="c-red" class="input" style="height:30px;width:130px">${[[0, 'Off'], [7, 'After 7 days'], [14, 'After 14 days']].map(([v, l]) => `<option value="${v}" ${C.reDays === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
 <div class="optrow" style="cursor:default"><span><b>Then a thank-you</b><span>30 days after the first email, only if there is no reply</span></span><select id="c-thx" class="input" style="height:30px;width:130px">${[[0, 'Off'], [1, 'On']].map(([v, l]) => `<option value="${v}" ${(C.thx ? 1 : 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
-<div class="optrow" style="cursor:default"><span><b>Partner pack</b><span>${C.attachment ? esc(C.attachment.name) + (C.autoPack ? ' · added automatically' : '') : 'No attachment'}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="attach">${C.attachment ? 'Change' : 'Attach PDF'}</button>${C.attachment ? '<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unattach">Remove</button>' : ''}</span></div>${C.legacy ? `<div class="optrow" style="cursor:default"><span><b>Legacy deck</b><span>${esc(C.legacy.name)}${C.autoLegacy ? ' · added automatically' : ''}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unlegacy">Remove</button></span></div>` : ''}
+<div class="optrow" style="cursor:default"><span><b>Partner pack</b><span>${C.attachment ? esc(C.attachment.name) + (C.autoPack ? ' · added automatically' : '') : 'No attachment'}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="attach">${C.attachment ? 'Change' : 'Attach PDF'}</button>${C.attachment ? '<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unattach">Remove</button>' : ''}</span></div>${C.legacy ? `<div class="optrow" style="cursor:default"><span><b>Legacy deck</b><span>${esc(C.legacy.name)}${C.autoLegacy ? ' · added automatically' : ''}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="changelegacy">Change</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unlegacy">Remove</button></span></div>` : ''}${C.profile ? `<div class="optrow" style="cursor:default"><span><b>Company profile</b><span>${esc(C.profile.name)}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="changeprofile">Change</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unprofile">Remove</button></span></div>` : ''}
 <button class="optrow" data-action="schedopen"><span><b>Schedule</b><span>Pick a day and time; it goes out even if your computer is off</span></span>${ic('clock', 16)}</button></div>` : '';
   const xs = sentElsewhere(x);
   return `<div class="overlay" style="padding-top:24px"><div class="card compose" style="width:1180px;max-height:calc(100vh - 54px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.25)">
@@ -1524,7 +1524,10 @@ const localNow = () => localStamp(new Date());
 function defaultWhen() { const d = new Date(); d.setDate(d.getDate() + 1); while ([5, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return localStamp(d); }
 function whyPanel(C, x) {
   const n = C.to.filter((y) => hasReason(C, y)).length;
-  const head = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="label" style="font-size:10px;display:flex;gap:6px;align-items:center">${ic('star', 13)}Why you · ${esc(firstName(x.name) || x.org)}</span><span style="font-size:12px;color:#4B5457"><b>${n}</b> of ${C.to.length} have a reason${C.why ? '' : ' · <b style="color:#8A2A1F">Why you is off</b>'}</span></div>`;
+  // 0.1.37: the panel is closed by default; the arrow opens it.
+  const open = !!S.whyOpen;
+  const head = `<div data-action="whytoggle" style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer"><span class="label" style="font-size:10px;display:flex;gap:6px;align-items:center"><span style="display:inline-block;width:12px;font-size:12px;color:#4B5457">${open ? '▾' : '▸'}</span>${ic('star', 13)}Why you · ${esc(firstName(x.name) || x.org)}</span><span style="font-size:12px;color:#4B5457"><b>${n}</b> of ${C.to.length} have a reason${C.why ? '' : ' · <b style="color:#8A2A1F">Why you is off</b>'}</span></div>`;
+  if (!open) return `<div class="whyp">${head}</div>`;
   if (!C.why) return `<div class="whyp">${head}<div style="font-size:12.5px;color:#6B7477">Everyone gets the line from their role. Turn Why you on under Options to use reasons.</div></div>`;
   const rs = x.fit && !x.fit.rejected ? x.fit.reasons : [];
   const sel = whyPicked(C, x); const ok = approvedWhy(x);
@@ -1963,6 +1966,10 @@ $app.addEventListener('click', async (e) => {
   if (a === 'togglewhy' && S.compose) { readEditors(); S.compose.why = !S.compose.why; render(); }
   if ((a === 'mergeon' || a === 'mergeoff') && S.compose) { readEditors(); S.compose.merge = a === 'mergeon'; render(); }
   if (a === 'togglemerge' && S.compose) { readEditors(); S.compose.merge = !S.compose.merge; render(); }
+  if (a === 'whytoggle') { S.whyOpen = !S.whyOpen; readEditors(); render(); return; }
+  if (a === 'changelegacy' && S.compose) { try { const f = await W.pickFile(); if (f) { S.compose.legacy = f; S.compose.autoLegacy = false; S.compose.noLegacy = true; render(); } } catch (err) { toast(err.message); } }
+  if (a === 'changeprofile' && S.compose) { try { const f = await W.pickFile(); if (f) { S.compose.profile = f; S.compose.noProfile = true; render(); } } catch (err) { toast(err.message); } }
+  if (a === 'unprofile' && S.compose) { S.compose.profile = null; S.compose.noProfile = true; render(); }
   if (a === 'unlegacy' && S.compose) { S.compose.legacy = null; S.compose.autoLegacy = false; S.compose.noLegacy = true; render(); }
   if (a === 'unattach' && S.compose) { S.compose.attachment = null; S.compose.autoPack = false; S.compose.noAuto = true; render(); }
   if (a === 'tplreset' && S.compose) { const C = S.compose; const k = curKey(C); C.bodies[k] = fillProject(stripSignoff(stdBody(k, C.pids)), C.pids); C.subjects[k] = fillProject(subjectRich(stdSubject(k, C.pids)), C.pids); C.dirty.add(k); render(); toast('Back to the standard text.'); }
