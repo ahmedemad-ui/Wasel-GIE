@@ -1187,6 +1187,8 @@ function openCompose(emails, pids, followup, fromPid) {
 // Each project's partner pack is attached automatically to sponsor emails, and its participants guide to participant emails.
 async function autoPack() {
   const C = S.compose; if (!C || !W.pack) return;
+  // 0.1.38: follow-ups and thank-yous go without attachments; the files went with the first email.
+  if (C.followup) return;
   const p = C.pids.length === 1 && PROJECTS.find((x) => x.id === C.pids[0]);
   // The project's legacy deck (logos of past partners) goes next to the partner pack in sponsor emails.
   const wantLegacy = p && C.to.every((x) => x.sponsor) ? (p.legacy || null) : null;
@@ -1484,7 +1486,7 @@ const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDat
 function nextWorkday(base, days) { const d = new Date(base); d.setDate(d.getDate() + days); while ([5, 6].includes(d.getDay())) d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); return d; }
 async function stageDraft(C, x, pids, stage, thread) {
   if (oloBlocked(C)) return;
-  const Cs = { ...C, followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: x.sponsor ? C.attachment : null, legacy: x.sponsor ? C.legacy : null, profile: x.sponsor ? C.profile : null, to: [x], pids, cur: 0, dirty: new Set() };
+  const Cs = { ...C, followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: null, legacy: null, profile: null, to: [x], pids, cur: 0, dirty: new Set() };
   const e = emailFor(Cs, x, false);
   // 0.1.36: answers the first email, so the whole sequence stays in one conversation.
   return W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, false, true), e.pids)), attachment: Cs.attachment, attachment2: Cs.legacy, attachment3: Cs.profile, ...fromObj(C), ...(thread ? { thread } : { reply: true }) });
