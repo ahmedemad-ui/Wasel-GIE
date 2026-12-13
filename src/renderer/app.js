@@ -434,7 +434,10 @@ async function checkReplies(silent) {
     }
     if (!silent || real || bounced.length) toast(real ? `${real} new repl${real === 1 ? 'y' : 'ies'} found${auto ? ` · ${auto} auto-repl${auto === 1 ? 'y' : 'ies'} ignored` : ''}.` : bounced.length ? `${bounced.length} bounced email${bounced.length > 1 ? 's' : ''} moved to Needs review.` : auto ? `Only auto-replies (out of office) so far — still waiting.` : 'No replies yet.', 5000);
     if (real || auto || bounced.length) sync(true);
-  } catch (err) { if (!silent) toast(err.message); } finally { checkingReplies = false; }
+  } catch (err) {
+    // 0.1.37: an automatic check that fails says so (at most once every 30 minutes), instead of stopping without a word.
+    if (!silent || !S.replyErrAt || Date.now() - S.replyErrAt > 30 * 60 * 1000) { S.replyErrAt = Date.now(); toast(`Checking replies failed: ${err.message}`, 8000); }
+  } finally { checkingReplies = false; }
 }
 // Status rules: "Sent" only comes from a real send in Wasel; reply/interest only after a recorded send;
 // a recorded send can't be undone (except the test row).

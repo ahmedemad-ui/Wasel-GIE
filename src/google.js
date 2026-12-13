@@ -284,6 +284,17 @@ async function sendAsList() {
 // Replies from a list of addresses in the last 60 days: [{ email, date, subject, snippet, auto }]
 // 0.1.34: only real replies count. A message counts when it is in a thread where I sent this person an email,
 // and I'm in its To line (a mail where I'm only in CC is someone writing to someone else).
+// Messages already read once are kept in memory, so a check every few minutes only reads what's new from Gmail.
+const MSG_CACHE = new Map();
+const OTHER_CACHE = new Map();
+async function msgMeta(id, acct) {
+  const k = `${acct || ''}|${id}`;
+  if (!MSG_CACHE.has(k)) {
+    MSG_CACHE.set(k, await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Auto-Submitted&metadataHeaders=X-Autoreply&metadataHeaders=X-Autorespond`, {}, acct));
+    if (MSG_CACHE.size > 5000) MSG_CACHE.delete(MSG_CACHE.keys().next().value);
+  }
+  return MSG_CACHE.get(k);
+}
 async function repliesFrom(addresses, acct) {
   const out = [];
   const mine = new Set([((acct === 'olo' ? oloSession() : session())?.email || '').toLowerCase()]);
@@ -302,7 +313,7 @@ async function repliesFrom(addresses, acct) {
     const q = `newer_than:60d -in:sent (${chunk.map((a) => `from:${a}`).join(' OR ')})`;
     const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&includeSpamTrash=true&q=${encodeURIComponent(q)}`, {}, acct);
     for (const m of r.messages || []) {
-      const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Auto-Submitted&metadataHeaders=X-Autoreply&metadataHeaders=X-Autorespond`, {}, acct);
+      const msg = await msgMeta(m.id, acct);
       const h = (n) => (msg.payload.headers.find((x) => x.name.toLowerCase() === n.toLowerCase())?.value || '');
       if ((msg.labelIds || []).includes('TRASH')) continue;
       const spam = (msg.labelIds || []).includes('SPAM');
@@ -317,6 +328,40 @@ async function repliesFrom(addresses, acct) {
       out.push({ email: email.toLowerCase(), id: m.id, threadId: msg.threadId, date: Number(msg.internalDate), subject: h('Subject'), snippet: (spam ? '(found in spam) ' : '') + (msg.snippet || ''), auto, spam });
     }
   }
+  // 0.1.37: a reply from another address (a colleague, or the same person's other mailbox) in a conversation
+  // we started with one of these people counts as their reply.
+  const want = addresses.map((a) => a.toLowerCase());
+  const seen = new Set(out.map((o) => o.id));
+  const q2 = 'newer_than:60d -in:sent -in:chats -category:promotions -category:social -category:forums -from:(noreply OR no-reply OR donotreply OR mailer-daemon OR postmaster OR notifications OR drive-shares-dm-noreply OR calendar-notification)';
+  let pageToken = '', pages = 0;
+  do {
+    const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=100&q=${encodeURIComponent(q2)}${pageToken ? `&pageToken=${pageToken}` : ''}`, {}, acct);
+    for (const m of r.messages || []) {
+      if (seen.has(m.id)) continue;
+      const k = `${acct || ''}|${m.id}`;
+      if (!OTHER_CACHE.has(k)) {
+        let hit = null;
+        const msg = await msgMeta(m.id, acct);
+        const h = (n) => ((msg.payload && msg.payload.headers) || []).find((x) => x.name.toLowerCase() === n.toLowerCase())?.value || '';
+        const from = h('From').toLowerCase();
+        if (![...mine].some((a) => a && from.includes(a)) && !want.some((a) => from.includes(a))) {
+          if (!threads.has(msg.threadId)) await sentTo(msg.threadId, '');
+          const sentLists = threads.get(msg.threadId) || [];
+          const email = want.find((a) => sentLists.some((to) => to.includes(a)));
+          if (email) {
+            const as = h('Auto-Submitted').toLowerCase();
+            const auto = (as && as !== 'no') || !!h('X-Autoreply') || !!h('X-Autorespond');
+            const via = (from.match(/[^\s<>"]+@[^\s<>"]+/) || [''])[0];
+            hit = { email, id: m.id, threadId: msg.threadId, date: Number(msg.internalDate), subject: h('Subject'), snippet: `${msg.snippet || ''}${via ? ` (from ${via})` : ''}`, auto, spam: false };
+          }
+        }
+        OTHER_CACHE.set(k, hit);
+      }
+      const hit = OTHER_CACHE.get(k);
+      if (hit && want.includes(hit.email)) { out.push(hit); seen.add(m.id); }
+    }
+    pageToken = r.nextPageToken || '';
+  } while (pageToken && ++pages < 3);
   return out;
 }
 
