@@ -1396,43 +1396,70 @@ async function waAuto() {
     if (jobs.length) await waRun(jobs.slice(0, left), 'Automatic WhatsApp follow-ups', true);
   }
 }
-// 0.1.36: 3olomngy sends from its own Gmail, which the Wasel Scheduler can't reach, so its follow-up, second follow-up
-// and thank-you go out from Wasel itself while it is open (working hours), in the same conversation as the first email.
-// Only for first emails sent from this version on; anyone who replied (checked in Gmail right before) gets nothing more.
+// 0.1.36: 3olomngy sends from its own Gmail, which the Wasel Scheduler can't reach. So Wasel tells you when its
+// follow-up, second follow-up or thank-you is due (or overdue, the next time you open it) and sends them when you press
+// "Send now", in the same conversation as the first email. Only for first emails sent from this version on.
+// Anyone who replied (checked in Gmail right before each email) gets nothing more.
 const OLO_AUTO_FROM = '2026-12-13';
+const OLO_LAB = { fu: 'Auto follow-up', re: 'Auto second follow-up', thx: 'Auto thank-you' };
 const oloStepDay = (note, lab) => { const r = String(note || '').match(new RegExp(`(?:^|\\| )${lab} sent on (\\d{4}-\\d{2}-\\d{2})`)); return r ? new Date(`${r[1]}T10:00:00`) : null; };
-async function oloAuto() {
-  if (!S.user || !S.olo || S.oloBusy || !S.tabs || !waHours() || (S.bg && S.bg.running)) return;
-  const p = ALL_PROJECTS.find((q) => q.id === 'olo'); if (!p) return;
-  S.oloBusy = true; let sent = 0;
+function oloStage(x) {
+  if (x.status !== 'اتبعت' || x.bounced || x.noEmail || replyAnywhere(x)) return '';
+  const m = String(x.note || '').match(/\bSent by \S+ on (\d{4}-\d{2}-\d{2})/);
+  if (!m || m[1] < OLO_AUTO_FROM || oloStepDay(x.note, OLO_LAB.thx)) return '';
+  const first = new Date(`${m[1]}T10:00:00`), f1 = oloStepDay(x.note, OLO_LAB.fu), f2 = oloStepDay(x.note, OLO_LAB.re), now = Date.now();
+  if (!f1) return now >= nextWorkday(first, 3).getTime() ? 'fu' : '';
+  if (!f2) return now >= nextWorkday(f1, 7).getTime() ? 're' : '';
+  return now >= Math.max(nextWorkday(first, 30).getTime(), nextWorkday(f2, 3).getTime()) ? 'thx' : '';
+}
+const oloProject = () => ALL_PROJECTS.find((q) => q.id === 'olo');
+function oloDue() { const p = oloProject(); if (!p || !S.tabs) return []; try { return contactsOf(p).map((x) => ({ x, stage: oloStage(x) })).filter((j) => j.stage); } catch { return []; } }
+// Runs when Wasel opens and every 10 minutes: shows the reminder once a day (or again after "Later" the next time Wasel opens).
+async function oloCheck() {
+  if (!S.user || !S.olo || S.oloBusy || S.oloPop || S.compose || S.bgDone) return;
+  const due = oloDue(); if (!due.length) return;
+  const today = ymd(new Date()); if (S.oloLater === today) return;
+  S.oloPop = { n: due.length, fu: due.filter((j) => j.stage === 'fu').length, re: due.filter((j) => j.stage === 're').length, thx: due.filter((j) => j.stage === 'thx').length };
+  if (S.oloNotified !== today) { S.oloNotified = today; W.notify({ title: 'Wasel: 3olomngy emails are due', body: `${due.length} follow-up email${due.length === 1 ? '' : 's'} are waiting. Open Wasel and press Send now.` }).catch(() => {}); }
+  render();
+}
+function vOloPop() {
+  const d = S.oloPop; const part = (k, l) => (d[k] ? `<li><b>${d[k]}</b> ${l}</li>` : '');
+  return `<div class="overlay pop"><div class="card" style="width:480px;max-width:92vw;padding:22px 24px;display:flex;flex-direction:column;gap:12px">
+<div class="sg" style="font-size:18px;font-weight:700">3olomngy emails are due</div>
+<div style="font-size:14px;line-height:1.55"><b>${d.n}</b> email${d.n === 1 ? '' : 's'} should go out from the 3olomngy Gmail, in the same conversation as the first email:</div>
+<ul style="margin:0 0 0 18px;font-size:13.5px">${part('fu', 'follow-up (3 days after the first email)')}${part('re', 'second follow-up (7 days after the first follow-up)')}${part('thx', 'thank-you (30 days after the first email)')}</ul>
+<div style="font-size:12.5px;color:#6B7477">Anyone who replied is skipped. Sending goes on in the background, even if you close this window.</div>
+<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px"><button class="btn btn-s" data-action="ololater">Later</button><button class="btn btn-p" data-action="olosend">Send now (${d.n})</button></div></div></div>`;
+}
+async function oloSend() {
+  S.oloPop = null; render();
+  if (S.oloBusy) return;
+  const p = oloProject(); if (!p) return;
+  S.oloBusy = true; let sent = 0, skipped = 0, stopped = '';
+  toast('Sending 3olomngy follow-ups in the background…', 6000);
   try {
-    for (const x0 of contactsOf(p)) {
-      if (sent >= 20) break;
-      if (x0.status !== 'اتبعت' || x0.bounced || x0.noEmail || replyAnywhere(x0)) continue;
-      const m = String(x0.note || '').match(/\bSent by \S+ on (\d{4}-\d{2}-\d{2})/);
-      if (!m || m[1] < OLO_AUTO_FROM) continue;
-      const first = new Date(`${m[1]}T10:00:00`), f1 = oloStepDay(x0.note, 'Auto follow-up'), f2 = oloStepDay(x0.note, 'Auto second follow-up');
-      if (oloStepDay(x0.note, 'Auto thank-you')) continue;
-      const now = Date.now();
-      const stage = !f1 ? (now >= nextWorkday(first, 3).getTime() ? 'fu' : '') : !f2 ? (now >= nextWorkday(f1, 7).getTime() ? 're' : '') : (now >= Math.max(nextWorkday(first, 30).getTime(), nextWorkday(f2, 3).getTime()) ? 'thx' : '');
-      if (!stage) continue;
-      try { const r = await W.replies([x0.email], 'olo'); if ((r || []).some((z) => !z.auto)) continue; } catch { continue; }
+    const jobs = oloDue();
+    for (const [i, j0] of jobs.entries()) {
+      try { const r = await W.replies([j0.x.email], 'olo'); if ((r || []).some((z) => !z.auto)) { skipped++; continue; } } catch { skipped++; continue; }
       // The sheet is read again, so two computers never send the same step.
-      try { S.tabs = await W.loadData(); IDX = null; } catch { continue; }
-      const x = contactsOf(p).find((y) => y.email.toLowerCase() === x0.email.toLowerCase());
-      if (!x || x.note !== x0.note || x.status !== 'اتبعت') continue;
+      try { S.tabs = await W.loadData(); IDX = null; } catch { skipped++; continue; }
+      const x = contactsOf(p).find((y) => y.email.toLowerCase() === j0.x.email.toLowerCase());
+      const stage = x ? oloStage(x) : '';
+      if (!x || stage !== j0.stage) { skipped++; continue; }
       const C = { pids: ['olo'], to: [x], followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: null, legacy: null, profile: null, cur: 0, dirty: new Set(), whySel: {}, whyText: {}, mergeOff: new Set(), tpl: 'auto' };
-      const lab = { fu: 'Auto follow-up', re: 'Auto second follow-up', thx: 'Auto thank-you' }[stage];
       try {
         const e = emailFor(C, x, false);
         await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, false, true), e.pids)), ...fromObj(C), reply: true });
-      } catch (err) { console.warn('3olomngy auto', err); if (isLimitErr(err.message)) break; continue; }
+      } catch (err) { console.warn('3olomngy follow-up', err); if (isLimitErr(err.message)) { stopped = err.message; break; } skipped++; continue; }
       sent++;
-      try { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note ? x.note + ' | ' : ''}${lab} sent on ${ymd(new Date())}` }); } catch (err) { console.warn('3olomngy note', err); }
-      await new Promise((r) => setTimeout(r, 8000 + Math.random() * 7000));
+      try { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note ? x.note + ' | ' : ''}${OLO_LAB[stage]} sent on ${ymd(new Date())}` }); } catch (err) { console.warn('3olomngy note', err); }
+      if (i < jobs.length - 1) await new Promise((r) => setTimeout(r, 8000 + Math.random() * 7000));
     }
   } finally { S.oloBusy = false; }
-  if (sent) { await sync(true); toast(`3olomngy: ${sent} automatic follow-up email${sent === 1 ? '' : 's'} sent.`, 7000); }
+  await sync(true);
+  const msg = stopped || `3olomngy: ${sent} follow-up email${sent === 1 ? '' : 's'} sent${skipped ? `, ${skipped} skipped (replied or already sent)` : ''}.`;
+  toast(msg, 9000); W.notify({ title: 'Wasel: 3olomngy', body: msg }).catch(() => {});
 }
 // ---------- automatic follow-up and reminder ----------
 // For each first email, two more drafts wait in the sender's Gmail (follow-up, then a reminder). The Wasel Scheduler
@@ -1762,6 +1789,7 @@ function render() {
   if (S.user && !S.splash && S.settings.welcomed) html += footer();
   if (S.compose) html += vCompose();
   else if (S.bgDone) html += vBgDone();
+  else if (S.oloPop) html += vOloPop();
   else if (S.fitPop) html += vFitPop();
   else if (S.warmPop) html += vWarmPop();
   const viewKey = (S.splash ? 's' : '') + (S.user ? S.view + ':' + (S.pid || '') + ':' + S.ptab + ':' + (S.view === 'list' ? S.list : '') : 'login') + (S.loading && !S.tabs ? ':load' : '');
@@ -1907,6 +1935,8 @@ $app.addEventListener('click', async (e) => {
   if (a === 'closecompose') { S.compose = null; render(); }
   if (a === 'bgclose') bgClose();
   if (a === 'bgdoneok') { S.bgDone = null; render(); }
+  if (a === 'olosend') oloSend();
+  if (a === 'ololater') { S.oloPop = null; S.oloLater = ymd(new Date()); render(); toast('OK. Wasel will remind you the next time you open it.', 5000); }
   if (a === 'bgrest') { const d = S.bgDone; S.bgDone = null; render(); if (S.bg && S.bg.running) return toast('Another send is still running. Wait for it to finish.', 5000); openCompose([...d.left, ...d.failed].map((r) => r.email), d.pids, d.followup, d.fromPid); }
   if (a === 'clearpf') { S.pf = ''; render(); }
   if (a === 'showall') { S.showAll = !S.showAll; render(); }
@@ -1962,5 +1992,5 @@ setTimeout(() => { S.splash = false; render(); }, 3800);
   if (S.user) { S.settings = await W.getSettings(); S.view = 'country'; render(); await sync(true); setInterval(() => sync(true), 3 * 60 * 1000); checkUnfinished(); }
   else render();
   setTimeout(waAuto, 90 * 1000); setInterval(waAuto, 10 * 60 * 1000);
-  setTimeout(oloAuto, 150 * 1000); setInterval(oloAuto, 10 * 60 * 1000);
+  setTimeout(oloCheck, 20 * 1000); setInterval(oloCheck, 10 * 60 * 1000);
 })();
