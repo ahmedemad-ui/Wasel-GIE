@@ -418,7 +418,9 @@ async function checkReplies(silent) {
       const since = (sentDate(x) || history(x).slice(-1)[0]?.date || new Date(0)).getTime();
       const iso = (t) => new Date(t).toISOString().slice(0, 10);
       const seen = lastReply(x) ? iso(lastReply(x).date) : '';
-      const fresh = replies.filter((r) => r.email === x.email.toLowerCase() && r.date >= since && (iso(r.date) > seen || (lastReply(x)?.tag === 'Auto-reply' && iso(r.date) === seen && replyTag(r) !== 'Auto-reply'))).sort((p, q) => p.date - q.date);
+      // 0.1.37: a reply saved by an older version as just "Dear @" is read again from Gmail, so its text and tag come out right.
+      const broken = !!lastReply(x) && lastReply(x).tag !== 'Auto-reply' && (lastReply(x).text.length < 15 || /^(dear|hi|hello|hey)\b[\s@.,:]*$/i.test(lastReply(x).text));
+      const fresh = replies.filter((r) => r.email === x.email.toLowerCase() && r.date >= since && (iso(r.date) > seen || (iso(r.date) === seen && broken && replyTag(r) !== 'Auto-reply') || (lastReply(x)?.tag === 'Auto-reply' && iso(r.date) === seen && replyTag(r) !== 'Auto-reply'))).sort((p, q) => p.date - q.date);
       if (!fresh.length) continue;
       const pick = [...fresh].reverse().find((r) => replyTag(r) !== 'Auto-reply') || fresh[fresh.length - 1];
       const tag = replyTag(pick); const day = iso(pick.date);
