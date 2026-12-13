@@ -193,7 +193,7 @@ function fromHeader(from, fromName) {
   const nm = String(fromName).replace(/[\r\n]/g, ' ');
   return `${/^[\x00-\x7F]*$/.test(nm) ? `"${nm.replace(/["\\]/g, '')}"` : encodeHeader(nm)} <${email}>`;
 }
-function buildRaw({ to, cc, subject, html, attachment, attachment2, attachment3, inline, from, fromName }) {
+function buildRaw({ to, cc, subject, html, attachment, attachment2, attachment3, inline, from, fromName, inReplyTo, references }) {
   const fh = fromHeader(from, fromName);
   const boundary = 'wasel_' + crypto.randomBytes(8).toString('hex');
   const rel = 'wasel_rel_' + crypto.randomBytes(8).toString('hex');
@@ -203,6 +203,8 @@ function buildRaw({ to, cc, subject, html, attachment, attachment2, attachment3,
     `To: ${to}`,
     ...(cc && /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(cc) ? [`Cc: ${cc}`] : []),
     `Subject: ${encodeHeader(subject)}`,
+    // 0.1.36: follow-ups, reminders and thank-yous answer the first email, so they stay in one conversation.
+    ...(inReplyTo && /^<[^\r\n<>]+>$/.test(inReplyTo) ? [`In-Reply-To: ${inReplyTo}`, `References: ${/^(<[^\r\n<>]+>\s*)+$/.test(references || '') ? references : inReplyTo}`] : []),
     'MIME-Version: 1.0',
     `Content-Type: multipart/mixed; boundary="${boundary}"`, '',
     `--${boundary}`,
@@ -221,14 +223,49 @@ function buildRaw({ to, cc, subject, html, attachment, attachment2, attachment3,
   mime.push(`--${boundary}--`);
   return b64url(Buffer.from(mime.join('\r\n')));
 }
-async function sendEmail(msg) {
-  return api('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', body: JSON.stringify({ raw: buildRaw(msg) }) }, msg.acct);
+// The headers of one message: its Message-ID, Subject and References (to answer it in the same conversation).
+async function refOf(id, acct) {
+  const m = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=Subject&metadataHeaders=References`, {}, acct);
+  const h = (n) => ((m.payload && m.payload.headers) || []).find((x) => x.name.toLowerCase() === n.toLowerCase())?.value || '';
+  return { threadId: m.threadId, msgId: h('Message-ID'), subject: h('Subject'), references: h('References') };
+}
+// The last email we sent this person (searched in Sent), so a follow-up goes into that conversation.
+async function lastSentTo(email, acct) {
+  const addr = String(email || '').replace(/[^\w.+@-]/g, '');
+  if (!addr) return null;
+  const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=1&q=${encodeURIComponent(`in:sent to:${addr}`)}`, {}, acct).catch(() => ({}));
+  const m = (r.messages || [])[0];
+  return m ? refOf(m.id, acct).catch(() => null) : null;
+}
+// Puts a message into an earlier conversation: same thread, "Re:" the first subject, In-Reply-To the last message.
+function inThread(msg, th) {
+  if (!th || !th.threadId) return msg;
+  const base = String(th.subject || '').trim();
+  const subject = base ? (/^re:/i.test(base) ? base : `Re: ${base}`) : msg.subject;
+  const references = [th.references, th.msgId].filter(Boolean).join(' ').trim();
+  return { ...msg, subject, threadId: th.threadId, inReplyTo: th.msgId || '', references };
+}
+async function threaded(msg) {
+  if (msg.thread) return inThread(msg, msg.thread);
+  if (msg.reply) return inThread(msg, await lastSentTo(msg.to, msg.acct).catch(() => null));
+  return msg;
+}
+async function sendEmail(msg0) {
+  const msg = await threaded(msg0);
+  const r = await api('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', body: JSON.stringify({ raw: buildRaw(msg), ...(msg.threadId ? { threadId: msg.threadId } : {}) }) }, msg.acct);
+  // What later follow-ups need to answer this email in the same conversation.
+  const ref = await refOf(r.id, msg.acct).catch(() => ({ threadId: r.threadId, msgId: '', subject: msg.subject, references: '' }));
+  return { id: r.id, threadId: r.threadId, thread: ref };
 }
 // Scheduled emails wait as Gmail drafts; the scheduler sends them at the chosen time.
 async function createDraft(msg) {
   if (msg.acct !== 'olo') { if (!tokens) load(); if (!String(tokens && tokens.scope || '').includes('gmail.compose')) throw new Error('SIGN_IN_AGAIN'); }
+  msg = await threaded(msg);
   const r = await api('https://gmail.googleapis.com/gmail/v1/users/me/drafts', { method: 'POST', body: JSON.stringify({ message: { raw: buildRaw(msg), ...(msg.threadId ? { threadId: msg.threadId } : {}) } }) }, msg.acct);
-  return r.id;
+  if (!msg.full) return r.id;
+  // A scheduled first email: its follow-ups join the conversation it will start.
+  const ref = await refOf(r.message.id, msg.acct).catch(() => ({ threadId: r.message && r.message.threadId, msgId: '', subject: msg.subject, references: '' }));
+  return { id: r.id, thread: ref };
 }
 // The signature the person set in Gmail (primary send-as address).
 async function signature() {

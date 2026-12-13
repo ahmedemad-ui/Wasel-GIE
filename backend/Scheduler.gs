@@ -18,7 +18,8 @@ var MAX_PER_JOB = 40;
 // Query parameters (all optional, but at least one list is needed):
 //   ids,at        first emails (drafts) and the time they go out
 //   fu,fuat       follow-up drafts and their time
-//   re,reat       reminder drafts and their time
+//   re,reat       second follow-up (reminder) drafts and their time
+//   th,that       thank-you drafts (30 days after the first email) and their time — 0.1.36
 //   since         when the first emails went out; follow-ups and reminders are dropped for anyone who replied after that
 function doGet(e) {
   var p = (e && e.parameter) || {};
@@ -26,7 +27,8 @@ function doGet(e) {
   var specs = [
     { ids: list('ids'), at: Number(p.at), chk: false },
     { ids: list('fu'), at: Number(p.fuat), chk: true },
-    { ids: list('re'), at: Number(p.reat), chk: true }
+    { ids: list('re'), at: Number(p.reat), chk: true, kind: 'second follow-up' },
+    { ids: list('th'), at: Number(p.that), chk: true, kind: 'thank-you' }
   ].filter(function (j) { return j.ids.length; });
   var since = Number(p.since) || Date.now();
   if (!specs.length) return page_('Nothing to schedule', 'Open this from Wasel.', false);
@@ -53,8 +55,8 @@ function doGet(e) {
   } finally { lock.releaseLock(); }
   var tz = Session.getScriptTimeZone();
   var fmt = function (t) { return Utilities.formatDate(new Date(t), tz, "EEE d MMM yyyy, HH:mm"); };
-  var lines = specs.map(function (j) { return j.ids.length + ' ' + (j.chk ? (j === specs[specs.length - 1] && specs.length > 1 && p.re ? 'reminder' : 'follow-up') : 'email') + (j.ids.length === 1 ? '' : 's') + ' on ' + fmt(j.at); });
-  return page_('Scheduled', lines.join('<br>') + '<br><br>They go out from your Gmail, even when your computer is off. Follow-ups and reminders are skipped for anyone who replied. You can close this tab.', true);
+  var lines = specs.map(function (j) { return j.ids.length + ' ' + (j.chk ? (j.kind || 'follow-up') : 'email') + (j.ids.length === 1 ? '' : 's') + ' on ' + fmt(j.at); });
+  return page_('Scheduled', lines.join('<br>') + '<br><br>They go out from your Gmail, even when your computer is off. Follow-ups and the thank-you go in the same conversation as the first email, and are skipped for anyone who replied. You can close this tab.', true);
 }
 
 // Runs on the timer: sends every job that is due.
