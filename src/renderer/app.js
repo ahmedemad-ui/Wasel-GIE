@@ -30,6 +30,8 @@ const PROJECTS = [
   { id: 'nasa', edition: '', tag: 'Space data hackathon', key: 0,  name: 'NASA Space Apps UAE', tab: 'NASA Space Apps UAE', c: 'AE', logo: 'assets/logos/nasa.png', hint: "The UAE edition of NASA's global hackathon, solving challenges with open space data.", highlight: "A UAE team from this program won NASA's global Most Inspirational Team award in 2024", stats: [["7", "local hackathons"], ["2", "countries"]] },
   { id: 'hack', edition: '9th Edition', tag: 'Open-data hackathon', key: 1,  name: 'UAE Hackathon', tab: 'UAE Hackathon', c: 'AE', logo: 'assets/logos/hack-mark.png', hint: 'A fast-paced hackathon where teams prototype solutions to national challenges.', highlight: "It is the national hackathon launched by the UAE's TDRA, now in its 9th edition and built on government open data", stats: [["9th", "edition"], ["18,000+", "participants since 2018"]] },
   { id: 'spwa', edition: '6th Edition', tag: 'Underwater robotics', key: 0,  name: 'SeaPerch West Asia', legacy: 'SeaPerch-Underwater-Robotics-Legacy-Deck.pdf', tab: 'SeaPerch West Asia', c: 'AE', logo: 'assets/logos/spwa.png', hint: 'The underwater robotics program for schools across West Asia, ending in a live pool final.', highlight: "Its winning team qualifies for the International SeaPerch Challenge in Maryland, USA, and the 2026 finals were hosted by Sharjah Maritime Academy", stats: [["6th", "edition"], ["USA", "international final"]] },
+  // 0.1.40: UAE AI & IoT Challenge (facts from GIE's 8th-edition release, Jan 2026). Its tab also has Judges (column A = حكم).
+  { id: 'uaeaiiot', edition: '', tag: 'AI & IoT', key: 1, judges: true, name: 'UAE AI & IoT', tab: 'UAE AI & IoT', c: 'AE', logo: 'assets/logos/uaeaiiot.png', hint: 'A national program where high school students, university teams and startups build AI and IoT solutions, across all seven Emirates.', highlight: 'It runs with the Robotics and Automation Society UAE, and its top teams go on to represent the UAE at the regional Arab IoT & AI Challenge', stats: [['7', 'editions before 2026'], ['3,500+', 'participants'], ['120', 'startups supported']] },
   { id: 'olo', edition: '', tag: 'Science shows for schools', key: 0, hidden: true, name: '3olomngy Science Show', tab: 'علومنجي', c: 'EG', logo: 'assets/logos/olo.png', guide: '3olomngy-Science-Show-Portfolio.pdf', hint: 'High-energy science shows and hands-on STEM workshops for schools and events.', highlight: '' },
 ];
 // 3olomngy stays hidden until it is turned on in Settings. PROJECTS is filtered in place, so every view follows it.
@@ -40,7 +42,7 @@ const OLO_USER = 'essam3olomngy@gmail.com';
 const isOloUser = () => String(S.user?.email || '').toLowerCase() === OLO_USER;
 function syncProjects() { const o = isOloUser(); const want = ALL_PROJECTS.filter((p) => (o ? p.id === 'olo' : !p.hidden)); if (want.length !== PROJECTS.length || want.some((p, i) => PROJECTS[i] !== p)) PROJECTS.splice(0, PROJECTS.length, ...want); }
 // Each project has its own color, used for accents across its pages
-const PCOLOR = { spna: '#0E7C9B', gr: '#C2621A', afc: '#1E8E5A', dt: '#6B4FBB', aiiot: '#2E58A6', fanni: '#B8862B', safe: '#3A6FD8', nasa: '#25358C', hack: '#D22630', spwa: '#1F7A8C', olo: '#E2231A' };
+const PCOLOR = { spna: '#0E7C9B', gr: '#C2621A', afc: '#1E8E5A', dt: '#6B4FBB', aiiot: '#2E58A6', fanni: '#B8862B', safe: '#3A6FD8', nasa: '#25358C', hack: '#D22630', spwa: '#1F7A8C', uaeaiiot: '#2E58A6', olo: '#E2231A' };
 const tint = (hex, a2) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a2})`; };
 const REGION = {
   EG: { name: 'Egypt', sub: '', bg: '#1B1813', acc: '#D9B26A', art: A.artEG },
@@ -257,13 +259,13 @@ function contactsOf(p) {
     if (!r || !r[1]) continue;
     let email = (r[4] || '').trim(); const noEmail = !email;
     // No email: only participants with a phone number show (for WhatsApp). Their key is "tel:<digits>".
-    if (noEmail) { const ph = String(r[5] || '').replace(/\D/g, ''); if ((r[0] || '').trim() === 'سبونسر' || ph.length < 8) continue; email = `tel:${ph}`; }
+    if (noEmail) { const ph = String(r[5] || '').replace(/\D/g, ''); if (['سبونسر', 'حكم'].includes((r[0] || '').trim()) || ph.length < 8) continue; email = `tel:${ph}`; }
     const note = r[9] || '';
     const cyc = cycleOf(note);
     const d = lastDate(note);
     const status = (r[8] || 'لسه متبعتلوش').trim();
     out.push({
-      p, row: i + 1, sponsor: (r[0] || '').trim() === 'سبونسر', org: r[1] || '', name: r[2] || '', role: r[3] || '',
+      p, row: i + 1, sponsor: (r[0] || '').trim() === 'سبونسر', judge: (r[0] || '').trim() === 'حكم', org: r[1] || '', name: r[2] || '', role: r[3] || '',
       email, noEmail, phone: phoneText(r[5], p), why: r[6] || '', source: r[7] || '', status, note,
       isNew: !!d && daysAgo(d) <= NEW_DAYS, date: d,
       cyc, prevTag: prevTagOf(note),
@@ -279,6 +281,10 @@ function contactsOf(p) {
   return out;
 }
 const all = () => PROJECTS.flatMap(contactsOf);
+// 0.1.40: three sides in a project: sponsors, participants and (UAE AI & IoT) judges.
+const sideOf = (x) => (x.sponsor ? 'sponsor' : x.judge ? 'judge' : 'participant');
+// The same person can be a sponsor and a judge in one project: prefer the row on the side being looked at.
+const rowOn = (rows, email) => rows.find((y) => y.email === email && sideOf(y) === S.side) || rows.find((y) => y.email === email);
 const byCountry = (c) => PROJECTS.filter((p) => p.c === c);
 const statusOf = (s) => STATUS[s] || STATUS['لسه متبعتلوش'];
 // Date of the most recent email or follow-up we sent to this contact.
@@ -381,7 +387,7 @@ const SECTORS = [
   ['tech', 'Telecom & technology', /telecom|vodafone|orange|etisalat|\be&|\bdu\b|huawei|microsoft|google|cisco|\bibm\b|oracle|siemens|schneider|technolog|software|digital|cloud|systems|\bwe\b|اتصالات|تكنولوجيا/i],
   ['csr', 'Companies with CSR programs', /./],
 ];
-const TPL_NAME = { bank: 'Banks & fintech', energy: 'Energy, marine & ports', tech: 'Telecom & technology', csr: 'Companies with CSR programs', part: 'Participants (schools & universities)', partprev: 'Participants who took part last year', fu: 'Follow-up (sponsors)', fup: 'Follow-up (participants)', fu2: 'Second follow-up (sponsors)', rep: 'Second follow-up (participants)', re: 'Thank-you (sponsors)', thxp: 'Thank-you (participants)' };
+const TPL_NAME = { judge: 'Judges', fuj: 'Follow-up (judges)', repj: 'Second follow-up (judges)', thxj: 'Thank-you (judges)', bank: 'Banks & fintech', energy: 'Energy, marine & ports', tech: 'Telecom & technology', csr: 'Companies with CSR programs', part: 'Participants (schools & universities)', partprev: 'Participants who took part last year', fu: 'Follow-up (sponsors)', fup: 'Follow-up (participants)', fu2: 'Second follow-up (sponsors)', rep: 'Second follow-up (participants)', re: 'Thank-you (sponsors)', thxp: 'Thank-you (participants)' };
 function sectorOf(x) { if (!x.sponsor) return 'part'; const t = `${x.org} ${x.email.split('@')[1] || ''}`; return SECTORS.find(([, , re]) => re.test(t))[0]; }
 
 // ---- Replies: read them from Gmail, keep a short summary, tag how interested they sound ----
@@ -572,7 +578,7 @@ function vProjects() {
 <div><div class="sg" style="font-size:20px;font-weight:700">${esc(p.name)}</div><p style="margin:6px 0 0;font-size:13.5px;line-height:1.55;color:#4B5457;min-height:42px">${esc(p.hint)}</p></div>
 ${S.tabs ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span class="label" style="font-size:10px">Sponsor leads</span>${logoStrip(list, 6, 26)}</div>` : ''}
 <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 14px;border-top:1px dashed #E3E6E7;padding-top:12px"><span style="font-size:12.5px;color:#4B5457;white-space:nowrap">${S.tabs ? totalsLine(list) : '—'}</span>
-<span style="font-size:12px;color:#4B5457;white-space:nowrap"><span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => x.sponsor).length}</span> sponsors · <span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => !x.sponsor).length}</span> participants</span></div></div>`;
+<span style="font-size:12px;color:#4B5457;white-space:nowrap"><span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => x.sponsor).length}</span> sponsors · <span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => sideOf(x) === 'participant').length}</span> participants${p.judges ? ` · <span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => x.judge).length}</span> judges` : ''}</span></div></div>`;
   }).join('');
   return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${topbar('projects')}
 <div class="hero-grid" style="position:relative;height:220px;flex-shrink:0;background-color:${r.bg};overflow:hidden;color:#fff"><div class="scan"></div>
@@ -589,7 +595,7 @@ ${S.tabs ? `<div style="display:flex;align-items:center;justify-content:space-be
 const PF = { replied: ['Replied', (x) => !!replyAnywhere(x)], due: ['Follow-up due', (x) => followUpDue(x)], dm: ['Decision-makers', (x) => x.sponsor && roleClass(x) === 'top'] };
 function filtered(p, allRoles) {
   const q = S.q.toLowerCase();
-  return contactsOf(p).filter((x) => (S.ptab === 'review' ? x.bounced : !x.bounced) && x.sponsor === (S.side === 'sponsor') && (!S.onlyNew || x.isNew) && (!S.lastF || (S.lastF === 'any' ? !!x.prevTag : x.prevTag === S.lastF)) && (!S.pf || PF[S.pf][1](x)) && (allRoles || S.showAll || S.pf || roleClass(x) !== 'out') && (!q || `${x.name} ${x.org} ${x.email} ${x.role}`.toLowerCase().includes(q))).sort((a, b) => S.byFit ? (b.fit?.score ?? -1) - (a.fit?.score ?? -1) : 0);
+  return contactsOf(p).filter((x) => (S.ptab === 'review' ? x.bounced : !x.bounced) && sideOf(x) === S.side && (!S.onlyNew || x.isNew) && (!S.lastF || (S.lastF === 'any' ? !!x.prevTag : x.prevTag === S.lastF)) && (!S.pf || PF[S.pf][1](x)) && (allRoles || S.showAll || S.pf || roleClass(x) !== 'out') && (!q || `${x.name} ${x.org} ${x.email} ${x.role}`.toLowerCase().includes(q))).sort((a, b) => S.byFit ? (b.fit?.score ?? -1) - (a.fit?.score ?? -1) : 0);
 }
 function vProject() {
   const p = PROJECTS.find((x) => x.id === S.pid);
@@ -598,7 +604,7 @@ function vProject() {
   const replied = list.filter((x) => !x.bounced && replyAnywhere(x)).length;
   const due = list.filter(followUpDue).length;
   const hidden = filtered(p, true).length - rows.length;
-  const sideList = list.filter((x) => !x.bounced && x.sponsor === (S.side === 'sponsor'));
+  const sideList = list.filter((x) => !x.bounced && sideOf(x) === S.side);
   const active = rows.find((x) => x.email === S.active) || rows[0];
   // Phone column: always on the participants side, on the sponsors side only when someone has a number.
   const showPh = S.side === 'participant' || rows.some((x) => x.phone);
@@ -607,7 +613,7 @@ function vProject() {
 <div style="display:flex;gap:18px;flex:1;min-height:0">
 <section class="card" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden">
 <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #EEF0F0;gap:10px">
-<div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors · ${uniqCount(list.filter((x) => x.sponsor))}</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants · ${list.filter((x) => !x.sponsor).length}</button></div>
+<div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors · ${uniqCount(list.filter((x) => x.sponsor))}</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants · ${list.filter((x) => sideOf(x) === 'participant').length}</button>${p.judges ? `<button class="${S.side === 'judge' ? 'on' : ''}" data-side="judge">Judges · ${list.filter((x) => x.judge).length}</button>` : ''}</div>
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;min-width:0">${sideList.some((x) => x.prevTag) || S.lastF ? `<select id="lastf" class="input" style="height:34px;width:auto;font-size:12.5px" title="How they answered before this project was reset to Not sent"><option value="">Last edition: everyone</option>${[['any', 'Any reply'], ['Interested', 'Interested'], ['Maybe', 'Maybe'], ['Not now', 'Not now'], ['Not interested', 'Not interested']].map(([v, t]) => `<option value="${v}" ${S.lastF === v ? 'selected' : ''}>Last edition: ${t}</option>`).join('')}</select>` : ''}${S.side === 'sponsor' ? `<span style="font-size:12px;color:#4B5457;white-space:nowrap">${totalsLine(sideList)}</span>` : ''}${S.pf ? `<button class="fpill" data-action="clearpf" title="Show everyone">${esc(PF[S.pf][0])} ×</button>` : ''}${S.side === 'sponsor' && (hidden > 0 || S.showAll) && !S.pf ? `<button class="btn btn-s" style="height:34px;font-size:12.5px;${S.showAll ? 'background:#EEF0F0' : ''}" data-action="showall" title="People whose role is not right for sponsorship are hidden, not deleted">${S.showAll ? 'Hide wrong roles' : `Show all · ${hidden} hidden`}</button>` : ''}<button class="btn btn-p" style="height:34px;font-size:13px;white-space:nowrap" data-action="selnext" title="Picks the next people in this list (top to bottom) that nobody has emailed yet, up to ${BATCH}">Select next ${BATCH}</button><button class="btn btn-s" style="height:34px;font-size:13px;${S.onlyNew ? 'background:#FBF3E2;border-color:#E0A940' : ''}" data-action="onlynew">New only</button>
 <input id="q" class="input" style="height:34px;width:250px" placeholder="Search name, company, email" value="${esc(S.q)}"></div></div>
 <div class="label trow ${showPh ? 'hasph' : ''}" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:10px 18px;border-bottom:1px solid #EEF0F0;font-size:10.5px"><input type="checkbox" data-action="selall" title="Select up to ${BATCH}" ${S.sel.size && (rows.every((x) => S.sel.has(x.email)) || S.sel.size >= batchCap()) ? 'checked' : ''}><span>Name</span><button class="fithead" data-action="byfit" title="Fit score: how well they match this project. Click to sort.">Fit ${S.byFit ? '↓' : '⇅'}</button><span class="c-org">Organization</span><span>Email</span>${showPh ? '<span>Phone</span>' : ''}<span>Outreach</span></div>
@@ -709,7 +715,7 @@ ${x.phone ? row('Phone', `<span class="mono">${esc(x.phone)}</span>`) : ''}
 const waSent = (c) => /WhatsApp (first|follow-up|reminder) by/.test(cn(c));
 const touched = (c) => history(c).length > 0 || waSent(c) || c.bounced;
 function resultRows(p, list) {
-  const L = list.filter((x) => x.sponsor === (S.side === 'sponsor') && touched(x));
+  const L = list.filter((x) => sideOf(x) === S.side && touched(x));
   const out = L.map((x) => { const r = replyAnywhere(x); return { x, r, state: x.bounced ? 'failed' : r ? 'replied' : 'none' }; });
   const f = S.rf || 'all';
   return { all: out, rows: f === 'all' ? out : out.filter((o) => o.state === f) };
@@ -733,7 +739,7 @@ function vResults(p, list) {
     return `<div class="row lrow" data-goto="${p.id}|${esc(x.email)}" style="grid-template-columns:1.4fr 1fr 130px 110px"><div style="display:flex;gap:10px;align-items:center;min-width:0">${orgLogo(x.email, x.org, 30)}<div style="min-width:0"><div style="font-weight:600;font-size:13.5px">${esc(x.name || x.org)}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.org)}${x.role ? ' · ' + esc(x.role) : ''}</div></div></div><div style="display:flex;gap:5px;flex-wrap:wrap">${ch}</div><div style="font-size:12.5px;color:#4B5457">${t ? fmtDate(t.date) : ''}</div><div style="text-align:right">${st}</div></div>`;
   }).join('');
   return `<section class="card" style="flex:1;min-width:0;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:16px">
-<div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants</button></div><button class="btn btn-s" style="height:34px;font-size:12.5px" data-action="exportres">Export CSV</button></div>
+<div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants</button>${p.judges ? `<button class="${S.side === 'judge' ? 'on' : ''}" data-side="judge">Judges</button>` : ''}</div><button class="btn btn-s" style="height:34px;font-size:12.5px" data-action="exportres">Export CSV</button></div>
 <div style="display:flex;gap:12px;flex-wrap:wrap">${card('Contacted', fmtNum(A.length), `${fmtNum(A.filter((o) => history(o.x).length).length)} by email · ${fmtNum(A.filter((o) => waSent(o.x)).length)} by WhatsApp`)}${card('Replied', fmtNum(n('replied')), `${rate}% of delivered`, '#1F7A8C')}${card('No reply yet', fmtNum(n('none')), `${fmtNum(fups)} follow-ups sent`, '#A86A00')}${card('Failed', fmtNum(n('failed')), 'Bounced emails', '#8A2A1F')}</div>
 <div style="display:flex;gap:14px;font-size:12.5px;color:#4B5457"><span><b class="mono" style="color:#1F6B3A">${tag('Interested')}</b> Interested</span><span><b class="mono" style="color:#7A4B00">${tag('Maybe')}</b> Maybe</span><span><b class="mono" style="color:#8A2A1F">${tag('Not now')}</b> Not now</span></div>
 <div class="wfilt">${filt}</div>
@@ -829,6 +835,8 @@ ${recent.map((x) => `<div class="row" data-goto="${x.p.id}|${esc(x.email)}" styl
 }
 
 // ---------- 0.1.27: small windows (Fit, Warm reply) ----------
+// 0.1.40: the same person's row on the same side (a judge stays a judge when they are also a sponsor).
+const sameRow = (x) => contactsOf(x.p).find((y) => y.email.toLowerCase() === x.email.toLowerCase() && sideOf(y) === sideOf(x));
 const findRow = (pid, email) => contactsOf(PROJECTS.find((p) => p.id === pid)).find((y) => y.email.toLowerCase() === String(email).toLowerCase());
 const today10 = () => new Date().toISOString().slice(0, 10);
 // Save a line in the shared notes (column J) without changing the status.
@@ -987,10 +995,26 @@ const afcTpl = () => {
   const b = `${OPEN}<p><b>We'd like ${chip('company')} to sponsor the Arab FinTech Challenge 2027. In return, you meet the 10 best early-stage fintech ideas in the Arab region before investors do, with the first right to pilot or invest in the winner.</b></p><p>The 5th edition is planned for September 2027 at the Jordan FinTech Festival. In 2026, 50 teams from 7 countries applied, and the finalists pitched to judges from banks, regulators and investors.<!--ATT--></p>${ASK}`;
   return { bank: { s, b }, energy: { s, b }, tech: { s, b }, csr: { s, b } };
 };
+// 0.1.40: 3olomngy's attached files and clips link, changed in Settings by the 3olomngy account.
+const OLO_LINK_DEFAULT = 'https://linktr.ee/mohammad.essam.saad';
+const OLO_FILES_DEFAULT = [{ name: '3olomngy-Science-Show-Portfolio.pdf', label: 'Science Show Portfolio', src: 'pack' }, { name: '3olomngy-STEM-Workshops-Catalogue.pdf', label: 'STEM Workshops Catalogue', src: 'pack' }];
+const oloFileList = () => (S.oloFiles || (Array.isArray(S.settings.oloFiles) ? S.settings.oloFiles : OLO_FILES_DEFAULT));
+const oloLink = () => (S.settings.oloLink === undefined ? OLO_LINK_DEFAULT : String(S.settings.oloLink || ''));
+function oloMore() {
+  const names = joinNames(oloFileList().map((f) => `<b>${esc(f.label)}</b>`)); const l = oloLink();
+  const clips = l ? `<a href="${esc(l)}">our live show clips</a>` : '';
+  if (names && clips) return `You can explore our full details in the attached ${names}, or check out ${clips}.`;
+  if (names) return `You can explore our full details in the attached ${names}.`;
+  return clips ? `You can check out ${clips}.` : '';
+}
+const OLO_TPL_V = 1; // bump when the 3olomngy emails change, so an old saved copy doesn't hide the new text
+const oloStale = (pids) => (pids || []).includes('olo') && S.settings.oloTplV !== OLO_TPL_V;
 // 3olomngy Science Show: school decision-makers. Its own voice, no GIE wording, links or card.
 const oloTpl = () => {
-  const s = 'A live science show for [Company]';
-  const b = `<p>Dear ${chip('first')},</p><p>${chip('why')}</p><p><b>We'd like to bring the 3olomngy Science Show to ${chip('company')} this year. Your students get a live, high-energy science show and hands-on STEM workshops, run on your campus by our team.</b></p><p>I've attached our portfolio with the show formats and what each one covers.</p><p>Would you be open to a quick meeting at a time that suits you? Just let me know when works best and I'll send you the invite link. If you'd prefer a phone call, share your number and I'll call you.</p><p>Best regards,</p>`;
+  // 0.1.40: the first email is Mohammad Essam's own text (his Google Doc "Email 3olomngy"). The sentence about the
+  // attached files and the clips link follows the files and link set in Settings.
+  const s = 'Interactive Science Shows & STEM Workshops for [Company]';
+  const b = `<p>Dear ${chip('first')},</p><p>${chip('why')}</p><p>I am Mohammad Essam, founder of <b>3olomngy (The Science Guy)</b>\u2014an edutainment platform bringing science to life for students across Egypt.</p><p>We offer tailored, curriculum-aligned experiences for your school:</p><ul><li><b>Live Science Shows</b></li><li><b>Hands-On STEM Workshops</b></li><li><b>Full STEM Days &amp; Science Fair Setups</b></li><li><b>After-School Clubs &amp; Camps</b></li></ul><p>{OLOMORE}</p><p>If you\u2019d like to set up a quick call, check availability, or inquire about pricing, simply reply to this email or call/WhatsApp me at <b>+20 111 143 6187</b>.</p><p>Looking forward to hearing from you soon.</p><p>Warm regards,</p>`;
   const fs = 'Re: A live science show for [Company]';
   const fb = `<p>Dear ${chip('first')},</p><p>A quick follow-up on my note about bringing the 3olomngy Science Show to ${chip('company')}, to make sure it reached the right person. The portfolio is attached to my first email.</p><p>Would a quick meeting work for you? Pick any time that suits you and I'll send you the invite link, or share your number if you'd prefer a call.</p><p>Best regards,</p>`;
   const rb = `<p>Dear ${chip('first')},</p><p>I'm checking in once more about a science show for ${chip('company')}. If this isn't the right time, no problem at all. And if someone else plans student activities at your school, I'd be grateful if you could pass this along.</p><p>Best regards,</p>`;
@@ -1008,8 +1032,22 @@ const SP_EMAIL = {
   nasa: { s: '[Company] x NASA Space Apps UAE', n: 'NASA Space Apps UAE', g: "your brand on the UAE edition of NASA's global hackathon, and a first look at students who solve problems with real space data", f: "In 2024, a UAE team from this program won NASA's global Most Inspirational Team award. The program runs 7 local hackathons across 2 countries." },
   hack: { s: '[Company] x UAE Hackathon', n: 'the UAE Hackathon', g: 'your name on the national hackathon launched by the TDRA, and a front-row view of the talent working on national challenges', f: "It is now in its 9th edition, with 18,000+ participants since 2018. Teams prototype solutions to national challenges using government open data." },
   spwa: { s: '[Company] x SeaPerch West Asia', n: 'SeaPerch West Asia', g: 'your name on the underwater robotics program for schools across West Asia, and STEM impact you can put in your CSR and ESG report', f: 'Students build and pilot their own underwater robots, ending in a live pool final. The winning team qualifies for the International SeaPerch Challenge in Maryland, USA, and the 2026 finals were hosted by Sharjah Maritime Academy.' },
+  // 0.1.40: facts from GIE's release for the 8th edition (Jan 2026). j = the line asking for a judge from the company.
+  uaeaiiot: { s: '[Company] x UAE AI & IoT Challenge', n: 'the UAE AI & IoT Challenge', g: "your brand in front of the UAE's high school, university and startup teams building AI and IoT solutions, and tech and youth impact you can report", f: 'It runs with the Robotics and Automation Society UAE across all seven Emirates, in three tracks: high school, graduation projects and startups. Its first seven editions brought together 3,500+ participants and 120 startups.', j: `We'd also love to have someone from ${chip('company')} on the judging panel, to represent the company and see the projects up close. Is there someone you'd like to nominate?` },
 };
-const spTpl = (id) => { const o = SP_EMAIL[id]; if (!o) return {}; const x = { s: o.s, b: `${OPEN}<p><b>We'd like ${chip('company')} to sponsor ${o.n} this coming edition. In return, you get ${o.g}.</b></p><p>${o.f}<!--ATT--></p>${ASK}` }; return { bank: x, energy: x, tech: x, csr: x }; };
+// 0.1.40: judges (UAE AI & IoT). An invitation, then a follow-up, a last check-in and a thank-you, like the other emails.
+const JUDGE_TPL = {
+  uaeaiiot: () => {
+    const s = 'Invitation to judge the UAE AI & IoT Challenge'; const rs = 'Re: ' + s;
+    return {
+      judge: { s, b: `<p>Dear ${chip('first')},</p><p>${chip('why')}</p><p><b>I'm with Global Innovation &amp; Entrepreneurship (GIE), and we'd be honored to have you on the judging panel of the UAE AI &amp; IoT Challenge.</b></p><p>The challenge runs with the Robotics and Automation Society UAE across all seven Emirates. High school students, university teams with their graduation projects, and early-stage startups build AI and IoT solutions, and the top teams go on to represent the UAE at the regional Arab IoT &amp; AI Challenge.</p><p>As a judge, you would review the finalists' projects and hear their pitches. Your experience would help these young innovators take their ideas further, and we'll share the date and the full details with you.</p><p>Would you be open to joining us? A short reply is all it takes, and I'll send you everything you need.</p><p>Best regards,</p>` },
+      fuj: { s: rs, b: `<p>Dear ${chip('first')},</p><p>A quick follow-up on my invitation to join the judging panel of the UAE AI &amp; IoT Challenge, in case it got buried. Your experience would mean a lot to the students and startups taking part.</p><p>Would you be open to it? A short reply is enough, and I'll send you the details.</p><p>Best regards,</p>` },
+      repj: { s: rs, b: `<p>Dear ${chip('first')},</p><p>I'm checking in once more about judging the UAE AI &amp; IoT Challenge. If the timing doesn't work, no problem at all. And if a colleague of yours would be a good fit for the panel, I'd be grateful for an introduction.</p><p>Best regards,</p>` },
+      thxj: { s: rs, b: `<p>Dear ${chip('first')},</p><p>Thank you for your time since my note about the UAE AI &amp; IoT Challenge judging panel. If you'd like to join this edition or a future one, just reply to this email and I'll share the details.</p><p>Best regards,</p>` },
+    };
+  },
+};
+const spTpl = (id) => { const o = SP_EMAIL[id]; if (!o) return {}; const x = { s: o.s, b: `${OPEN}<p><b>We'd like ${chip('company')} to sponsor ${o.n} this coming edition. In return, you get ${o.g}.</b></p><p>${o.f}<!--ATT--></p>${o.j ? `<p>${o.j}</p>` : ''}${ASK}` }; return { bank: x, energy: x, tech: x, csr: x, ...(JUDGE_TPL[id] ? JUDGE_TPL[id]() : {}) }; };
 const TPL_KEYS = ['bank', 'energy', 'tech', 'csr', 'part', 'partprev'];
 const joinNames = (ns) => (ns.length < 2 ? ns[0] || '' : ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1]);
 // With 2+ projects the programs get their own rows in the email, so the hint line stays empty.
@@ -1018,11 +1056,11 @@ const projText = (pids) => { const ps = pids.map((id) => PROJECTS.find((p) => p.
 function proofOf(p) { const h = String(p.highlight || '').replace(/^\s*\d+(st|nd|rd|th) edition\s*·\s*/i, '').trim(); return h ? h[0].toUpperCase() + h.slice(1).replace(/\.?$/, '.') : ''; }
 function subjectRich(t) { let h = esc(t || ''); for (const [k, v] of Object.entries({ '[First name]': 'first', '[Full name]': 'full', '[Company]': 'company', '[Your name]': 'me' })) h = h.split(esc(k)).join(chip(v)); return h; }
 const pjSpan = (k, html) => `<span class="pj" data-k="${k}" contenteditable="false" title="Changes with the project you pick">${html}</span>`;
-function fillProject(h, pids) { const pt = projText(pids); return h.replace(/{PROJECT}/g, pjSpan('name', pt.name)).replace(/{HINT}/g, pjSpan('hint', pt.hint)); }
+function fillProject(h, pids) { const pt = projText(pids); return h.replace(/{PROJECT}/g, pjSpan('name', pt.name)).replace(/{HINT}/g, pjSpan('hint', pt.hint)).replace(/{OLOMORE}/g, `<span class="pj" data-k="olomore" contenteditable="false" title="Follows the files and link in Settings">${oloMore()}</span>`); }
 // Put the right project text into every project span (and turn back into placeholders for saving)
 function swapProjectSpans(html, pids, toPlaceholders) {
   const doc = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html'); const root = doc.body.firstChild; const pt = projText(pids);
-  root.querySelectorAll('.pj').forEach((el) => { if (toPlaceholders) el.replaceWith(doc.createTextNode(el.dataset.k === 'hint' ? '{HINT}' : '{PROJECT}')); else el.innerHTML = el.dataset.k === 'hint' ? pt.hint : pt.name; });
+  root.querySelectorAll('.pj').forEach((el) => { if (toPlaceholders) el.replaceWith(doc.createTextNode(el.dataset.k === 'olomore' ? '{OLOMORE}' : el.dataset.k === 'hint' ? '{HINT}' : '{PROJECT}')); else el.innerHTML = el.dataset.k === 'olomore' ? oloMore() : el.dataset.k === 'hint' ? pt.hint : pt.name; });
   return root.innerHTML;
 }
 // Replace chips with this person's values. Returns HTML (or plain text for subjects).
@@ -1046,7 +1084,8 @@ function sigHtml() {
   if (!st.sigTitle) return S.user?.name ? `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#1E2426"><b>${esc(S.user.name)}</b><br><span style="color:#0E7C9B;font-weight:bold">Global Innovation &amp; Entrepreneurship (GIE)</span></div>` : '';
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#1E2426"><b>${esc(S.user?.name || '')}</b><br><span style="color:#4B5457">${esc(st.sigTitle)}</span><br><span style="color:#0E7C9B;font-weight:bold">Global Innovation &amp; Entrepreneurship (GIE)</span><br>${st.sigPhone ? esc(st.sigPhone) + ' · ' : ''}<a href="mailto:${esc(S.user?.email || '')}" style="color:#0E7C9B">${esc(S.user?.email || '')}</a> · <a href="https://gie.xyz" style="color:#0E7C9B">gie.xyz</a></div>`;
 }
-const oloSig = () => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#1E2426"><b>${esc(S.user?.name || '')}</b><br><span style="color:#E2231A;font-weight:bold">3olomngy Science Show</span>${oloFrom() ? `<br><a href="mailto:${esc(oloFrom())}" style="color:#4B5457;text-decoration:none">${esc(oloFrom())}</a>` : ''}</div>`;
+// 0.1.40: the signature from Mohammad Essam's Google Doc.
+const oloSig = () => `<div style="font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.5;color:#1E2426"><b>Mohammad Essam</b><br><span style="color:#E2231A;font-weight:bold">Founder, 3olomngy \u2013 The Science Guy</span><br>Phone / WhatsApp: +20 111 143 6187<br>Email: <a href="mailto:essam3olomngy@gmail.com" style="color:#4B5457;text-decoration:none">essam3olomngy@gmail.com</a></div>`;
 const withSig = (inner, pids) => { const g = (pids || []).includes('olo') ? oloSig() : sigHtml(); return g ? `${inner}<br><div>--</div>${g}` : inner; };
 // GIE in numbers and what partners gain. Email-safe tables, inline styles. (Project numbers sit in the header.)
 const GAINS = [['Visibility', 'Your brand in front of students, schools, universities and government partners.'], ['Talent', 'An early look at the region\'s most promising engineers and innovators.'], ['Impact', 'Measurable STEM and youth impact for your CSR and ESG reporting.']];
@@ -1127,10 +1166,10 @@ const stdBody = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.b : (k =
 const SUBJ = { fu: FU_SUBJECT, re: RE_SUBJECT, fu2: FU_SUBJECT, thxp: THXP_SUBJECT, fup: FUP_SUBJECT, rep: REP_SUBJECT, part: PART_SUBJECT, partprev: PART_SUBJECT };
 const stdSubject = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.s : SUBJ[k] || STD_SUBJECT; };
 const TPL_V = 9; // bump when the standard emails change, so old saved copies don't hide the new text
-const savedBody = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tpl || {})[k]) || stdBody(k, pids);
-const savedSubject = (k, pids) => (S.settings.tplV === TPL_V && (S.settings.tplS || {})[k]) || subjectRich(stdSubject(k, pids));
+const savedBody = (k, pids) => (S.settings.tplV === TPL_V && !oloStale(pids) && (S.settings.tpl || {})[k]) || stdBody(k, pids);
+const savedSubject = (k, pids) => (S.settings.tplV === TPL_V && !oloStale(pids) && (S.settings.tplS || {})[k]) || subjectRich(stdSubject(k, pids));
 const prevYear = (x) => !x.sponsor && x.p.id === 'spna' && /\(2025\)/.test(x.role);
-const keyOf = (C, x) => { if (C.stage === 'thx') return x.sponsor ? 're' : 'thxp'; if (C.stage === 're') return x.sponsor ? 'fu2' : 'rep'; if (C.followup) return x.sponsor ? 'fu' : 'fup'; if (C.tpl === 'auto') { const k = sectorOf(x); return k === 'part' && prevYear(x) ? 'partprev' : k; } return C.tpl; };
+const keyOf = (C, x) => { if (x.judge && JUDGE_TPL[x.p.id]) return C.stage === 'thx' ? 'thxj' : C.stage === 're' ? 'repj' : C.followup ? 'fuj' : 'judge'; if (C.stage === 'thx') return x.sponsor ? 're' : 'thxp'; if (C.stage === 're') return x.sponsor ? 'fu2' : 'rep'; if (C.followup) return x.sponsor ? 'fu' : 'fup'; if (C.tpl === 'auto') { const k = sectorOf(x); return k === 'part' && prevYear(x) ? 'partprev' : k; } return C.tpl; };
 function bodyFor(C, k) { if (!(k in C.bodies)) C.bodies[k] = fillProject(stripSignoff(savedBody(k, C.pids)), C.pids); return C.bodies[k]; }
 function subjFor(C, k) { if (!(k in C.subjects)) C.subjects[k] = fillProject(savedSubject(k, C.pids), C.pids); return C.subjects[k]; }
 // Combine: a sponsor who is also a lead (not emailed yet) in other projects gets one email covering all of them.
@@ -1154,12 +1193,14 @@ function emailFor(C, x, preview) {
   const body = swapProjectSpans(bodyFor(C, k), ps);
   const sw = { bank: 'banking and finance', energy: 'energy and marine', tech: 'technology' }[sectorOf(x)];
   const inner = merge(body, x, false, C.followup ? '' : whyOf(C, x), preview).replace('<!--SECTOR-->', sw ? ` given your work in ${sw}` : '').replace('<!--ATT-->', attLine(C, ps)).replace('<!--PACK-->', C.attachment ? (C.legacy ? ' The partner pack and legacy deck are attached again for convenience.' : ' The partner pack is attached again for convenience.') : (C.legacy ? ' The legacy deck is attached again for convenience.' : ''));
-  return { k, pids: ps, subject: merge(subj, x, true), inner: ps.includes('olo') ? inner : addLinks(inner, !!x.sponsor, !!(x.sponsor && C.profile)) };
+  return { k, pids: ps, subject: merge(subj, x, true), inner: ps.includes('olo') ? inner.replace(/<p>Dear team,<\/p>/, '<p>Dear Team,</p>') : x.judge ? inner : addLinks(inner, !!x.sponsor, !!(x.sponsor && C.profile)) };
 }
 const curKey = (C) => keyOf(C, C.to[C.cur] || C.to[0]);
 function openCompose(emails, pids, followup, fromPid) {
   const p = PROJECTS.find((x) => x.id === (fromPid || S.pid));
   let to = contactsOf(p).filter((x) => emails.includes(x.email));
+  // 0.1.40: someone who is both a sponsor and a judge here gets the email of the side being looked at, once.
+  { const one = new Map(); for (const x of to) { const c = one.get(x.email); if (!c || (sideOf(c) !== S.side && sideOf(x) === S.side)) one.set(x.email, x); } to = [...one.values()]; }
   const noMail = to.filter((x) => x.noEmail).length;
   if (noMail) { to = to.filter((x) => !x.noEmail); toast(`${noMail} ${noMail === 1 ? 'has' : 'have'} no email, only a phone number. Use WhatsApp for them.`, 6000); }
   // First emails never go to someone the team already contacted
@@ -1184,11 +1225,15 @@ function openCompose(emails, pids, followup, fromPid) {
   render();
   autoPack();
 }
+// The files an email carries: 3olomngy's own set, or the pack, legacy deck and company profile.
+const attsOf = (C) => (isOlo(C) && !C.followup ? { attachment: (C.oloAtt || [])[0] || null, attachment2: (C.oloAtt || [])[1] || null, attachment3: (C.oloAtt || [])[2] || null } : { attachment: C.attachment, attachment2: C.legacy, attachment3: C.profile });
 // Each project's partner pack is attached automatically to sponsor emails, and its participants guide to participant emails.
 async function autoPack() {
   const C = S.compose; if (!C || !W.pack) return;
   // 0.1.38: follow-ups and thank-yous go without attachments; the files went with the first email.
   if (C.followup) return;
+  // 0.1.40: 3olomngy goes with the files set in Settings (all of them, as they are now).
+  if (isOlo(C)) { C.attachment = null; C.legacy = null; C.profile = null; try { const fs = await W.oloFileData(); if (S.compose === C) { C.oloAtt = fs; render(); } } catch (err) { toast(err.message, 6000); } return; }
   const p = C.pids.length === 1 && PROJECTS.find((x) => x.id === C.pids[0]);
   // The project's legacy deck (logos of past partners) goes next to the partner pack in sponsor emails.
   const wantLegacy = p && C.to.every((x) => x.sponsor) ? (p.legacy || null) : null;
@@ -1257,7 +1302,7 @@ ${C.followup ? '' : opt('toggleauto', 'Auto follow-up', C.auto, C.auto ? `After 
 ${!C.followup && C.auto ? `<div class="optrow" style="cursor:default"><span><b>Follow-up after</b><span>Working days only (not Fri or Sat)</span></span><span style="display:flex;gap:6px;align-items:center"><input id="c-fud" type="number" min="1" max="60" class="input" style="width:60px;height:30px" value="${C.fuDays}"> days</span></div>
 <div class="optrow" style="cursor:default"><span><b>Then a second follow-up</b><span>After the first follow-up, only if there is still no reply</span></span><select id="c-red" class="input" style="height:30px;width:130px">${[[0, 'Off'], [7, 'After 7 days'], [14, 'After 14 days']].map(([v, l]) => `<option value="${v}" ${C.reDays === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
 <div class="optrow" style="cursor:default"><span><b>Then a thank-you</b><span>30 days after the first email, only if there is no reply</span></span><select id="c-thx" class="input" style="height:30px;width:130px">${[[0, 'Off'], [1, 'On']].map(([v, l]) => `<option value="${v}" ${(C.thx ? 1 : 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
-<div class="optrow" style="cursor:default"><span><b>Partner pack</b><span>${C.attachment ? esc(C.attachment.name) + (C.autoPack ? ' · added automatically' : '') : 'No attachment'}</span></span><span style="display:flex;gap:6px">${C.attachment ? `<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="attachment">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="attachment">Save</button>` : ''}<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="attach">${C.attachment ? 'Change' : 'Attach PDF'}</button>${C.attachment ? '<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unattach">Remove</button>' : ''}</span></div>${C.legacy ? `<div class="optrow" style="cursor:default"><span><b>Legacy deck</b><span>${esc(C.legacy.name)}${C.autoLegacy ? ' · added automatically' : ''}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="legacy">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="legacy">Save</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="changelegacy">Change</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unlegacy">Remove</button></span></div>` : ''}${C.profile ? `<div class="optrow" style="cursor:default"><span><b>Company profile</b><span>${esc(C.profile.name)}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="profile">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="profile">Save</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="changeprofile">Change</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unprofile">Remove</button></span></div>` : ''}
+${isOlo(C) && !C.followup ? `<div class="optrow" style="cursor:default"><span><b>Files</b><span>${(C.oloAtt || []).length ? esc((C.oloAtt || []).map((f) => f.name).join(' · ')) : 'No files'} · change them in Settings</span></span></div>` : ''}<div class="optrow" style="cursor:default${isOlo(C) && !C.followup ? ';display:none' : ''}"><span><b>Partner pack</b><span>${C.attachment ? esc(C.attachment.name) + (C.autoPack ? ' · added automatically' : '') : 'No attachment'}</span></span><span style="display:flex;gap:6px">${C.attachment ? `<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="attachment">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="attachment">Save</button>` : ''}<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="attach">${C.attachment ? 'Change' : 'Attach PDF'}</button>${C.attachment ? '<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unattach">Remove</button>' : ''}</span></div>${C.legacy ? `<div class="optrow" style="cursor:default"><span><b>Legacy deck</b><span>${esc(C.legacy.name)}${C.autoLegacy ? ' · added automatically' : ''}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="legacy">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="legacy">Save</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="changelegacy">Change</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unlegacy">Remove</button></span></div>` : ''}${C.profile ? `<div class="optrow" style="cursor:default"><span><b>Company profile</b><span>${esc(C.profile.name)}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="profile">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="profile">Save</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="changeprofile">Change</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unprofile">Remove</button></span></div>` : ''}
 <button class="optrow" data-action="schedopen"><span><b>Schedule</b><span>Pick a day and time; it goes out even if your computer is off</span></span>${ic('clock', 16)}</button></div>` : '';
   const xs = sentElsewhere(x);
   return `<div class="overlay" style="padding-top:24px"><div class="card compose" style="width:1180px;max-height:calc(100vh - 54px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.25)">
@@ -1277,14 +1322,14 @@ ${isOlo(C) ? `<div style="display:flex;gap:8px;align-items:center"><span class="
 <div class="scroll" style="padding:14px 20px;display:flex;flex-direction:column;gap:10px;background:#FAFBFB">
 ${C.followup ? '' : whyPanel(C, x)}
 <span class="label">Preview · exactly what ${esc(x.name || x.org)} receives${!C.followup ? ` · ${esc(TPL_NAME[k])}` : ''}</span>
-<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">${isOlo(C) ? `From: ${esc(oloFrom())} · ` : fromList(C).length > 1 ? `From: ${esc(fromList(C).some((a) => a.email === C.from) ? C.from : primaryFrom())} · ` : ''}To: ${esc(x.email)}${C.attachment ? ` · 📎 ${esc(C.attachment.name)}` : ''}${C.legacy ? ` · 📎 ${esc(C.legacy.name)}` : ''}${C.profile && x.sponsor ? ` · 📎 ${esc(C.profile.name)}` : ''}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(emailFor(C, x, true).subject)}</div><div id="pv-body" class="pv">${previewHtml(C, x)}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
+<div class="card" style="padding:18px;font-size:14px;line-height:1.6"><div style="font-size:12px;color:#6B7477;margin-bottom:4px">${isOlo(C) ? `From: ${esc(oloFrom())} · ` : fromList(C).length > 1 ? `From: ${esc(fromList(C).some((a) => a.email === C.from) ? C.from : primaryFrom())} · ` : ''}To: ${esc(x.email)}${isOlo(C) ? (C.oloAtt || []).map((f) => ` · 📎 ${esc(f.name)}`).join('') : ''}${C.attachment ? ` · 📎 ${esc(C.attachment.name)}` : ''}${C.legacy ? ` · 📎 ${esc(C.legacy.name)}` : ''}${C.profile && x.sponsor ? ` · 📎 ${esc(C.profile.name)}` : ''}</div><div id="pv-subject" style="font-weight:600;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #EEF0F0">${esc(emailFor(C, x, true).subject)}</div><div id="pv-body" class="pv">${previewHtml(C, x)}</div>${sigHtml() ? `<div style="margin-top:14px;padding-top:10px;border-top:1px dashed #E3E6E7"><div style="font-size:10.5px;color:#9AA3A6;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px">${S.gsig ? 'Your Gmail signature' : 'Your signature'}</div>${sigHtml()}</div>` : `<div style="margin-top:14px;font-size:12px;color:#A86A00">No signature yet: add one in Settings (your Gmail signature, or pick your role).</div>`}</div>
 ${xs.length ? `<div style="font-size:12px;color:#8A2A1F">${ic('info', 12, '#8A2A1F')} ${esc(firstName(x.name) || x.org)} was emailed by ${esc(xs[0].t.who)} on ${fmtDate(xs[0].t.date)} from ${esc(xs[0].y.p.name)}.</div>` : ''}
 <div style="font-size:12px;color:#4B5457;display:flex;flex-direction:column;gap:4px">
 <div>${CHECK} All ${C.to.length} emails are verified · ${left >= C.to.length ? CHECK : '⚠️'} ${left} sends left today (limit ${S.settings.dailyLimit || 40})</div>
 ${C.followup ? `<div>${ic('mail', 12)} Follow-up to people the team already emailed</div>` : `<div>${CHECK} Nobody on the team has emailed ${C.to.length > 1 ? 'these people' : 'this person'} from this project yet</div>`}
 <div style="color:#6B7477">Each person gets their own email, one by one, from your Gmail.</div></div>
 </div></div>
-<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #EEF0F0;position:relative"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : `${C.card !== false ? 'Numbers card on' : 'Numbers card off'} · ${C.followup ? '' : `Why you ${C.why ? `on (${C.to.filter((y) => hasReason(C, y)).length}/${C.to.length} reasons)` : 'off'} · `}${C.attachment ? '1 attachment' : 'No attachment'}${!C.followup && C.auto ? ` · Auto follow-up in ${C.fuDays}d${C.reDays ? ' + 2nd follow-up' : ''}${C.thx ? ' + thank-you at 30d' : ''}` : ''}`}</span>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #EEF0F0;position:relative"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : `${C.card !== false ? 'Numbers card on' : 'Numbers card off'} · ${C.followup ? '' : `Why you ${C.why ? `on (${C.to.filter((y) => hasReason(C, y)).length}/${C.to.length} reasons)` : 'off'} · `}${isOlo(C) && !C.followup ? ((n) => (n ? `${n} attachment${n === 1 ? '' : 's'}` : 'No attachment'))((C.oloAtt || []).length) : C.attachment ? '1 attachment' : 'No attachment'}${!C.followup && C.auto ? ` · Auto follow-up in ${C.fuDays}d${C.reDays ? ' + 2nd follow-up' : ''}${C.thx ? ' + thank-you at 30d' : ''}` : ''}`}</span>
 <div style="display:flex;gap:8px;align-items:center">${C.scheduling ? `<input id="c-when" type="datetime-local" class="input" style="height:38px;width:220px" value="${esc(C.when || defaultWhen())}" min="${esc(localNow())}"><button class="btn btn-s" data-action="schedcancel">Cancel</button><button class="btn btn-p" data-action="schedule" ${C.sending ? 'disabled' : ''}>${ic('clock', 15, '#fff')}Schedule ${Math.min(C.to.length, 40)}</button>` : `<span style="position:relative"><button class="btn btn-s" data-action="opts" ${C.sending ? 'disabled' : ''}>⚙ Options ▾</button>${options}</span><button class="btn btn-p" data-action="send" ${C.sending || left <= 0 || (S.bg && S.bg.running) ? 'disabled' : ''} ${S.bg && S.bg.running && !C.sending ? `title="Another send is running (${S.bg.done}/${S.bg.total})"` : ''}>${ic('send', 15, '#fff')}Send ${Math.min(C.to.length, Math.max(left, 0))} email${C.to.length > 1 ? 's' : ''}</button>`}</div></div>
 </div></div>`;
 }
@@ -1551,7 +1596,7 @@ function whyNote(C, x) {
 function saveTemplates(C) {
   const old = S.settings.tplV !== TPL_V; const tpl = old ? {} : { ...(S.settings.tpl || {}) }, tplS = old ? {} : { ...(S.settings.tplS || {}) };
   for (const k of C.dirty) { if (C.bodies[k]) tpl[k] = swapProjectSpans(C.bodies[k], C.pids, true); if (C.subjects[k]) tplS[k] = swapProjectSpans(C.subjects[k], C.pids, true); }
-  if (C.dirty.size) { W.setSettings({ tpl, tplS, tplV: TPL_V }); S.settings.tpl = tpl; S.settings.tplS = tplS; S.settings.tplV = TPL_V; }
+  if (C.dirty.size) { const ov = isOlo(C) ? { oloTplV: OLO_TPL_V } : {}; W.setSettings({ tpl, tplS, tplV: TPL_V, ...ov }); S.settings.tpl = tpl; S.settings.tplS = tplS; S.settings.tplV = TPL_V; Object.assign(S.settings, ov); }
 }
 // Before the first emails go out: warn about people emailed before from another project.
 function confirmElsewhere(C) {
@@ -1574,17 +1619,17 @@ async function scheduleAll() {
   C.sending = true; render();
   try { S.tabs = await W.loadData(); IDX = null; } catch {}
   const day = localStamp(at).slice(0, 10), hm = `${pad2(at.getHours())}:${pad2(at.getMinutes())}`;
-  const fresh = C.to.map((x) => contactsOf(x.p).find((y) => y.email.toLowerCase() === x.email.toLowerCase()) || x).slice(0, 40);
+  const fresh = C.to.map((x) => sameRow(x) || x).slice(0, 40);
   const ids = []; let skipped = 0; const plan = newPlan(C, at.getTime()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl && !isOlo(C);
   for (const x of fresh) {
     if (!C.followup && x.status !== 'لسه متبعتلوش') { skipped++; continue; }
     try {
       const e = emailFor(C, x, false);
-      const dr = await W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true), e.pids)), attachment: C.attachment, attachment2: C.legacy, attachment3: C.profile, ...fromObj(C), ...(C.followup ? { reply: true } : { full: true }) });
+      const dr = await W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true), e.pids)), ...attsOf(C), ...fromObj(C), ...(C.followup ? { reply: true } : { full: true }) });
       ids.push(typeof dr === 'object' && dr ? dr.id : dr);
       const planned = useAuto ? await planAutoFor(C, plan, x, e.pids, dr && dr.thread) : '';
       for (const pid of e.pids) {
-        const y = findRow(pid, x.email);
+        const y = pid === x.p.id ? sameRow(x) || findRow(pid, x.email) : findRow(pid, x.email);
         if (y) await setRow({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${day} (scheduled ${hm})${planned}` });
       }
       C.done++; render();
@@ -1614,7 +1659,7 @@ async function sendAll() {
   // Re-check the shared sheet right before sending, in case a teammate just emailed someone
   try { S.tabs = await W.loadData(); IDX = null; } catch {}
   const plan = newPlan(C, Date.now()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl && !isOlo(C);
-  const fresh = C.to.map((x) => contactsOf(x.p).find((y) => y.email.toLowerCase() === x.email.toLowerCase()) || x);
+  const fresh = C.to.map((x) => sameRow(x) || x);
   const todo = fresh.filter((x) => C.followup || x.status === 'لسه متبعتلوش');
   const skipped = fresh.length - todo.length;
   const bg = S.bg = { running: true, total: todo.length, done: 0, failed: [], noSheet: [] };
@@ -1626,12 +1671,12 @@ async function sendAll() {
     const row = log.people[i];
     try {
       const e = emailFor(C, x, false);
-      const sent = await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true), e.pids)), attachment: C.attachment, attachment2: C.legacy, attachment3: C.profile, ...fromObj(C), ...(C.followup ? { reply: true } : {}) });
+      const sent = await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true), e.pids)), ...attsOf(C), ...fromObj(C), ...(C.followup ? { reply: true } : {}) });
       row.state = 'sent'; row.t = Date.now(); log.lastAt = row.t; bg.done++; C.done = bg.done; streak = 0;
       try {
         const planned = useAuto ? await planAutoFor(C, plan, x, e.pids, sent && sent.thread) : '';
         for (const pid of e.pids) {
-          const y = findRow(pid, x.email);
+          const y = pid === x.p.id ? sameRow(x) || findRow(pid, x.email) : findRow(pid, x.email);
           if (y) await setRow({ tab: y.p.tab, row: y.row, email: y.email, status: 'اتبعت', note: `${y.note ? y.note + ' | ' : ''}${y.p.id === x.p.id ? whyNote(C, x) : ''}${C.followup ? 'Follow-up' : 'Sent'} by ${S.user?.email} on ${today}${planned}` });
         }
       } catch (err) { bg.noSheet.push(x.name || x.org); row.sheetErr = err.message; }
@@ -1721,8 +1766,17 @@ function projectDataCard() {
 function oloCard() {
   if (!isOloUser()) return '';
   const st = S.settings;
+  if (!S.oloFiles && !S.oloFilesBusy) { S.oloFilesBusy = true; W.oloFiles().then((l) => { S.oloFiles = l; render(); }).catch(() => {}).finally(() => { S.oloFilesBusy = false; }); }
+  const fs = oloFileList(); const mb = (n) => (n ? `${(n / 1048576).toFixed(1)} MB` : '');
+  const total = fs.reduce((n, f) => n + (f.size || 0), 0);
+  const rows = fs.map((f, i) => `<div style="display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid #EEF0F0;border-radius:10px;padding:8px 12px"><span style="min-width:0;font-size:13px"><b>${esc(f.label)}</b><span style="color:#6B7477"> · ${esc(f.name)}${f.size ? ' · ' + mb(f.size) : ''}</span></span><span style="display:flex;gap:6px;flex-shrink:0"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="oloreplace" data-i="${i}">Replace</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="oloremove" data-i="${i}">Remove</button></span></div>`).join('') || '<div style="font-size:13px;color:#6B7477">No files. 3olomngy emails go without attachments.</div>';
   return `<div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px"><div class="label">3olomngy Science Show</div><div style="font-size:13.5px;color:#4B5457;line-height:1.5">3olomngy emails go from this account, and its replies show here.</div>
-<div style="display:flex;gap:10px;align-items:center"><span class="label" style="font-size:10px;width:72px">CC</span><input id="olo-cc" class="input" style="flex:1" placeholder="optional: gets a copy of every 3olomngy email" value="${esc(st.oloCc || '')}"><button class="btn btn-s" data-action="olosave">Save</button></div></div>`;
+<div style="display:flex;gap:10px;align-items:center"><span class="label" style="font-size:10px;width:72px">CC</span><input id="olo-cc" class="input" style="flex:1" placeholder="optional: gets a copy of every 3olomngy email" value="${esc(st.oloCc || '')}"><button class="btn btn-s" data-action="olosave">Save</button></div>
+<div style="border-top:1px solid #EEF0F0;padding-top:12px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px"><span class="label" style="font-size:10px">Email files</span><span style="font-size:12px;color:#6B7477">${fs.length} of 3 files${total ? ' · ' + mb(total) + ' together' : ''}</span></div>
+<div style="font-size:12.5px;color:#6B7477;line-height:1.5">Every first 3olomngy email goes with these files, and the email names them. Up to 3 PDFs, under 20 MB together.</div>
+${rows}
+<div style="display:flex;gap:8px;align-items:center"><button class="btn btn-s" data-action="oloadd" ${fs.length >= 3 ? 'disabled' : ''}>Add a file</button><button class="lnk" data-action="oloreset" title="The portfolio and the workshops catalogue that come with Wasel">Back to the original 2 files</button></div></div>
+<div style="display:flex;gap:10px;align-items:center"><span class="label" style="font-size:10px;width:72px">Clips link</span><input id="olo-link" class="input" style="flex:1" placeholder="https://… (the link behind &quot;our live show clips&quot;)" value="${esc(oloLink())}"><button class="btn btn-s" data-action="ololink">Save</button></div></div>`;
 }
 function oloCardOld() {
   const on = !!S.settings.showOlo; const st = S.settings;
@@ -1894,14 +1948,14 @@ $app.addEventListener('click', async (e) => {
   if (d.pick) { e.stopPropagation(); if (S.sel.has(d.pick)) S.sel.delete(d.pick); else { const cap = batchCap(); if (S.sel.size >= cap) { toast(capMsg(cap), 6000); return render(); } S.sel.add(d.pick); } return render(); }
   if (d.go) { S.view = d.go; return render(); }
   if (d.country) { S.country = d.country; S.view = d.then || (S.view === 'project' || S.view === 'country' ? 'projects' : S.view); return render(); }
-  if (d.project) { waCheck(PROJECTS.find((q) => q.id === d.project) || {});  S.pid = d.project; S.view = 'project'; S.sel.clear(); S.active = null; S.q = ''; S.ptab = 'contacts'; S.pf = ''; S.onlyNew = false; S.showAll = false; S.warmF = ''; S.country = PROJECTS.find((p) => p.id === d.project).c; return render(); }
+  if (d.project) { waCheck(PROJECTS.find((q) => q.id === d.project) || {}); if (S.side === 'judge' && !(PROJECTS.find((q) => q.id === d.project) || {}).judges) S.side = 'sponsor'; S.pid = d.project; S.view = 'project'; S.sel.clear(); S.active = null; S.q = ''; S.ptab = 'contacts'; S.pf = ''; S.onlyNew = false; S.showAll = false; S.warmF = ''; S.country = PROJECTS.find((p) => p.id === d.project).c; return render(); }
   if (d.goto) { const [pid, email] = d.goto.split('|'); const x = findRow(pid, email); S.pid = pid; S.view = 'project'; S.country = PROJECTS.find((p) => p.id === pid).c; S.active = email; S.ptab = 'contacts'; S.q = ''; S.pf = ''; S.onlyNew = false; S.showAll = true; if (x) S.side = x.sponsor ? 'sponsor' : 'participant'; S.scrollTo = email; return render(); }
   if (d.side) { S.side = d.side; S.sel.clear(); S.active = null; return render(); }
   if (d.ptab) { S.ptab = d.ptab; return render(); }
-  if (d.open) { const x = contactsOf(PROJECTS.find((p) => p.id === S.pid)).find((y) => y.email === d.open); S.side = x.sponsor ? 'sponsor' : 'participant'; S.active = d.open; S.ptab = 'contacts'; S.q = ''; S.onlyNew = false; S.scrollTo = d.open; return render(); }
+  if (d.open) { const x = rowOn(contactsOf(PROJECTS.find((p) => p.id === S.pid)), d.open); S.side = sideOf(x); S.active = d.open; S.ptab = 'contacts'; S.q = ''; S.onlyNew = false; S.scrollTo = d.open; return render(); }
   if (d.contact) { S.active = d.contact; return render(); }
   if (d.status) {
-    const x = contactsOf(PROJECTS.find((p) => p.id === S.pid)).find((y) => y.email === S.active) || filtered(PROJECTS.find((p) => p.id === S.pid))[0];
+    const x = rowOn(contactsOf(PROJECTS.find((p) => p.id === S.pid)), S.active) || filtered(PROJECTS.find((p) => p.id === S.pid))[0];
     if (!x) return;
     // Update the screen right away, save in the background, undo if saving fails.
     const row = S.tabs[x.p.tab][x.row - 1]; const before = row[8];
@@ -1938,6 +1992,10 @@ $app.addEventListener('click', async (e) => {
   if (a === 'waunlink') { const p = PROJECTS.find((q) => q.id === d.pid); if (!p || !confirm(`Unlink WhatsApp for ${p.name} on this computer?`)) return; await W.waUnlink({ pid: p.id }); S.wa = { ...(S.wa || {}), [p.id]: 'qr' }; render(); toast('Unlinked on this computer.'); }
   if (a === 'olotoggle') { await W.setSettings({ showOlo: !S.settings.showOlo }); S.settings = await W.getSettings(); render(); toast(S.settings.showOlo ? '3olomngy is on. Its section is on the home screen.' : '3olomngy is hidden.'); }
   if (a === 'olosave') { const cc = (document.getElementById('olo-cc')?.value || '').trim(); if (cc && !OLO_EMAIL_RE.test(cc)) { toast('The CC address looks wrong.'); return; } await W.setSettings({ oloCc: cc }); S.settings = await W.getSettings(); render(); toast(cc ? `Every 3olomngy email will copy ${cc}.` : 'No CC on 3olomngy emails.'); }
+  if (a === 'oloadd' || a === 'oloreplace') { try { const l = await W.oloAddFile(a === 'oloreplace' ? Number(d.i) : undefined); if (l) { S.oloFiles = l; render(); toast(a === 'oloreplace' ? 'File replaced. The next 3olomngy email goes with it.' : 'File added. The next 3olomngy email goes with it.'); } } catch (err) { toast(err.message, 6000); } return; }
+  if (a === 'oloremove') { const f = oloFileList()[Number(d.i)]; if (!f || !confirm(`Remove ${f.label} from 3olomngy emails?`)) return; try { S.oloFiles = await W.oloRemoveFile(Number(d.i)); render(); toast('Removed. The next 3olomngy email goes without it.'); } catch (err) { toast(err.message, 6000); } return; }
+  if (a === 'oloreset') { if (!confirm('Go back to the portfolio and the workshops catalogue that come with Wasel?')) return; try { S.oloFiles = await W.oloResetFiles(); render(); toast('Back to the original 2 files.'); } catch (err) { toast(err.message, 6000); } return; }
+  if (a === 'ololink') { const v = (document.getElementById('olo-link')?.value || '').trim(); if (v && !/^https:\/\/[^\s<>"]+\.[^\s<>"]+$/i.test(v)) { toast('The link should start with https://'); return; } await W.setSettings({ oloLink: v }); S.settings = await W.getSettings(); render(); toast(v ? 'Saved. The next 3olomngy email links to it.' : 'No clips link in 3olomngy emails.'); return; }
   if (a === 'olosignin') { toast('Finish signing in with the 3olomngy Gmail in your browser…', 8000); try { S.olo = await W.oloSignIn(); render(); toast(`3olomngy emails will go from ${S.olo.email}.`); } catch (e) { toast(e.message, 7000); } }
   if (a === 'olosignout') { await W.oloSignOut(); S.olo = null; render(); toast('The 3olomngy Gmail is signed out. 3olomngy emails stop until you sign in again.'); }
   if (a === 'waauto') { await W.setSettings({ waAuto: !S.settings.waAuto }); S.settings = await W.getSettings(); render(); toast(S.settings.waAuto ? 'WhatsApp follow-ups on. They go out while Wasel is open.' : 'WhatsApp follow-ups off.'); if (S.settings.waAuto) waAuto(); }

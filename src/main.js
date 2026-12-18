@@ -231,6 +231,51 @@ handle('file:pick', async () => {
   return { name: path.basename(p), type: 'application/pdf', base64: buf.toString('base64'), size: buf.length };
 });
 
+// 0.1.40: the files attached to 3olomngy emails. Two come with the app; the 3olomngy team can add, replace or remove them
+// in Settings. Files they add are copied to this computer, so the next email goes with the current set.
+const OLO_FILES_DEFAULT = [
+  { name: '3olomngy-Science-Show-Portfolio.pdf', label: 'Science Show Portfolio', src: 'pack' },
+  { name: '3olomngy-STEM-Workshops-Catalogue.pdf', label: 'STEM Workshops Catalogue', src: 'pack' },
+];
+const OLO_MAX_FILES = 3; // an email carries 3 files at most
+const OLO_MAX_BYTES = 20 * 1024 * 1024;
+const oloDir = () => path.join(app.getPath('userData'), 'olo-files');
+const oloList = () => { const s = readSettings(); return Array.isArray(s.oloFiles) ? s.oloFiles : OLO_FILES_DEFAULT.map((f) => ({ ...f })); };
+function oloPath(f) {
+  if (f.src === 'pack') { if (!/^[\w.-]+\.pdf$/.test(String(f.name))) throw new Error('Bad file name'); return path.join(__dirname, 'renderer', 'assets', 'packs', f.name); }
+  return path.join(oloDir(), path.basename(String(f.file || '')));
+}
+const oloSize = (f) => { try { return fs.statSync(oloPath(f)).size; } catch { return 0; } };
+const oloView = (list) => list.map((f) => ({ name: f.name, label: f.label, src: f.src, size: oloSize(f) }));
+const oloLabel = (n) => String(n).replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').replace(/^\s*3olomngy\s*/i, '').replace(/\s+v\d+\s*$/i, '').replace(/\s+/g, ' ').trim() || 'File';
+function oloSave(list) {
+  const s = readSettings(); s.oloFiles = list; writeSettings(s);
+  // Remove copies that no file in the list uses any more.
+  try { const keep = new Set(list.filter((f) => f.src === 'user').map((f) => f.file)); for (const n of fs.readdirSync(oloDir())) if (!keep.has(n)) fs.unlinkSync(path.join(oloDir(), n)); } catch {}
+  return oloView(list);
+}
+handle('olo:files', () => oloView(oloList()));
+// The files themselves, for sending.
+handle('olo:fileData', () => oloList().map((f) => { const buf = fs.readFileSync(oloPath(f)); return { name: f.name, type: 'application/pdf', base64: buf.toString('base64'), size: buf.length }; }));
+handle('olo:addFile', async (at) => {
+  const list = oloList(); const i = Number.isInteger(at) && at >= 0 && at < list.length ? at : -1;
+  if (i < 0 && list.length >= OLO_MAX_FILES) throw new Error(`An email can carry ${OLO_MAX_FILES} files at most. Remove one first.`);
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const src = r.filePaths[0]; const buf = fs.readFileSync(src);
+  if (buf.length > 15 * 1024 * 1024) throw new Error('Each file must be under 15 MB.');
+  const others = list.filter((_f, k) => k !== i).reduce((n, f) => n + oloSize(f), 0);
+  if (others + buf.length > OLO_MAX_BYTES) throw new Error('All the files together must stay under 20 MB, so the email reaches schools.');
+  const name = safeName(path.basename(src)).replace(/\s+/g, ' ');
+  fs.mkdirSync(oloDir(), { recursive: true });
+  const file = `${Date.now()}-${name}`; fs.writeFileSync(path.join(oloDir(), file), buf);
+  const f = { name, label: oloLabel(name), src: 'user', file };
+  if (i >= 0) list[i] = f; else list.push(f);
+  return oloSave(list);
+});
+handle('olo:removeFile', (at) => { const list = oloList(); if (!(Number.isInteger(at) && at >= 0 && at < list.length)) throw new Error('File not found'); list.splice(at, 1); return oloSave(list); });
+handle('olo:resetFiles', () => { const s = readSettings(); delete s.oloFiles; writeSettings(s); try { for (const n of fs.readdirSync(oloDir())) fs.unlinkSync(path.join(oloDir(), n)); } catch {} return oloView(oloList()); });
+
 if (!app.requestSingleInstanceLock()) { quitting = true; app.quit(); }
 else {
   app.on('second-instance', () => showWin());
