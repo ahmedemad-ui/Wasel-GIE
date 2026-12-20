@@ -1,0 +1,33 @@
+name: Gemini check
+# Run by hand: says which Gemini models the key can use and what each one answers. Prints no key.
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check
+        env:
+          WASEL_GEMINI_KEY: ${{ secrets.WASEL_GEMINI_KEY }}
+        run: |
+          node -e "
+          const K=process.env.WASEL_GEMINI_KEY; const H={'x-goog-api-key':K,'Content-Type':'application/json'};
+          (async()=>{
+            const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',{headers:H}); const j=await r.json();
+            console.log('list HTTP',r.status,j.error?j.error.status+' '+String(j.error.message).slice(0,200):'');
+            const names=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''));
+            console.log('generateContent models:',names.join(', '));
+            const flash=names.filter(n=>/flash/.test(n)).slice(0,12);
+            for(const m of flash){
+              const g=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:H,body:JSON.stringify({contents:[{parts:[{text:'Say ok as JSON {\"tag\":\"ok\"}'}]}],generationConfig:{responseMimeType:'application/json',responseSchema:{type:'OBJECT',properties:{tag:{type:'STRING'}},required:['tag']}}})});
+              const x=await g.json().catch(()=>({}));
+              const t=(((x.candidates||[])[0]||{}).content||{}).parts?.map(p=>p.text||'').join('')||'';
+              console.log(m,'HTTP',g.status,x.error?x.error.status+' '+String(x.error.message).slice(0,160):t.slice(0,60));
+              await new Promise(r=>setTimeout(r,4500));
+            }
+          })();"
