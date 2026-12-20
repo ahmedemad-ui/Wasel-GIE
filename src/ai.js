@@ -12,7 +12,7 @@ if (!KEY && process.env.WASEL_GEMINI_KEY) KEY = String(process.env.WASEL_GEMINI_
 // 0.1.42: Google retires models for new keys (2.5 Flash is closed to new users). The "latest" names always point to
 // Google's current Flash models, so they come first; then Wasel asks Google once which numbered Flash models this
 // key can use and adds the newest ones. Each model that fails is skipped and the next one is tried.
-const BASE = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+const BASE = ['gemini-flash-lite-latest', 'gemini-flash-latest']; // Lite first: faster, with a bigger free daily limit
 let MODELS = BASE.concat(['gemini-3.1-flash-lite', 'gemini-3-flash-preview']);
 let listed = 0;
 const DEBUG = !!process.env.WASEL_AI_DEBUG;
@@ -82,7 +82,7 @@ Return JSON:
 }
 
 async function call(model, body) {
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 60000);
   try {
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': KEY }, body: JSON.stringify(body), signal: ctl.signal });
     const j = await r.json().catch(() => ({}));
@@ -92,6 +92,8 @@ async function call(model, body) {
   } finally { clearTimeout(t); }
 }
 
+// Some models send the answer as one line: put the greeting and the sign-off on their own lines.
+const tidy = (t) => String(t || '').trim().slice(0, 4000).replace(/^((?:Dear|Hi|Hello) [^,\n]{1,60},)[ \t]*(?=\S)/, '$1\n\n').replace(/([^\n])[ \t]*(Best regards,)\s*$/, '$1\n\n$2');
 async function run(input) {
   if (!KEY) return null;
   await discover();
@@ -104,11 +106,12 @@ async function run(input) {
         const o = await call(model, body);
         const files = input.files || [];
         const file = o.wants_file && files.includes(o.file) ? o.file : '';
-        return { tag: ['Interested', 'Maybe', 'Not now'].includes(o.tag) ? o.tag : 'Maybe', request: String(o.request || '').trim().slice(0, 200), wantsFile: !!o.wants_file, file, missing: o.wants_file && !file ? String(o.missing || o.request || '').trim().slice(0, 200) : '', reply: String(o.reply || '').trim().slice(0, 4000), model };
+        return { tag: ['Interested', 'Maybe', 'Not now'].includes(o.tag) ? o.tag : 'Maybe', request: String(o.request || '').trim().slice(0, 200), wantsFile: !!o.wants_file, file, missing: o.wants_file && !file ? String(o.missing || o.request || '').trim().slice(0, 200) : '', reply: tidy(o.reply), model };
       } catch (e) {
         log(model, e.status || '', String(e.message || e).slice(0, 200));
         if (e.status === 429 && (e.daily || attempt === 1)) { off[model] = nextReset(); break; } // used up for today: next model
         if (e.status === 429) { await new Promise((r) => setTimeout(r, 20000)); continue; } // per-minute limit: wait once
+        if ((e.status === 503 || e.status === 500) && attempt === 0) { await new Promise((r) => setTimeout(r, 8000)); continue; } // busy for a moment: try once more
         if (e.status === 404 || e.status === 400) { off[model] = Date.now() + 6 * 3600 * 1000; break; } // model not available
         break; // server busy, network or an answer that wasn't JSON: try the next model
       }
