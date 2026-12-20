@@ -1,4 +1,4 @@
-// 0.1.40: Google's Gemini (free tier) reads a whole reply and says how interested the person is, what they ask for,
+// 0.1.40 (models list fixed in 0.1.41): Google's Gemini (free tier) reads a whole reply and says how interested the person is, what they ask for,
 // a suggested answer, and which of the project's files fits their ask. Nothing is sent from here: Wasel only
 // shows the suggestion, and an email goes out only when someone presses Send (or Orion writes "موافق" in the sheet).
 // When Gemini can't answer (no key, no internet, today's free limit used up), Wasel goes back to its keyword rules.
@@ -9,7 +9,26 @@ try { KEY = String(require('./gemini.json').key || '').trim(); } catch {}
 if (!KEY && process.env.WASEL_GEMINI_KEY) KEY = String(process.env.WASEL_GEMINI_KEY).trim();
 
 // Each model has its own free daily limit, so when one is used up for the day the next one takes over.
-const MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+// 0.1.41: Google retires models for new keys (2.5 Flash is closed to new users), so Wasel asks Google once which
+// Flash models this key can use and takes the newest ones; the fixed list is only a fallback.
+let MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+let listed = 0;
+const ver = (n) => (n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] * 1 || 0;
+async function discover() {
+  if (listed > Date.now() - 6 * 3600 * 1000) return;
+  listed = Date.now();
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', { headers: { 'x-goog-api-key': KEY }, signal: ctl.signal }).finally(() => clearTimeout(t));
+    if (!r.ok) return;
+    const j = await r.json();
+    const names = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+      .map((m) => String(m.name || '').replace(/^models\//, '')).filter((n) => /^gemini-\d+(\.\d+)?-flash(-lite)?$/.test(n));
+    if (!names.length) return;
+    names.sort((a, b) => ver(b) - ver(a) || (a.endsWith('-lite') ? 1 : 0) - (b.endsWith('-lite') ? 1 : 0));
+    MODELS = names.slice(0, 4);
+  } catch {}
+}
 const GAP_MS = 4500; // stays under the free per-minute limit
 const off = {}; // model -> time it can be used again
 let last = 0, chain = Promise.resolve();
@@ -70,6 +89,7 @@ async function call(model, body) {
 
 async function run(input) {
   if (!KEY) return null;
+  await discover();
   const body = { contents: [{ role: 'user', parts: [{ text: prompt(input) }] }], generationConfig: { temperature: 0.3, responseMimeType: 'application/json', responseSchema: SCHEMA } };
   for (const model of usable()) {
     for (let attempt = 0; attempt < 2; attempt++) {

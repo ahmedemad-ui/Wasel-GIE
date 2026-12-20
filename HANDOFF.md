@@ -32,6 +32,7 @@ Change **only** what Ahmed asked for. Never remove, alter, restyle or "tidy" any
 3. Give Ahmed, short, in Egyptian Arabic: the Drive view links `https://drive.google.com/file/d/<id>/view` for Windows and Mac.
 
 
-## 0.1.40 (Dec 20, 2026)
+## 0.1.40 and 0.1.41 (Dec 20, 2026)
 - Sign-in file `src/oauth.json` is no longer in git: the release workflows write it from the `WASEL_OAUTH_JSON` secret. The Gemini key comes from `WASEL_GEMINI_KEY` into `src/gemini.json` (also git-ignored). Key lives in Cloud project wasel-gie, restricted to the Gemini API.
 - AI replies: Gemini classifies replies (fallback: keyword rules), writes the request, a suggested answer and a suggested PDF; nothing is sent until someone presses Send answer, or Orion writes موافق in حالة الموافقة (Wasel then sends from the inbox that got the reply and sets اتبعت). بيتبعت is a short-lived claim written only by Wasel.
+- 0.1.41: 2.5 Flash is closed to new keys, so src/ai.js asks Google which Flash models the key can use (newest first) and keeps a fixed list only as a fallback. The release build runs one test reply through src/ai.js and prints only the model and tag.
