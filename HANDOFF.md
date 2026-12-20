@@ -8,7 +8,7 @@ Change **only** what Ahmed asked for. Never remove, alter, restyle or "tidy" any
 ## 1. Live state right now
 - **Released:** `0.1.35` (Windows + Mac), Dec 12 ~00:35 UTC, from commit `693db34` on `main` (design pass: fonts ship with the app, toolbar/toggle fixes, "0" not "+0", Olomngy's own sign-in, reply preview fixes, 3olomngy portfolio v6). Installers are published to GitHub Releases of `ahmedemad-ui/Wasel-GIE-downloads` and `ahmedemad-ui/Wasel-GIE` (tag `v<version>`).
 - **Nothing local-only is waiting:** `main` on GitHub = the released code. No unapproved app change is pending in git.
-- **Data bridge (Apps Script, bound to the Wasel data sheet):** Version 4 on the same deployment (Olomngy client id + `aud` check). `backend/Code.gs` in this repo is the source.
+- **Data bridge (Apps Script, bound to the Wasel data sheet):** Version 5 on the same deployment (Dec 20, 2026: adds `setAi`, `files`, `file`; AI columns found by header name: الطلب، الرد المقترح، الملف المقترح، حالة الموافقة; reads PDFs only from Application > Wasel > PDF; Drive read access granted by running `authorizeDrive`). `backend/Code.gs` in this repo is the source.
 - **Website:** home + privacy pages at https://ahmedemad-ui.github.io/Wasel-GIE/ (GitHub Pages from `main` → `/docs`). Don't edit `docs/` unless Ahmed asks.
 - **Olomngy (علومنجي):** signs in with its own Google client (only `essam3olomngy@gmail.com`). The client file `src/oauth-olo.json` is **never** committed (public repo): release builds write it from the repo secret `OLO_OAUTH_JSON`, which Ahmed added himself.
 
@@ -30,3 +30,8 @@ Change **only** what Ahmed asked for. Never remove, alter, restyle or "tidy" any
    - Now there: `Wasel-GIE-Setup-0.1.35.exe` (`115catr0FYj116bvP5KLGBHg6LtsQm9xn`), `Wasel-GIE-mac-0.1.35.dmg` (`1eqn3tA0uCOJcNheGf4hgv4xPha-X0tgw`).
    - Other apps (same account): MARSAD → "MARSAD - GIE" (`1dmmy5Avyn0S55pyOAJjt-wOYTTM8S9Hj`); Pulse → "GIE Pulse" (`1N0uc4VQQRer4eNLtzcCQghhy1i4SbRWv`).
 3. Give Ahmed, short, in Egyptian Arabic: the Drive view links `https://drive.google.com/file/d/<id>/view` for Windows and Mac.
+
+
+## 0.1.40 (Dec 20, 2026)
+- Sign-in file `src/oauth.json` is no longer in git: the release workflows write it from the `WASEL_OAUTH_JSON` secret. The Gemini key comes from `WASEL_GEMINI_KEY` into `src/gemini.json` (also git-ignored). Key lives in Cloud project wasel-gie, restricted to the Gemini API.
+- AI replies: Gemini classifies replies (fallback: keyword rules), writes the request, a suggested answer and a suggested PDF; nothing is sent until someone presses Send answer, or Orion writes موافق in حالة الموافقة (Wasel then sends from the inbox that got the reply and sets اتبعت). بيتبعت is a short-lived claim written only by Wasel.

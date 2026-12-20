@@ -384,5 +384,28 @@ async function bouncesFor(addresses, acct) {
   return Object.keys(found);
 }
 
+// 0.1.40: the text of one reply (for the AI that reads it): the plain-text part, without the quoted earlier emails.
+function partText(pl) {
+  if (!pl) return { plain: '', html: '' };
+  const dec = (d) => Buffer.from(String(d || '').replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+  let plain = '', html = '';
+  if (pl.mimeType === 'text/plain' && pl.body && pl.body.data) plain = dec(pl.body.data);
+  else if (pl.mimeType === 'text/html' && pl.body && pl.body.data) html = dec(pl.body.data);
+  for (const p of pl.parts || []) { const t = partText(p); if (!plain && t.plain) plain = t.plain; if (!html && t.html) html = t.html; }
+  return { plain, html };
+}
+function stripQuoted(t) {
+  let s = String(t || '').replace(/\r/g, '');
+  const cut = [/\n\s*On .{5,200}wrote:\s*\n/i, /\n\s*-{2,}\s*Original Message\s*-{2,}/i, /\n\s*From:\s.+\n\s*(Sent|Date):/i, /\n\s*في .{5,200}كتب:/, /\n_{10,}/];
+  for (const re of cut) { const m = s.match(re); if (m) s = s.slice(0, m.index); }
+  return s.split('\n').filter((l) => !/^\s*>/.test(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 6000);
+}
+async function messageText(id, acct) {
+  const m = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}?format=full`, {}, acct);
+  const { plain, html } = partText(m.payload);
+  const text = plain || String(html).replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/p>|<\/div>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ');
+  return stripQuoted(text) || String(m.snippet || '');
+}
+
 const hasOloClient = () => !!OLO_CLIENT;
-module.exports = { hasOloClient, createDraft, sendAsList, signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor, oloSignIn, oloSignOut, oloSession };
+module.exports = { messageText, hasOloClient, createDraft, sendAsList, signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor, oloSignIn, oloSignOut, oloSession };

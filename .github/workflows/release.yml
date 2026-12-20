@@ -25,6 +25,26 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run check
+      - name: Google sign-in and Gemini files (from the repository secrets, never stored in git)
+        env:
+          WASEL_OAUTH_JSON: ${{ secrets.WASEL_OAUTH_JSON }}
+          WASEL_GEMINI_KEY: ${{ secrets.WASEL_GEMINI_KEY }}
+        shell: bash
+        run: |
+          if [ -z "$WASEL_OAUTH_JSON" ]; then echo "WASEL_OAUTH_JSON secret is missing: Wasel can't sign in without it"; exit 1; fi
+          printf '%s' "$WASEL_OAUTH_JSON" > src/oauth.json; echo "Sign-in file added"
+          if [ -n "$WASEL_GEMINI_KEY" ]; then node -e "require('fs').writeFileSync('src/gemini.json', JSON.stringify({ key: process.env.WASEL_GEMINI_KEY }))"; echo "Gemini key added"; else echo "No WASEL_GEMINI_KEY secret: replies use the keyword rules"; fi
+      - name: Check the Gemini key works (prints only the result, never the key)
+        if: matrix.os == 'windows-latest'
+        continue-on-error: true
+        shell: bash
+        run: |
+          node -e "
+          const fs=require('fs'); if(!fs.existsSync('src/gemini.json')){console.log('No Gemini key');process.exit(0)}
+          const key=require('./src/gemini.json').key;
+          fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:'Reply with the word ok'}]}],generationConfig:{maxOutputTokens:20,thinkingConfig:{thinkingBudget:0}}})})
+          .then(async r=>{const j=await r.json().catch(()=>({}));console.log('Gemini check: HTTP',r.status,(j.error&&j.error.status)||'',(j.error&&j.error.message||'').slice(0,200));})
+          .catch(e=>console.log('Gemini check failed:',e.message));"
       - name: 3olomngy sign-in file (from the repository secret, never stored in git)
         env:
           OLO_OAUTH_JSON: ${{ secrets.OLO_OAUTH_JSON }}

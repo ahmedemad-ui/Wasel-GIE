@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const google = require('./google');
 const wa = require('./whatsapp');
+const ai = require('./ai');
 
 // Data bridge: Apps Script web app inside the owner's data sheet. Teammates never get access to the sheet itself.
 // Wasel Scheduler (backend/Scheduler.gs), deployed to run as each person. Filled in once it is deployed.
@@ -192,6 +193,13 @@ handle('mail:draft', (msg) => google.createDraft({ ...msg, inline: inlineLogos(m
 handle('mail:signature', () => google.signature());
 handle('mail:sendas', () => google.sendAsList());
 handle('mail:replies', (addresses, acct) => google.repliesFrom(addresses, acct === 'olo' ? 'olo' : undefined));
+// 0.1.40: replies read by AI, the suggestion kept in the sheet (columns L to O), and the project's files on Drive.
+handle('mail:text', (id, acct) => google.messageText(String(id), acct === 'olo' ? 'olo' : undefined));
+handle('ai:status', () => ai.status());
+handle('ai:classify', (input) => ai.classify(input || {}));
+handle('data:setAi', ({ tab, row, email, fields, expect, note }) => google.bridge(settings().bridgeUrl, { action: 'setAi', tab, row, email, fields, expect, note }));
+handle('data:files', ({ pid, name, tab }) => google.bridge(settings().bridgeUrl, { action: 'files', pid, name, tab }));
+handle('data:file', (id) => google.bridge(settings().bridgeUrl, { action: 'file', id }));
 handle('mail:bounces', (addresses, acct) => google.bouncesFor(addresses, acct === 'olo' ? 'olo' : undefined));
 handle('wa:status', ({ pid, title }) => wa.status(pid, title));
 handle('wa:open', ({ pid, title }) => wa.open(pid, title));

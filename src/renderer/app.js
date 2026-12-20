@@ -406,6 +406,7 @@ let checkingReplies = false;
 setTimeout(() => checkReplies(true), 30000); setInterval(() => checkReplies(true), 3 * 60 * 1000);
 async function checkReplies(silent) {
   if (checkingReplies || !S.tabs || !S.user) return; checkingReplies = true;
+  const aiFresh = [];
   try {
     const pool = silent ? PROJECTS.flatMap((p) => contactsOf(p)) : contactsOf(PROJECTS.find((x) => x.id === S.pid));
     // Only people I emailed: the reply lands in my Gmail
@@ -437,13 +438,137 @@ async function checkReplies(silent) {
       const status = tag !== 'Auto-reply' && x.status === 'اتبعت' ? 'رد' : x.status;
       await setRow({ tab: x.p.tab, row: x.row, email: x.email, status, note });
       tag === 'Auto-reply' ? auto++ : real++;
+      if (tag !== 'Auto-reply') aiFresh.push({ y: x, id: pick.id, acct: x.p.id === 'olo' ? 'olo' : undefined });
     }
     if (!silent || real || bounced.length) toast(real ? `${real} new repl${real === 1 ? 'y' : 'ies'} found${auto ? ` · ${auto} auto-repl${auto === 1 ? 'y' : 'ies'} ignored` : ''}.` : bounced.length ? `${bounced.length} bounced email${bounced.length > 1 ? 's' : ''} moved to Needs review.` : auto ? `Only auto-replies (out of office) so far — still waiting.` : 'No replies yet.', 5000);
-    if (real || auto || bounced.length) sync(true);
+    if (real || auto || bounced.length) await sync(true);
   } catch (err) {
     // 0.1.37: an automatic check that fails says so (at most once every 30 minutes), instead of stopping without a word.
     if (!silent || !S.replyErrAt || Date.now() - S.replyErrAt > 30 * 60 * 1000) { S.replyErrAt = Date.now(); toast(`Checking replies failed: ${err.message}`, 8000); }
-  } finally { checkingReplies = false; }
+  } finally { checkingReplies = false; aiSweep(aiFresh); }
+}
+// ---------- 0.1.40: replies read by AI ----------
+// Gemini reads the whole reply: the tag, what they ask for, a suggested answer and the project file that fits.
+// All of it is kept in the sheet, columns L to O, so Orion can read it and write موافق or مرفوض in column O.
+// Nothing goes out by itself: an answer is sent when someone presses Send here, or when column O says موافق.
+const AI_ST = { wait: 'مستني موافقة', ok: 'موافق', no: 'مرفوض', going: 'بيتبعت', sent: 'اتبعت' };
+const AI_MISSING = 'مش موجود في فولدر المشروع:';
+const AI_C = { [AI_ST.wait]: ['#FBF3E2', '#7A4B00', 'Waiting for approval'], [AI_ST.ok]: ['#E3F3E8', '#1F6B3A', 'Approved'], [AI_ST.no]: ['#FBE3DF', '#8A2A1F', 'Rejected'], [AI_ST.going]: ['#EEF2F8', '#2E58A6', 'Sending…'], [AI_ST.sent]: ['#E3EBF8', '#1F3F7A', 'Sent'] };
+const aiOf = (y) => { const r = (S.tabs?.[y.p.tab] || [])[y.row - 1] || []; return { request: String(r[11] || '').trim(), reply: String(r[12] || ''), file: String(r[13] || '').trim(), approval: String(r[14] || '').trim() }; };
+// Whose Gmail the reply came to: that Wasel reads it and answers it.
+const replyTo = (y) => { const m = [...cn(y).matchAll(/Replied to (\S+?) on /g)]; return m.length ? m[m.length - 1][1] : history(y).slice(-1)[0]?.by || ''; };
+const myBox = (y) => (y.p.id === 'olo' ? S.olo?.email || '' : S.user?.email || '').toLowerCase();
+const isMine = (y) => { const to = replyTo(y).toLowerCase(); const me = myBox(y); return !!me && (to === me || (y.p.id !== 'olo' && (S.sendas || []).some((a) => a.email.toLowerCase() === to))); };
+// The project's files on Drive (Application > Wasel > PDF > project). 3olomngy uses the files set in Settings.
+const PFILES = {};
+async function projectFiles(p) {
+  const c = PFILES[p.id]; if (c && Date.now() - c.at < 10 * 60 * 1000) return c.list;
+  try {
+    const list = p.id === 'olo' ? (await W.oloFiles()).map((f) => ({ name: f.name, olo: true })) : await W.driveFiles({ pid: p.id, name: p.name, tab: p.tab });
+    PFILES[p.id] = { at: Date.now(), list: list || [] }; return PFILES[p.id].list;
+  } catch { return c ? c.list : []; }
+}
+async function fileData(p, name) {
+  if (!name || name.startsWith(AI_MISSING)) return null;
+  if (p.id === 'olo') return (await W.oloFileData()).find((f) => f.name === name) || null;
+  const f = (await projectFiles(p)).find((z) => z.name === name);
+  if (!f) throw new Error(`The file "${name}" is no longer in the project's Drive folder.`);
+  return W.driveFile(f.id);
+}
+const textHtml = (t) => String(t || '').trim().split(/\n\s*\n/).map((para) => `<p>${esc(para.trim()).replace(/\n/g, '<br>')}</p>`).join('');
+let aiBusy = false; const aiQueue = []; const aiTried = new Set();
+// The same row again after a sync (by its row number, so a judge row stays the judge row).
+const rowAt = (y) => contactsOf(PROJECTS.find((p) => p.id === y.p.id) || y.p).find((z) => z.row === y.row && z.email.toLowerCase() === y.email.toLowerCase());
+// After a reply check: new replies first, then (once) every older reply that has no suggestion yet.
+async function aiSweep(fresh) {
+  for (const f of fresh || []) if (!aiQueue.some((q) => q.y.p.id === f.y.p.id && q.y.row === f.y.row)) aiQueue.push(f);
+  if (aiBusy || !S.tabs || !S.user) return; aiBusy = true;
+  let done = 0;
+  try {
+    const st = await W.aiStatus().catch(() => ({ on: false }));
+    if (st.on) {
+      // The one-time pass over replies that came before 0.1.40 (and any that were missed): rows with a reply and an empty column O.
+      const backfill = async () => {
+        const old = PROJECTS.flatMap((p) => contactsOf(p)).filter((y) => !isTestRow(y) && !y.bounced && lastReply(y) && lastReply(y).tag !== 'Auto-reply' && !aiOf(y).approval && !aiTried.has(`${y.p.id}|${y.row}`) && (isMine(y) || isOwner()));
+        const mineL = old.filter(isMine);
+        const ids = {};
+        for (const acct of ['', 'olo']) {
+          const em = [...new Set(mineL.filter((y) => (y.p.id === 'olo') === (acct === 'olo')).map((y) => y.email))];
+          if (!em.length || (acct === 'olo' && !S.olo)) continue;
+          try { for (const r of await W.replies(em, acct || undefined)) if (!r.auto && (!ids[r.email] || r.date > ids[r.email].date)) ids[r.email] = r; } catch {}
+        }
+        for (const y of old.slice(0, 60)) { const r = isMine(y) ? ids[y.email.toLowerCase()] : null; aiQueue.push({ y, id: r && r.date >= lastReply(y).date.getTime() - 864e5 ? r.id : '', acct: y.p.id === 'olo' ? 'olo' : undefined }); }
+      };
+      // New replies first, then the older ones in the same pass.
+      for (let pass = 0; pass < 2; pass++) {
+        if (pass === 1) { if (aiQueue.length) break; await backfill(); }
+        let off = false;
+        while (aiQueue.length) {
+          const j = aiQueue.shift(); const y = rowAt(j.y) || j.y; aiTried.add(`${y.p.id}|${y.row}`);
+          if ((await aiRead(y, j)) === null) { aiQueue.unshift(j); aiTried.delete(`${y.p.id}|${y.row}`); off = true; break; } // the AI is off for now (limit used up)
+          done++;
+        }
+        if (off) break;
+      }
+    }
+    // Orion's approvals arrive in the sheet: read it again before sending them.
+    try { S.tabs = await W.loadData(); IDX = null; if (document.activeElement?.id !== 'aireply') render(); } catch {}
+    await aiSendApproved();
+  } catch (err) { console.warn('ai', err); }
+  finally { aiBusy = false; }
+  if (done) { await sync(true); toast(`${done} suggested repl${done === 1 ? 'y is' : 'ies are'} ready. Open a reply to see ${done === 1 ? 'it' : 'them'}.`, 5000); }
+}
+// Reads one reply. Returns true when the suggestion is saved, false when skipped, null when the AI can't answer now.
+async function aiRead(y, j) {
+  const lr = lastReply(y); if (!lr || lr.tag === 'Auto-reply') return false;
+  if (aiOf(y).approval === AI_ST.going) return false;
+  let text = '';
+  if (j.id) { try { text = await W.mailText(j.id, j.acct); } catch {} }
+  if (!text) text = lr.text || '';
+  if (text.trim().length < 3) return false;
+  const files = (await projectFiles(y.p)).map((f) => f.name);
+  const o = await W.aiClassify({ project: y.p.name, hint: [y.p.hint, y.p.highlight].filter(Boolean).join('. '), side: sideOf(y), name: y.name, first: firstName(y.name), role: y.role, org: cleanOrg(y.org) || y.org, text, files, me: y.p.id === 'olo' ? 'Mohammad Essam' : S.user?.name || '', olo: y.p.id === 'olo' }).catch(() => null);
+  if (!o) return null;
+  const file = o.file || (o.missing ? `${AI_MISSING} ${o.missing}` : '');
+  // The tag follows the AI, unless someone set it by hand after this reply.
+  const note = String(((S.tabs[y.p.tab] || [])[y.row - 1] || [])[9] || y.note);
+  const i = note.lastIndexOf('Reply (');
+  let nextNote = null, status = y.status;
+  if (i >= 0 && !/Tag set to /.test(note.slice(i)) && o.tag !== lr.tag) {
+    nextNote = note.slice(0, i) + note.slice(i).replace(/^Reply \((Interested|Maybe|Not now)\)/, `Reply (${o.tag})`);
+    status = o.tag === 'Interested' && history(y).length ? 'مهتم' : y.status === 'مهتم' ? 'رد' : y.status;
+  }
+  if (nextNote !== null && status !== y.status) await setRow({ tab: y.p.tab, row: y.row, email: y.email, status, note: nextNote });
+  await W.setAi({ tab: y.p.tab, row: y.row, email: /^tel:/.test(y.email) ? '' : y.email, fields: { request: o.request || 'مفيش طلب', reply: o.reply, file, approval: AI_ST.wait }, ...(nextNote !== null && status === y.status ? { note: nextNote } : {}) });
+  return true;
+}
+// Sends one suggested answer in the same conversation, with the file. by: 'me' (Send pressed) or 'orion' (column O said موافق).
+async function aiSend(y, edit, by) {
+  const a = aiOf(y); const reply = edit && edit.reply !== undefined ? edit.reply : a.reply; const file = edit && edit.file !== undefined ? edit.file : a.file;
+  if (!reply.trim()) throw new Error('The reply is empty.');
+  const base = { tab: y.p.tab, row: y.row, email: y.email };
+  await W.setAi({ ...base, fields: { reply, file: file || '', approval: AI_ST.going }, expect: by === 'orion' ? [AI_ST.ok] : [a.approval] });
+  try {
+    const att = await fileData(y.p, file);
+    const to = replyTo(y); const alias = y.p.id !== 'olo' && to && to.toLowerCase() !== (S.user?.email || '').toLowerCase() ? (S.sendas || []).find((z) => z.email.toLowerCase() === to.toLowerCase()) : null;
+    await W.send({ to: y.email, subject: `Re: ${y.p.name}`, html: emailHtml(withSig(textHtml(reply), [y.p.id])), ...(att ? { attachment: att } : {}), reply: true, ...(y.p.id === 'olo' ? { acct: 'olo', ...(oloCc() ? { cc: oloCc() } : {}) } : alias ? { from: alias.email, fromName: alias.name || '' } : {}) });
+  } catch (err) {
+    await W.setAi({ ...base, fields: { approval: by === 'orion' ? AI_ST.ok : a.approval || AI_ST.wait } }).catch(() => {});
+    throw err;
+  }
+  const note = String(((S.tabs[y.p.tab] || [])[y.row - 1] || [])[9] || y.note);
+  await W.setAi({ ...base, fields: { approval: AI_ST.sent }, note: `${note}${note ? ' | ' : ''}Answer sent by ${S.user?.email}${by === 'orion' ? ' (approved in the sheet)' : ''}${file && !file.startsWith(AI_MISSING) ? ` with ${file}` : ''} on ${today10()}` });
+}
+// Answers approved in the sheet (Orion writes موافق) go out from the Wasel whose Gmail got the reply.
+const aiFailedAt = {};
+async function aiSendApproved() {
+  const rows = PROJECTS.flatMap((p) => contactsOf(p)).filter((y) => aiOf(y).approval === AI_ST.ok && isMine(y) && !(aiFailedAt[`${y.p.id}|${y.row}`] > Date.now() - 30 * 60 * 1000));
+  let n = 0;
+  for (const y of rows) {
+    try { await aiSend(y, null, 'orion'); n++; }
+    catch (err) { aiFailedAt[`${y.p.id}|${y.row}`] = Date.now(); if (!/^APPROVAL_CHANGED/.test(err.message)) toast(`Approved answer to ${y.name || y.org} not sent: ${err.message}`, 7000); if (isLimitErr(err.message)) break; }
+  }
+  if (n) { toast(`${n} approved answer${n === 1 ? '' : 's'} sent.`, 5000); await sync(true); }
 }
 // Status rules: "Sent" only comes from a real send in Wasel; reply/interest only after a recorded send;
 // a recorded send can't be undone (except the test row).
@@ -454,7 +579,7 @@ function statusBlock(c, k) {
   return h.length ? '' : 'Send the email from Wasel first';
 }
 // Sends plus manual status marks, in order, for the Contact history panel.
-function timeline(c) { return [...cn(c).matchAll(/(Sent|Follow-up|Replied|Marked [A-Za-z]+(?: [a-z]+)?) (?:by|to) (\S+?) on (\d{4}-\d{2}-\d{2})/g)].map((m) => ({ type: m[1], by: m[2], who: m[2] === S.user?.email ? 'You' : shortName(m[2]), date: new Date(m[3]) })); }
+function timeline(c) { return [...cn(c).matchAll(/(Answer sent|Sent|Follow-up|Replied|Marked [A-Za-z]+(?: [a-z]+)?) (?:by|to) (\S+?)(?: \(approved in the sheet\))?(?: with [^|]*?)? on (\d{4}-\d{2}-\d{2})/g)].map((m) => ({ type: m[1], by: m[2], who: m[2] === S.user?.email ? 'You' : shortName(m[2]), date: new Date(m[3]) })); }
 const lastTouch = (c) => { const h = history(c); return h.length ? h[h.length - 1] : null; };
 const followUps = (c) => (cn(c).match(/Follow-up by/g) || []).length;
 const followUpDue = (c) => { const d = sentDate(c); return !!d && daysAgo(d) >= FOLLOW_UP_DAYS && !replyAnywhere(c) && !/Auto follow-up planned/.test(cn(c)); };
@@ -695,9 +820,9 @@ ${x.via ? row('Found with', esc(x.via) + (x.grade ? ' · ' + esc(x.grade) : ''))
 ${/linkedin\.com/.test(x.source) ? row('Role proof', 'LinkedIn ✓') : ''}
 ${x.date ? row('Next re-check', fmtDate(new Date(x.date.getTime() + 30 * 864e5))) : ''}
 </div>
-${(() => { const h = timeline(x); return h.length ? `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('mail', 13)}Contact history</span>${h.map((t) => `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span style="width:8px;height:8px;border-radius:50%;background:${t.type === 'Replied' ? '#1F7A8C' : t.type === 'Sent' ? '#2E58A6' : t.type === 'Follow-up' ? '#C28A1E' : '#8A9396'}"></span><span style="flex:1"><b>${esc(t.who)}</b> ${t.type === 'Replied' ? 'got a reply from ' + esc((x.name || x.org).split(' ')[0]) : t.type === 'Sent' ? 'sent the first email' : t.type === 'Follow-up' ? 'sent a follow-up' : 'marked it ' + esc(t.type.replace('Marked ', ''))}</span><span class="mono" style="font-size:11px;color:#6B7477">${fmtDate(t.date)}</span></div>`).join('')}</div>` : `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#1F6B3A;background:#EEF7F1;border-radius:10px;padding:9px 12px">${ic('info', 14, '#1F6B3A')}Nobody on the team has emailed this person yet.</div>`; })()}
+${(() => { const h = timeline(x); return h.length ? `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('mail', 13)}Contact history</span>${h.map((t) => `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px"><span style="width:8px;height:8px;border-radius:50%;background:${t.type === 'Replied' ? '#1F7A8C' : t.type === 'Sent' ? '#2E58A6' : t.type === 'Follow-up' ? '#C28A1E' : '#8A9396'}"></span><span style="flex:1"><b>${esc(t.who)}</b> ${t.type === 'Replied' ? 'got a reply from ' + esc((x.name || x.org).split(' ')[0]) : t.type === 'Sent' ? 'sent the first email' : t.type === 'Follow-up' ? 'sent a follow-up' : t.type === 'Answer sent' ? 'sent the answer to their reply' : 'marked it ' + esc(t.type.replace('Marked ', ''))}</span><span class="mono" style="font-size:11px;color:#6B7477">${fmtDate(t.date)}</span></div>`).join('')}</div>` : `<div style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:#1F6B3A;background:#EEF7F1;border-radius:10px;padding:9px 12px">${ic('info', 14, '#1F6B3A')}Nobody on the team has emailed this person yet.</div>`; })()}
 ${(() => { const r = replyAnywhere(x); if (!r || r.p.id === x.p.id) return ''; const c = REPLY_C[r.tag] || REPLY_C.Maybe; return `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="label" style="font-size:10px">Replied in ${esc(r.p.name)}</span><span class="chip" style="background:${c[0]};color:${c[1]};font-weight:700">${r.tag}</span></div>${r.text ? `<div style="font-size:12.5px;line-height:1.5;background:#F7F8F8;border-radius:8px;padding:9px 10px">${quoteText(r.text)}</div>` : ''}<div style="font-size:11.5px;color:#6B7477">No follow-up needed here: they already replied.</div></div>`; })()}
-${(() => { const r = lastReply(x); if (!r) return ''; const c = REPLY_C[r.tag]; return `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('mail', 13)}Latest reply</span><span class="chip" style="background:${c[0]};color:${c[1]};font-weight:700">${r.tag}</span></div><div style="font-size:12.5px;line-height:1.5;color:#1E2426;background:#F7F8F8;border-radius:8px;padding:9px 10px">${quoteText(r.text)}</div><div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#6B7477"><span>${fmtDate(r.date)}${r.tag === 'Auto-reply' ? ' · not counted as a reply' : ''}</span><a href="https://mail.google.com/mail/u/0/#search/${encodeURIComponent('from:' + x.email)}" target="_blank" style="color:#0E7C9B">Open in Gmail ↗</a></div></div>`; })()}
+${(() => { const r = lastReply(x); if (!r) return ''; const c = REPLY_C[r.tag]; return `<div style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('mail', 13)}Latest reply</span><span class="chip" style="background:${c[0]};color:${c[1]};font-weight:700">${r.tag}</span></div>${r.tag !== 'Auto-reply' && aiOf(x).request ? `<div style="font-size:12.5px;direction:rtl;text-align:right;color:#1E2426">${esc(aiOf(x).request)}</div>` : ''}${r.tag !== 'Auto-reply' ? `<button class="btn btn-s" style="height:30px;font-size:12px;align-self:flex-start" data-action="aiopen" data-em="${esc(x.email)}" data-row="${x.row}">${aiOf(x).reply ? (aiOf(x).approval === AI_ST.sent ? 'Answer sent · view' : 'Suggested answer') : 'Answer'}</button>` : ''}<div style="font-size:12.5px;line-height:1.5;color:#1E2426;background:#F7F8F8;border-radius:8px;padding:9px 10px">${quoteText(r.text)}</div><div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:#6B7477"><span>${fmtDate(r.date)}${r.tag === 'Auto-reply' ? ' · not counted as a reply' : ''}</span><a href="https://mail.google.com/mail/u/0/#search/${encodeURIComponent('from:' + x.email)}" target="_blank" style="color:#0E7C9B">Open in Gmail ↗</a></div></div>`; })()}
 ${due ? `<div style="display:flex;align-items:center;gap:10px;background:#FBF3E2;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#7A4B00">${ic('clock', 16, '#A86A00')}<span style="flex:1">No reply for ${Math.round(daysAgo(sentDate(x)))} days${followUps(x) ? ` · ${followUps(x)} follow-up${followUps(x) > 1 ? 's' : ''} sent` : ''}</span><button class="btn btn-s" style="height:30px;font-size:12px;padding:0 10px" data-action="followup" data-email="${esc(x.email)}">Follow up</button></div>` : ''}
 ${others.length ? `<div style="display:flex;align-items:center;gap:10px;background:#F3F7FD;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#1F3F7A">${ic('layers', 16, '#2E58A6')}<span style="flex:1">Lead in ${others.length + 1} projects</span><button class="btn btn-s" style="height:30px;font-size:12px;padding:0 10px" data-action="groupoffer" data-email="${esc(x.email)}" data-pids="${[x.p.id, ...others.map((p) => p.id)].join(',')}">Group offer</button></div>` : ''}
 ${x.fit ? `<div class="fitbox" data-fit="${esc(x.email)}" title="Open the Fit window" style="border:1px solid #E3E6E7;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><span class="label" style="font-size:10px;display:flex;align-items:center;gap:6px">${ic('star', 13)}Why they fit${approvedWhy(x) ? ' · <span style="color:#1F6B3A">✓ reason in email</span>' : ''}</span><span class="mono" style="font-size:20px;font-weight:700;color:${fitColor(x.fit.score)[1]}">${x.fit.score}<span style="font-size:11px;color:#9AA3A6">/100</span></span></div><div style="height:4px;background:#EEF0F0;border-radius:2px"><div style="height:100%;width:${x.fit.score}%;background:${fitColor(x.fit.score)[1]};border-radius:2px"></div></div>${x.fit.reasons.map((r) => `<div style="display:flex;gap:8px;font-size:12.5px;line-height:1.45;align-items:flex-start">${CHECK}<span style="flex:1">${esc(r.text)}${r.url ? ` <a href="${esc(r.url)}" target="_blank" style="color:#0E7C9B;white-space:nowrap">${esc(hostOf(r.url))} ↗</a>` : ''}</span></div>`).join('')}</div>` : ''}
@@ -867,6 +992,29 @@ ${editing ? `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6
 <div style="font-size:11.5px;color:#6B7477;margin-top:12px;line-height:1.5">${ic('lock', 11, '#6B7477')} A reason goes in an email only after someone opens its proof and saves the sentence. Without that, the email uses the person's role from LinkedIn.</div>
 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;border-top:1px solid #EEF0F0;padding-top:12px">${f && f.rejected ? '<span></span>' : `<button class="btn btn-s" style="height:32px;font-size:12.5px;color:#8A2A1F;border-color:#F0C9C2" data-action="notfit">Not a fit</button>`}<button class="btn btn-p" style="height:32px;font-size:12.5px" data-action="closepop">Done</button></div></div></div>`;
 }
+// 0.1.40: under the tag, what they ask for, the suggested answer (editable), the file and the Send button.
+function aiCard(y) {
+  const a = aiOf(y); const W0 = S.warmPop || {};
+  if (!a.approval && !a.reply) {
+    return `<div style="margin-top:14px;font-size:12.5px;color:#6B7477;display:flex;justify-content:space-between;align-items:center;gap:10px"><span>${W0.reading ? 'Reading the reply…' : 'No suggested answer yet.'}</span>${W0.reading ? '' : `<button class="btn btn-s" style="height:30px;font-size:12px" data-action="airead">Suggest an answer</button>`}</div>`;
+  }
+  const c = AI_C[a.approval] || AI_C[AI_ST.wait];
+  const list = (PFILES[y.p.id] || {}).list; if (!list && !W0.loadingFiles) { W0.loadingFiles = true; projectFiles(y.p).then(() => { if (S.warmPop === W0) render(); }); }
+  const file = W0.file !== undefined ? W0.file : a.file; const missing = file.startsWith(AI_MISSING);
+  const names = (list || []).map((f) => f.name);
+  const opts = [['', 'No file'], ...names.map((n) => [n, n]), ...(file && !missing && !names.includes(file) ? [[file, file + ' (not in the folder)']] : [])];
+  const sent = a.approval === AI_ST.sent, going = a.approval === AI_ST.going;
+  const mine = isMine(y); const who = replyTo(y);
+  return `<div style="margin-top:12px;display:flex;flex-direction:column;gap:6px">
+${a.request ? `<div style="font-size:13px;color:#1E2426;direction:rtl;text-align:right;background:#F7F8F8;border-radius:8px;padding:7px 10px">${esc(a.request)}</div>` : ''}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><span class="label" style="font-size:10px">Suggested answer</span><span class="chip" style="background:${c[0]};color:${c[1]}">${c[2]}</span></div>
+<textarea id="aireply" class="input" style="height:150px;padding:9px 10px;resize:vertical;font-size:12.5px;line-height:1.5" ${sent || going ? 'disabled' : ''}>${esc(W0.draft !== undefined ? W0.draft : a.reply)}</textarea>
+<span class="label" style="font-size:10px;margin-top:4px">File</span>
+${missing ? `<div style="font-size:12px;color:#8A2A1F;direction:rtl;text-align:right">${esc(file)}</div>` : ''}
+<select id="aifile" class="input" style="height:34px;font-size:12.5px" ${sent || going ? 'disabled' : ''}>${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === (missing ? '' : file) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+${sent ? '' : mine ? `<div style="display:flex;justify-content:flex-end;margin-top:4px"><button class="btn btn-p" style="height:32px;font-size:12.5px" data-action="aisend" ${going || W0.sending ? 'disabled' : ''}>${ic('send', 13, 'currentColor')}${W0.sending ? 'Sending…' : 'Send answer'}</button></div>` : `<div style="font-size:11.5px;color:#6B7477">This reply came to ${esc(shortName(who))}, so the answer goes from their Wasel.</div>`}
+</div>`;
+}
 function vWarmPop() {
   const x = findRow(S.warmPop.pid, S.warmPop.email); if (!x) return '';
   const r = replyAnywhere(x); if (!r) return '';
@@ -877,6 +1025,7 @@ function vWarmPop() {
 <div style="font-size:13.5px;line-height:1.6;color:#1E2426;background:#F7F8F8;border-radius:10px;padding:12px 14px;margin-top:10px">${r.text ? `${quoteText(r.text)}` : '<span style="color:#6B7477">The reply text isn\'t saved yet. Open it in Gmail.</span>'}</div>
 <div class="label" style="font-size:10px;margin-top:14px">Change the tag</div>
 <div style="display:flex;gap:6px;margin-top:6px">${['Interested', 'Maybe', 'Not now'].map((k) => `<button class="chip" data-settag="${k}" style="cursor:pointer;padding:6px 10px;border:1px solid ${k === r.tag ? REPLY_C[k][1] : '#E3E6E7'};background:${k === r.tag ? REPLY_C[k][0] : '#fff'};color:${REPLY_C[k][1]}">${k}</button>`).join('')}</div>
+${aiCard(r.y)}
 <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px;border-top:1px solid #EEF0F0;padding-top:12px"><a href="https://mail.google.com/mail/u/0/#search/${encodeURIComponent('from:' + x.email)}" target="_blank" style="color:#0E7C9B;font-size:12.5px">Open in Gmail ↗</a><span style="display:flex;gap:8px"><button class="btn btn-s" style="height:32px;font-size:12.5px" data-action="warmopen">Open contact</button><button class="btn btn-p" style="height:32px;font-size:12.5px" data-action="closepop">Close</button></span></div></div></div>`;
 }
 // Change a reply's tag: the latest "Reply (TAG)" in the row where the reply was saved.
@@ -904,7 +1053,7 @@ function vList() {
   if (k === 'replies') {
     const reps = one(everyone.filter((x) => !isTestRow(x) && replyAnywhere(x))).map((x) => replyAnywhere(x)).filter((r) => (!S.tagF || r.tag === S.tagF) && match(r.y)).sort((a, b) => (b.date || 0) - (a.date || 0));
     head = `<div class="wfilt">${['', 'Interested', 'Maybe', 'Not now'].map((t) => `<button class="${(S.tagF || '') === t ? 'on' : ''}" data-tagf="${t}">${t || 'All'}</button>`).join('')}</div>`;
-    body = reps.map((r) => { const c = REPLY_C[r.tag] || REPLY_C.Maybe; const to = (cn(r.y).match(/Replied to (\S+?) on/g) || []).slice(-1)[0]; return `<div class="row lrow" data-goto="${r.p.id}|${esc(r.y.email)}" style="grid-template-columns:1.2fr 1.6fr 120px">${person(r.y)}<div style="min-width:0"><div class="mono" style="font-size:12px;color:#4B5457">${esc(r.y.email)}</div><div style="font-size:12.5px;color:#1E2426;margin-top:3px;line-height:1.45">${r.text ? `${quoteText(r.text)}` : '<span style="color:#6B7477">Reply text not saved yet</span>'}</div><div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap"><span class="chip" style="background:${tint(PCOLOR[r.p.id], 0.1)};color:${PCOLOR[r.p.id]}">${esc(r.p.name)}</span>${to ? `<span style="font-size:11.5px;color:#6B7477">to ${esc(shortName(to.replace(/Replied to | on/g, '')))}</span>` : ''}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><span class="chip" style="background:${c[0]};color:${c[1]};font-weight:700">${esc(r.tag)}</span><span style="font-size:11.5px;color:#6B7477">${r.date ? fmtDate(r.date) : ''}</span></div></div>`; }).join('');
+    body = reps.map((r) => { const c = REPLY_C[r.tag] || REPLY_C.Maybe; const to = (cn(r.y).match(/Replied to (\S+?) on/g) || []).slice(-1)[0]; return `<div class="row lrow" data-goto="${r.p.id}|${esc(r.y.email)}" style="grid-template-columns:1.2fr 1.6fr 120px">${person(r.y)}<div style="min-width:0"><div class="mono" style="font-size:12px;color:#4B5457">${esc(r.y.email)}</div><div style="font-size:12.5px;color:#1E2426;margin-top:3px;line-height:1.45">${r.text ? `${quoteText(r.text)}` : '<span style="color:#6B7477">Reply text not saved yet</span>'}</div>${aiOf(r.y).request ? `<div style="margin-top:4px"><span dir="rtl" style="font-size:12px;color:#1E2426;background:#F1F3F3;border-radius:6px;padding:2px 8px">${esc(aiOf(r.y).request)}</span></div>` : ''}<div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap"><span class="chip" style="background:${tint(PCOLOR[r.p.id], 0.1)};color:${PCOLOR[r.p.id]}">${esc(r.p.name)}</span>${to ? `<span style="font-size:11.5px;color:#6B7477">to ${esc(shortName(to.replace(/Replied to | on/g, '')))}</span>` : ''}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><span class="chip" style="background:${c[0]};color:${c[1]};font-weight:700">${esc(r.tag)}</span><span style="font-size:11.5px;color:#6B7477">${r.date ? fmtDate(r.date) : ''}</span></div></div>`; }).join('');
     if (!body) body = emptyState('No replies yet', 'Replies show up here automatically, from every project.');
   } else if (k === 'followups') {
     const due = one(everyone.filter((x) => x.sponsor && followUpDue(x)).filter(match).sort((a, b) => sentDate(a) - sentDate(b)));
@@ -949,11 +1098,13 @@ const REP_SUBJECT = 'Checking in: {PROJECT}';
 const REP_BODY = `<p>Dear ${chip('first')},</p><p>I'm checking in once more about <b>{PROJECT}</b>. If this isn't the right time, no problem at all. And if someone else handles competitions at your organization, I'd be grateful if you could pass this along.</p><p>Best regards,</p>`;
 // SeaPerch North Africa 2027 has its own approved wording (dates, early-bird, handbook). The early-bird lines drop out after 1 Jan 2027.
 const SPNA_URL = '<a href="https://seaperchnorthafrica.org">https://seaperchnorthafrica.org</a>';
+// 0.1.40: a short video about the competition, in the participants' first email.
+const SPNA_VIDEO = 'https://www.instagram.com/reel/DhA9fw_gGWb/';
 const spnaTpl = () => {
   const early = Date.now() < Date.parse('2027-01-02T00:00:00+02:00');
   const hb = ' The participants guide (PDF) is attached.';
   const sOpen = early ? 'SeaPerch North Africa 2027 is open: early-bird pricing ends January 1' : 'SeaPerch North Africa 2027 is open for registration';
-  const facts = `<p>Students design, build and pilot their own underwater robots. The regional final takes place in Cairo in March, and the winning teams qualify for the International SeaPerch Challenge in the USA on June 5\u20136.</p>${early ? '<p>\uD83C\uDF81 Early-bird discount until January 1.</p>' : ''}<p>\uD83D\uDC49 ${SPNA_URL}</p><p>${hb.trim() ? hb.trim() + ' ' : ''}Many schools enter more than one team, and I'm happy to help you plan that.</p><p>Best regards,</p>`;
+  const facts = `<p>Students design, build and pilot their own underwater robots. The regional final takes place in Cairo in March, and the winning teams qualify for the International SeaPerch Challenge in the USA on June 5\u20136.</p>${early ? '<p>\uD83C\uDF81 Early-bird discount until January 1.</p>' : ''}<p>\uD83D\uDC49 ${SPNA_URL}</p><p>\uD83C\uDFA5 Watch a short video about the competition: ${SPNA_VIDEO}</p><p>${hb.trim() ? hb.trim() + ' ' : ''}Many schools enter more than one team, and I'm happy to help you plan that.</p><p>Best regards,</p>`;
   return {
     part: { s: sOpen, b: `<p>Dear SeaPerch Coach,</p><p><b>Registration for the 8th edition of SeaPerch North Africa is now open, and we'd love to see your students in the pool this year.</b></p>${facts}` },
     partprev: { s: sOpen, b: `<p>Dear SeaPerch Coach,</p><p>It was great having your team with us last season, and we'd love to have you back for the 8th edition.</p><p><b>Registration for SeaPerch North Africa 2027 is now open, and we'd love to see your students in the pool again.</b></p>${facts}` },
@@ -1009,6 +1160,9 @@ function oloMore() {
 }
 const OLO_TPL_V = 1; // bump when the 3olomngy emails change, so an old saved copy doesn't hide the new text
 const oloStale = (pids) => (pids || []).includes('olo') && S.settings.oloTplV !== OLO_TPL_V;
+// 0.1.40: a saved SeaPerch participants email from before the video line is set aside once, so the video shows.
+const SPNA_TPL_V = 1;
+const spnaStale = (k, pids) => (k === 'part' || k === 'partprev') && (pids || []).includes('spna') && S.settings.spnaTplV !== SPNA_TPL_V;
 // 3olomngy Science Show: school decision-makers. Its own voice, no GIE wording, links or card.
 const oloTpl = () => {
   // 0.1.40: the first email is Mohammad Essam's own text (his Google Doc "Email 3olomngy"). The sentence about the
@@ -1166,8 +1320,8 @@ const stdBody = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.b : (k =
 const SUBJ = { fu: FU_SUBJECT, re: RE_SUBJECT, fu2: FU_SUBJECT, thxp: THXP_SUBJECT, fup: FUP_SUBJECT, rep: REP_SUBJECT, part: PART_SUBJECT, partprev: PART_SUBJECT };
 const stdSubject = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.s : SUBJ[k] || STD_SUBJECT; };
 const TPL_V = 9; // bump when the standard emails change, so old saved copies don't hide the new text
-const savedBody = (k, pids) => (S.settings.tplV === TPL_V && !oloStale(pids) && (S.settings.tpl || {})[k]) || stdBody(k, pids);
-const savedSubject = (k, pids) => (S.settings.tplV === TPL_V && !oloStale(pids) && (S.settings.tplS || {})[k]) || subjectRich(stdSubject(k, pids));
+const savedBody = (k, pids) => (S.settings.tplV === TPL_V && !oloStale(pids) && !spnaStale(k, pids) && (S.settings.tpl || {})[k]) || stdBody(k, pids);
+const savedSubject = (k, pids) => (S.settings.tplV === TPL_V && !oloStale(pids) && !spnaStale(k, pids) && (S.settings.tplS || {})[k]) || subjectRich(stdSubject(k, pids));
 const prevYear = (x) => !x.sponsor && x.p.id === 'spna' && /\(2025\)/.test(x.role);
 const keyOf = (C, x) => { if (x.judge && JUDGE_TPL[x.p.id]) return C.stage === 'thx' ? 'thxj' : C.stage === 're' ? 'repj' : C.followup ? 'fuj' : 'judge'; if (C.stage === 'thx') return x.sponsor ? 're' : 'thxp'; if (C.stage === 're') return x.sponsor ? 'fu2' : 'rep'; if (C.followup) return x.sponsor ? 'fu' : 'fup'; if (C.tpl === 'auto') { const k = sectorOf(x); return k === 'part' && prevYear(x) ? 'partprev' : k; } return C.tpl; };
 function bodyFor(C, k) { if (!(k in C.bodies)) C.bodies[k] = fillProject(stripSignoff(savedBody(k, C.pids)), C.pids); return C.bodies[k]; }
@@ -1596,7 +1750,7 @@ function whyNote(C, x) {
 function saveTemplates(C) {
   const old = S.settings.tplV !== TPL_V; const tpl = old ? {} : { ...(S.settings.tpl || {}) }, tplS = old ? {} : { ...(S.settings.tplS || {}) };
   for (const k of C.dirty) { if (C.bodies[k]) tpl[k] = swapProjectSpans(C.bodies[k], C.pids, true); if (C.subjects[k]) tplS[k] = swapProjectSpans(C.subjects[k], C.pids, true); }
-  if (C.dirty.size) { const ov = isOlo(C) ? { oloTplV: OLO_TPL_V } : {}; W.setSettings({ tpl, tplS, tplV: TPL_V, ...ov }); S.settings.tpl = tpl; S.settings.tplS = tplS; S.settings.tplV = TPL_V; Object.assign(S.settings, ov); }
+  if (C.dirty.size) { const ov = { ...(isOlo(C) ? { oloTplV: OLO_TPL_V } : {}), ...((C.pids || []).includes('spna') ? { spnaTplV: SPNA_TPL_V } : {}) }; W.setSettings({ tpl, tplS, tplV: TPL_V, ...ov }); S.settings.tpl = tpl; S.settings.tplS = tplS; S.settings.tplV = TPL_V; Object.assign(S.settings, ov); }
 }
 // Before the first emails go out: warn about people emailed before from another project.
 function confirmElsewhere(C) {
@@ -1882,6 +2036,13 @@ function restoreSel() { if (!lastRange) return; const s = window.getSelection();
 document.addEventListener('keydown', (e) => { if (e.target.id === 'c-subject' && e.key === 'Enter') e.preventDefault(); });
 document.addEventListener('mousedown', (e) => { if (e.target.closest('.tbtn,.tokbtn')) e.preventDefault(); });
 $app.addEventListener('change', (e) => {
+  // 0.1.40: an edited answer or file is kept in the sheet, so Orion sees the same text.
+  if ((e.target.id === 'aireply' || e.target.id === 'aifile') && S.warmPop) {
+    const P = S.warmPop; const x = findRow(P.pid, P.email); const r = x && replyAnywhere(x); if (!r) return; const y = r.y;
+    if (e.target.id === 'aifile') P.file = e.target.value; else P.draft = e.target.value;
+    W.setAi({ tab: y.p.tab, row: y.row, email: y.email, fields: e.target.id === 'aifile' ? { file: e.target.value } : { reply: e.target.value } }).then(() => { const row = (S.tabs[y.p.tab] || [])[y.row - 1]; if (row) row[e.target.id === 'aifile' ? 13 : 12] = e.target.value; }).catch((err) => toast('Edit not saved: ' + err.message, 5000));
+    return;
+  }
   if (e.target.id === 'lastf') { S.lastF = e.target.value; render(); return; }
   if (e.target.id === 'pd-proj' || e.target.id === 'pd-side') { S.pd = { ...(S.pd || {}), [e.target.id === 'pd-proj' ? 'pid' : 'side']: e.target.value }; render(); return; }
   if (e.target.id === 'oloFrom') { const v = e.target.value; W.setSettings({ oloFrom: v }); S.settings.oloFrom = v; render(); toast(v ? `3olomngy emails will go from ${v}.` : 'No 3olomngy address picked.'); return; }
@@ -1894,6 +2055,7 @@ $app.addEventListener('change', (e) => {
 
 });
 $app.addEventListener('input', (e) => {
+  if (e.target.id === 'aireply' && S.warmPop) { S.warmPop.draft = e.target.value; return; }
   if (e.target.id === 'q') { S.q = e.target.value; render(); }
   if (e.target.id === 'c-why' && S.compose) { const C = S.compose; const x = C.to[C.cur] || C.to[0]; C.whyText[x.email] = e.target.value; refreshPreview(); document.querySelectorAll('[data-rcp]').forEach((b) => {}); return; }
   if (e.target.id === 'c-subject' || e.target.id === 'c-body') { readEditors(); if (S.compose) S.compose.dirty.add(curKey(S.compose)); refreshPreview(); }
@@ -2023,6 +2185,27 @@ $app.addEventListener('click', async (e) => {
   if (a === 'showall') { S.showAll = !S.showAll; render(); }
   if (a === 'whycancel' && S.fitPop) { S.fitPop.edit = null; render(); }
   if (a === 'notfit' && S.fitPop) { const x = findRow(S.fitPop.pid, S.fitPop.email); if (x && confirm(`Mark ${x.name || x.org} as "Not a fit" for ${x.p.name}? Their Fit becomes 0. Nothing is deleted.`)) addNote(x, `Not a fit by ${S.user?.email} on ${today10()}`); }
+  if (a === 'aiopen') { const x = contactsOf(PROJECTS.find((p) => p.id === S.pid) || PROJECTS[0]).find((z) => z.row === Number(d.row) && z.email === d.em) || all().find((z) => z.email === d.em); if (x) { S.warmPop = { pid: x.p.id, email: x.email }; render(); } return; }
+  if ((a === 'aisend' || a === 'airead') && S.warmPop) {
+    const P = S.warmPop; const x = findRow(P.pid, P.email); const r = x && replyAnywhere(x); if (!r) return; const y = r.y;
+    if (a === 'airead') {
+      P.reading = true; render();
+      try {
+        let id = '';
+        if (isMine(y)) { try { const rs = (await W.replies([y.email], y.p.id === 'olo' ? 'olo' : undefined)).filter((z) => !z.auto).sort((m, n) => n.date - m.date); id = rs[0] ? rs[0].id : ''; } catch {} }
+        const ok = await aiRead(y, { id, acct: y.p.id === 'olo' ? 'olo' : undefined });
+        if (ok === null) toast('The AI is not available right now (today\'s free limit or the internet). Try again later.', 6000);
+        else if (ok) await sync(true);
+      } catch (err) { toast('Could not read the reply: ' + err.message, 6000); }
+      P.reading = false; return render();
+    }
+    const ta = document.getElementById('aireply'); const fs = document.getElementById('aifile');
+    const edit = { reply: ta ? ta.value : P.draft, file: fs ? fs.value : P.file };
+    P.sending = true; render();
+    try { await aiSend(y, edit, 'me'); P.draft = undefined; P.file = undefined; toast(`Answer sent to ${y.name || y.org}.`, 4000); await sync(true); }
+    catch (err) { toast(/^APPROVAL_CHANGED/.test(err.message) ? 'Someone else is sending this answer right now. Sync to see it.' : 'Not sent: ' + err.message, 7000); }
+    P.sending = false; return render();
+  }
   if (a === 'warmopen' && S.warmPop) { const em = S.warmPop.email; const x = findRow(S.warmPop.pid, em); S.warmPop = null; S.side = x && !x.sponsor ? 'participant' : 'sponsor'; S.active = em; S.ptab = 'contacts'; S.q = ''; S.pf = ''; S.onlyNew = false; S.showAll = true; S.scrollTo = em; render(); }
   if (a === 'opts' && S.compose) { readEditors(); S.compose.opts = !S.compose.opts; S.compose.pickProj = false; render(); }
   if (a === 'addproj' && S.compose) { readEditors(); S.compose.pickProj = !S.compose.pickProj; S.compose.opts = false; render(); }

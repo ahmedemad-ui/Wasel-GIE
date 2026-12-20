@@ -20,6 +20,15 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run check
+      - name: Google sign-in and Gemini files (from the repository secrets, never stored in git)
+        env:
+          WASEL_OAUTH_JSON: ${{ secrets.WASEL_OAUTH_JSON }}
+          WASEL_GEMINI_KEY: ${{ secrets.WASEL_GEMINI_KEY }}
+        shell: bash
+        run: |
+          if [ -z "$WASEL_OAUTH_JSON" ]; then echo "WASEL_OAUTH_JSON secret is missing: Wasel can't sign in without it"; exit 1; fi
+          printf '%s' "$WASEL_OAUTH_JSON" > src/oauth.json; echo "Sign-in file added"
+          if [ -n "$WASEL_GEMINI_KEY" ]; then node -e "require('fs').writeFileSync('src/gemini.json', JSON.stringify({ key: process.env.WASEL_GEMINI_KEY }))"; echo "Gemini key added"; else echo "No WASEL_GEMINI_KEY secret: replies use the keyword rules"; fi
       - name: 3olomngy sign-in file (from the repository secret, never stored in git)
         env:
           OLO_OAUTH_JSON: ${{ secrets.OLO_OAUTH_JSON }}
