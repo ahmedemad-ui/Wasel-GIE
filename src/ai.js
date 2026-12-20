@@ -1,4 +1,4 @@
-// 0.1.40 (models list fixed in 0.1.41): Google's Gemini (free tier) reads a whole reply and says how interested the person is, what they ask for,
+// 0.1.40 (models list fixed in 0.1.42): Google's Gemini (free tier) reads a whole reply and says how interested the person is, what they ask for,
 // a suggested answer, and which of the project's files fits their ask. Nothing is sent from here: Wasel only
 // shows the suggestion, and an email goes out only when someone presses Send (or Orion writes "موافق" in the sheet).
 // When Gemini can't answer (no key, no internet, today's free limit used up), Wasel goes back to its keyword rules.
@@ -9,10 +9,14 @@ try { KEY = String(require('./gemini.json').key || '').trim(); } catch {}
 if (!KEY && process.env.WASEL_GEMINI_KEY) KEY = String(process.env.WASEL_GEMINI_KEY).trim();
 
 // Each model has its own free daily limit, so when one is used up for the day the next one takes over.
-// 0.1.41: Google retires models for new keys (2.5 Flash is closed to new users), so Wasel asks Google once which
-// Flash models this key can use and takes the newest ones; the fixed list is only a fallback.
-let MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+// 0.1.42: Google retires models for new keys (2.5 Flash is closed to new users). The "latest" names always point to
+// Google's current Flash models, so they come first; then Wasel asks Google once which numbered Flash models this
+// key can use and adds the newest ones. Each model that fails is skipped and the next one is tried.
+const BASE = ['gemini-flash-latest', 'gemini-flash-lite-latest'];
+let MODELS = BASE.concat(['gemini-3.1-flash-lite', 'gemini-3-flash-preview']);
 let listed = 0;
+const DEBUG = !!process.env.WASEL_AI_DEBUG;
+const log = (...a) => { if (DEBUG) console.log('[ai]', ...a); };
 const ver = (n) => (n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] * 1 || 0;
 async function discover() {
   if (listed > Date.now() - 6 * 3600 * 1000) return;
@@ -20,14 +24,15 @@ async function discover() {
   try {
     const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 15000);
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000', { headers: { 'x-goog-api-key': KEY }, signal: ctl.signal }).finally(() => clearTimeout(t));
-    if (!r.ok) return;
+    if (!r.ok) { log('model list HTTP', r.status); return; }
     const j = await r.json();
     const names = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map((m) => String(m.name || '').replace(/^models\//, '')).filter((n) => /^gemini-\d+(\.\d+)?-flash(-lite)?$/.test(n));
-    if (!names.length) return;
-    names.sort((a, b) => ver(b) - ver(a) || (a.endsWith('-lite') ? 1 : 0) - (b.endsWith('-lite') ? 1 : 0));
-    MODELS = names.slice(0, 4);
-  } catch {}
+      .map((m) => String(m.name || '').replace(/^models\//, '')).filter((n) => /^gemini-\d+(\.\d+)?-flash(-lite)?(-preview)?$/.test(n));
+    names.sort((a, b) => ver(b) - ver(a) || (/-lite/.test(a) ? 1 : 0) - (/-lite/.test(b) ? 1 : 0) || (/-preview/.test(a) ? 1 : 0) - (/-preview/.test(b) ? 1 : 0));
+    MODELS = BASE.filter((m) => (j.models || []).some((x) => x.name === 'models/' + m)).concat(names.slice(0, 4));
+    if (!MODELS.length) MODELS = BASE.slice();
+    log('models', MODELS.join(', '));
+  } catch (e) { log('model list failed', e.message); }
 }
 const GAP_MS = 4500; // stays under the free per-minute limit
 const off = {}; // model -> time it can be used again
@@ -101,10 +106,11 @@ async function run(input) {
         const file = o.wants_file && files.includes(o.file) ? o.file : '';
         return { tag: ['Interested', 'Maybe', 'Not now'].includes(o.tag) ? o.tag : 'Maybe', request: String(o.request || '').trim().slice(0, 200), wantsFile: !!o.wants_file, file, missing: o.wants_file && !file ? String(o.missing || o.request || '').trim().slice(0, 200) : '', reply: String(o.reply || '').trim().slice(0, 4000), model };
       } catch (e) {
+        log(model, e.status || '', String(e.message || e).slice(0, 200));
         if (e.status === 429 && (e.daily || attempt === 1)) { off[model] = nextReset(); break; } // used up for today: next model
         if (e.status === 429) { await new Promise((r) => setTimeout(r, 20000)); continue; } // per-minute limit: wait once
         if (e.status === 404 || e.status === 400) { off[model] = Date.now() + 6 * 3600 * 1000; break; } // model not available
-        return null; // network or other error: keyword rules this time
+        break; // server busy, network or an answer that wasn't JSON: try the next model
       }
     }
   }
