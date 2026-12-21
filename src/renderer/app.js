@@ -595,8 +595,9 @@ async function aiSend(y, edit, by) {
   // 0.1.43: answered by hand in Gmail since the reply came: nothing more goes out.
   if (await answeredByHand(y).catch(() => false)) { await markAnswered(y); throw new Error('ALREADY_ANSWERED'); }
   await W.setAi({ ...base, fields: { reply, file: file || '', approval: AI_ST.going }, expect: by === 'orion' ? [AI_ST.ok] : [a.approval] });
+  let att = null;
   try {
-    const att = await fileData(y.p, file);
+    att = await fileData(y.p, file);
     const to = replyTo(y); const alias = y.p.id !== 'olo' && to && to.toLowerCase() !== (S.user?.email || '').toLowerCase() ? (S.sendas || []).find((z) => z.email.toLowerCase() === to.toLowerCase()) : null;
     await W.send({ to: y.email, subject: `Re: ${y.p.name}`, html: emailHtml(withSig(textHtml(reply), [y.p.id])), ...(att ? { attachment: att } : {}), reply: true, ...(y.p.id === 'olo' ? { acct: 'olo', ...(oloCc() ? { cc: oloCc() } : {}) } : alias ? { from: alias.email, fromName: alias.name || '' } : {}) });
   } catch (err) {
@@ -604,7 +605,7 @@ async function aiSend(y, edit, by) {
     throw err;
   }
   const note = String(((S.tabs[y.p.tab] || [])[y.row - 1] || [])[9] || y.note);
-  await W.setAi({ ...base, fields: { approval: AI_ST.sent }, note: `${note}${note ? ' | ' : ''}Answer sent by ${S.user?.email}${by === 'orion' ? ' (approved in the sheet)' : ''}${file && !file.startsWith(AI_MISSING) ? ` with ${fileLabel(y.p, file)}` : ''} on ${today10()}` });
+  await W.setAi({ ...base, fields: { approval: AI_ST.sent }, note: `${note}${note ? ' | ' : ''}Answer sent by ${S.user?.email}${by === 'orion' ? ' (approved in the sheet)' : ''}${att && att.name ? ` with ${att.name}` : ''} on ${today10()}` });
 }
 // 0.1.43: once per Wasel session, suggestions still waiting for approval are checked against Gmail: one answered by hand
 // since the reply is closed, so Orion never approves a second answer. Rows with a suggestion and no reply day get it.
