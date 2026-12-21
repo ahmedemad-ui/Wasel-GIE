@@ -126,7 +126,8 @@ function reset_(ss, req, user) {
 // ---- 0.1.40: replies read by AI ----
 // Four columns hold what Wasel's AI wrote about a person's latest reply, and the approval (Orion or Ahmed writes موافق / مرفوض).
 // They are found by their header names, so they can sit anywhere in a tab; the first write adds them after the last used column.
-var AI_HEADERS = ['الطلب', 'الرد المقترح', 'الملف المقترح', 'حالة الموافقة'];
+// 0.1.43: a fifth column, تاريخ الرد, holds the day the person's latest reply came (yyyy-mm-dd), so Orion can tell new from old.
+var AI_HEADERS = ['الطلب', 'الرد المقترح', 'الملف المقترح', 'حالة الموافقة', 'تاريخ الرد'];
 var AI_STATES = ['مستني موافقة', 'موافق', 'مرفوض', 'بيتبعت', 'اتبعت'];
 // Where each AI column is in a tab (0-based), from the header row; -1 when it isn't there yet.
 function aiCols_(head) { return AI_HEADERS.map(function (h) { for (var i = 0; i < head.length; i++) if (String(head[i]).trim() === h) return i; return -1; }); }
@@ -152,8 +153,9 @@ function setAi_(ss, req, user) {
     }
     var f = req.fields || {};
     if (f.approval !== undefined && AI_STATES.indexOf(String(f.approval)) < 0) throw new Error('Bad approval');
-    var next = [f.request, f.reply, f.file, f.approval].map(function (v, i) { return v === undefined || v === null ? cur[i] : String(v).slice(0, 5000); });
-    at.forEach(function (c, i) { if (String(next[i]) !== String(cur[i])) sh.getRange(row, c + 1).setValue(next[i]); });
+    var next = [f.request, f.reply, f.file, f.approval, f.replyAt].map(function (v, i) { return v === undefined || v === null ? cur[i] : String(v).slice(0, 5000); });
+    // The reply day is kept as plain text (yyyy-mm-dd), so the sheet doesn't turn it into a local date format.
+    at.forEach(function (c, i) { if (String(next[i]) !== String(cur[i])) { var cell = sh.getRange(row, c + 1); if (i === 4) cell.setNumberFormat('@'); cell.setValue(next[i]); } });
     if (req.note !== undefined && req.note !== null) sh.getRange(row, 10).setValue(req.note);
     return { by: user, approval: next[3] };
   } finally { lock.releaseLock(); }

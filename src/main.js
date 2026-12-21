@@ -188,7 +188,9 @@ handle('batch:save', (b) => { const old = readBatch() || {}; for (const k of ['s
 handle('batch:clear', () => { try { fs.unlinkSync(batchFile()); } catch {} return true; });
 handle('batch:progress', (p) => { sending = p && p.running ? { done: p.done, total: p.total } : null; trayMenu(); return true; });
 handle('batch:notify', ({ title, body }) => { try { new Notification({ title: String(title), body: String(body) }).show(); } catch {} return true; });
-handle('open:url', (url) => { if (/^https:\/\/script\.google\.com\//.test(url)) shell.openExternal(url); });
+// 0.1.43: the 3olomngy Scheduler tab opens through Google's account chooser, so it runs as the 3olomngy Gmail.
+const schedulerLink = (url) => { if (/^https:\/\/script\.google\.com\//.test(url)) return true; try { const u = new URL(url); return u.origin === 'https://accounts.google.com' && u.pathname === '/AccountChooser' && /^https:\/\/script\.google\.com\//.test(u.searchParams.get('continue') || ''); } catch { return false; } };
+handle('open:url', (url) => { if (schedulerLink(String(url))) shell.openExternal(url); });
 handle('mail:draft', (msg) => google.createDraft({ ...msg, inline: inlineLogos(msg.html) }));
 handle('mail:signature', () => google.signature());
 handle('mail:sendas', () => google.sendAsList());
@@ -200,6 +202,7 @@ handle('ai:classify', (input) => ai.classify(input || {}));
 handle('data:setAi', ({ tab, row, email, fields, expect, note }) => google.bridge(settings().bridgeUrl, { action: 'setAi', tab, row, email, fields, expect, note }));
 handle('data:files', ({ pid, name, tab }) => google.bridge(settings().bridgeUrl, { action: 'files', pid, name, tab }));
 handle('data:file', (id) => google.bridge(settings().bridgeUrl, { action: 'file', id }));
+handle('mail:answered', ({ email, since, acct }) => google.answeredSince(email, since, acct === 'olo' ? 'olo' : undefined));
 handle('mail:bounces', (addresses, acct) => google.bouncesFor(addresses, acct === 'olo' ? 'olo' : undefined));
 handle('wa:status', ({ pid, title }) => wa.status(pid, title));
 handle('wa:open', ({ pid, title }) => wa.open(pid, title));

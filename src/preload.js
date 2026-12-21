@@ -27,6 +27,7 @@ contextBridge.exposeInMainWorld('wasel', {
   sendAs: () => call('mail:sendas'),
   replies: (addresses, acct) => call('mail:replies', addresses, acct),
   bounces: (addresses, acct) => call('mail:bounces', addresses, acct),
+  answered: (args) => call('mail:answered', args),
   mailText: (id, acct) => call('mail:text', id, acct),
   aiStatus: () => call('ai:status'),
   aiClassify: (input) => call('ai:classify', input),

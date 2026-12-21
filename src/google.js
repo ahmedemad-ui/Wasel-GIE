@@ -237,6 +237,19 @@ async function lastSentTo(email, acct) {
   const m = (r.messages || [])[0];
   return m ? refOf(m.id, acct).catch(() => null) : null;
 }
+// 0.1.43: did we write to this person ourselves (Gmail Sent, To or Cc) after a given moment? Used so Wasel doesn't
+// suggest or send a second answer to a reply that was already answered by hand.
+async function answeredSince(email, since, acct) {
+  const addr = String(email || '').replace(/[^\w.+@-]/g, '');
+  if (!addr || !(Number(since) > 0)) return false;
+  const after = Math.floor(Number(since) / 1000);
+  const r = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=10&q=${encodeURIComponent(`in:sent {to:${addr} cc:${addr}} after:${after}`)}`, {}, acct);
+  for (const m of r.messages || []) {
+    const meta = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=minimal`, {}, acct).catch(() => null);
+    if (meta && Number(meta.internalDate) > Number(since)) return true;
+  }
+  return false;
+}
 // Puts a message into an earlier conversation: same thread, "Re:" the first subject, In-Reply-To the last message.
 function inThread(msg, th) {
   if (!th || !th.threadId) return msg;
@@ -408,4 +421,4 @@ async function messageText(id, acct) {
 }
 
 const hasOloClient = () => !!OLO_CLIENT;
-module.exports = { messageText, hasOloClient, createDraft, sendAsList, signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor, oloSignIn, oloSignOut, oloSession };
+module.exports = { answeredSince, messageText, hasOloClient, createDraft, sendAsList, signature, signIn, signOut, session, bridge, sendEmail, repliesFrom, bouncesFor, oloSignIn, oloSignOut, oloSession };

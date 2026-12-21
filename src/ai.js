@@ -93,7 +93,12 @@ async function call(model, body) {
 }
 
 // Some models send the answer as one line: put the greeting and the sign-off on their own lines.
-const tidy = (t) => String(t || '').trim().slice(0, 4000).replace(/^((?:Dear|Hi|Hello) [^,\n]{1,60},)[ \t]*(?=\S)/, '$1\n\n').replace(/([^\n])[ \t]*(Best regards,)\s*$/, '$1\n\n$2');
+// 0.1.43: a stray comma (or full stop) the model puts after the greeting, alone or on its own line, is dropped,
+// so the answer never shows a "," line under "Dear Nour,".
+const tidy = (t) => String(t || '').trim().slice(0, 4000)
+  .replace(/^((?:Dear|Hi|Hello) [^,\n]{1,60},)(?:[ \t]*\n)*[ \t]*(?:[,.;:][ \t]*(?:\n[ \t]*)*)*(?=\S)/, '$1\n\n')
+  .replace(/^[ \t]*[,.;:]+[ \t]*$/gm, '').replace(/\n{3,}/g, '\n\n').trim()
+  .replace(/([^\n])[ \t]*(Best regards,)\s*$/, '$1\n\n$2');
 async function run(input) {
   if (!KEY) return null;
   await discover();
@@ -122,4 +127,4 @@ async function run(input) {
 // One call at a time, so the free per-minute limit holds even when many replies come in together.
 function classify(input) { const p = chain.then(() => run(input)); chain = p.catch(() => null); return p.catch(() => null); }
 
-module.exports = { classify, status };
+module.exports = { classify, status, tidy };

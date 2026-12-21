@@ -454,7 +454,28 @@ async function checkReplies(silent) {
 const AI_ST = { wait: 'مستني موافقة', ok: 'موافق', no: 'مرفوض', going: 'بيتبعت', sent: 'اتبعت' };
 const AI_MISSING = 'مش موجود في فولدر المشروع:';
 const AI_C = { [AI_ST.wait]: ['#FBF3E2', '#7A4B00', 'Waiting for approval'], [AI_ST.ok]: ['#E3F3E8', '#1F6B3A', 'Approved'], [AI_ST.no]: ['#FBE3DF', '#8A2A1F', 'Rejected'], [AI_ST.going]: ['#EEF2F8', '#2E58A6', 'Sending…'], [AI_ST.sent]: ['#E3EBF8', '#1F3F7A', 'Sent'] };
-const aiOf = (y) => { const r = (S.tabs?.[y.p.tab] || [])[y.row - 1] || []; return { request: String(r[11] || '').trim(), reply: String(r[12] || ''), file: String(r[13] || '').trim(), approval: String(r[14] || '').trim() }; };
+// 0.1.43: the AI columns are found by their header names in each tab (like the Apps Script does), not by fixed letters,
+// because some tabs have extra columns before them (SeaPerch North Africa: L and M hold the old ratings).
+const AI_HEAD = ['الطلب', 'الرد المقترح', 'الملف المقترح', 'حالة الموافقة', 'تاريخ الرد'];
+const AI_COLS = new WeakMap();
+function aiCols(tab) {
+  const rows = S.tabs?.[tab] || []; const head = rows[0] || [];
+  let c = AI_COLS.get(head); if (c) return c;
+  c = AI_HEAD.map((h) => head.findIndex((v) => String(v || '').trim() === h));
+  if (c.slice(0, 4).every((i) => i < 0)) c = [11, 12, 13, 14, -1]; // a tab with no AI columns yet: where the first write puts them
+  AI_COLS.set(head, c); return c;
+}
+const aiOf = (y) => { const r = (S.tabs?.[y.p.tab] || [])[y.row - 1] || []; const c = aiCols(y.p.tab); const v = (i) => (c[i] >= 0 ? String(r[c[i]] || '') : ''); return { request: v(0).trim(), reply: v(1), file: v(2).trim(), approval: v(3).trim(), replyAt: v(4).trim() }; };
+// Keeps this computer's copy of the sheet in step after a write, by header name.
+function aiPut(y, k, val) { const row = (S.tabs?.[y.p.tab] || [])[y.row - 1]; const i = aiCols(y.p.tab)[{ request: 0, reply: 1, file: 2, approval: 3, replyAt: 4 }[k]]; if (row && i >= 0) row[i] = val; }
+// 0.1.43: the suggested file is written as its Drive link (GIE projects). A file name still works, and so does a link
+// Orion writes, as long as the file sits in the project's folder (Application > Wasel > PDF > project).
+const driveIdOf = (v) => { const m = String(v || '').match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:[^#]*&)?id=)([\w-]{10,})/); return m ? m[1] : ''; };
+const driveLink = (id) => `https://drive.google.com/file/d/${id}/view`;
+// What a file cell should say for a file name from the project's list: the link, or the name for 3olomngy (its files aren't on Drive).
+function fileCell(p, name, list) { if (!name || p.id === 'olo' || name.startsWith(AI_MISSING)) return name || ''; const f = (list || []).find((z) => z.name === name); return f && f.id ? driveLink(f.id) : name; }
+// The name to show for a file cell (a link shows its file's name when the file is in the project's folder).
+function fileLabel(p, v) { const id = driveIdOf(v); if (!id) return v || ''; const f = ((PFILES[p.id] || {}).list || []).find((z) => z.id === id); return f ? f.name : 'Drive file'; }
 // Whose Gmail the reply came to: that Wasel reads it and answers it.
 const replyTo = (y) => { const m = [...cn(y).matchAll(/Replied to (\S+?) on /g)]; return m.length ? m[m.length - 1][1] : history(y).slice(-1)[0]?.by || ''; };
 const myBox = (y) => (y.p.id === 'olo' ? S.olo?.email || '' : S.user?.email || '').toLowerCase();
@@ -469,9 +490,14 @@ async function projectFiles(p) {
   } catch { return c ? c.list : []; }
 }
 async function fileData(p, name) {
+  name = String(name || '').trim();
   if (!name || name.startsWith(AI_MISSING)) return null;
-  if (p.id === 'olo') return (await W.oloFileData()).find((f) => f.name === name) || null;
-  const f = (await projectFiles(p)).find((z) => z.name === name);
+  if (p.id === 'olo') { const f = (await W.oloFileData()).find((z) => z.name === name); if (!f) throw new Error(`The file "${name}" is not in the 3olomngy files (Settings).`); return f; }
+  // 0.1.43: a Drive link (written by Wasel or by Orion). The Apps Script only hands over files inside the project folders.
+  const id = driveIdOf(name);
+  if (id) { try { return await W.driveFile(id); } catch (err) { throw new Error(/not found|no item|access denied/i.test(err.message) ? 'The linked file is not in the project\'s folder on Drive (Application > Wasel > PDF). Put it there first.' : err.message); } }
+  let f = (await projectFiles(p)).find((z) => z.name === name);
+  if (!f) { delete PFILES[p.id]; f = (await projectFiles(p)).find((z) => z.name === name); } // a file added in the last 10 minutes
   if (!f) throw new Error(`The file "${name}" is no longer in the project's Drive folder.`);
   return W.driveFile(f.id);
 }
@@ -513,11 +539,29 @@ async function aiSweep(fresh) {
     }
     // Orion's approvals arrive in the sheet: read it again before sending them.
     try { S.tabs = await W.loadData(); IDX = null; if (document.activeElement?.id !== 'aireply') render(); } catch {}
+    await aiTidyPending();
     await aiSendApproved();
   } catch (err) { console.warn('ai', err); }
   finally { aiBusy = false; }
   if (done) { await sync(true); toast(`${done} suggested repl${done === 1 ? 'y is' : 'ies are'} ready. Open a reply to see ${done === 1 ? 'it' : 'them'}.`, 5000); }
 }
+// 0.1.43: a reply that was already answered by hand (from Gmail) gets no suggested answer, and an approved answer
+// isn't sent on top of it. Checked in the Gmail that got the reply: the latest real reply, then anything we sent after it.
+const acctOf = (y) => (y.p.id === 'olo' ? 'olo' : undefined);
+async function latestReplyAt(y) { const r = await W.replies([y.email], acctOf(y)); let t = 0; for (const z of r || []) if (!z.auto && z.date > t) t = z.date; return t; }
+async function answeredByHand(y) {
+  if (!isMine(y) || /^tel:/.test(y.email)) return false;
+  const at = await latestReplyAt(y); if (!at) return false;
+  return W.answered({ email: y.email, since: at, acct: acctOf(y) });
+}
+// Marks the row as answered: no suggestion waits for approval, so Orion has nothing to approve twice.
+async function markAnswered(y) {
+  const note = String(((S.tabs[y.p.tab] || [])[y.row - 1] || [])[9] || y.note);
+  await W.setAi({ tab: y.p.tab, row: y.row, email: y.email, fields: { reply: '', file: '', approval: AI_ST.sent, ...(replyDay(y) ? { replyAt: replyDay(y) } : {}) }, note: `${note}${note ? ' | ' : ''}Answered by hand in Gmail (no suggested answer sent), seen by ${S.user?.email} on ${today10()}` });
+  aiPut(y, 'reply', ''); aiPut(y, 'file', ''); aiPut(y, 'approval', AI_ST.sent);
+}
+// The day of the latest reply, exactly as the note has it (yyyy-mm-dd).
+const replyDay = (y) => { const r = lastReply(y); return r && !isNaN(r.date) ? r.date.toISOString().slice(0, 10) : ''; };
 // Reads one reply. Returns true when the suggestion is saved, false when skipped, null when the AI can't answer now.
 async function aiRead(y, j) {
   const lr = lastReply(y); if (!lr || lr.tag === 'Auto-reply') return false;
@@ -526,10 +570,11 @@ async function aiRead(y, j) {
   if (j.id) { try { text = await W.mailText(j.id, j.acct); } catch {} }
   if (!text) text = lr.text || '';
   if (text.trim().length < 3) return false;
-  const files = (await projectFiles(y.p)).map((f) => f.name);
+  try { if (await answeredByHand(y)) { await markAnswered(y); return false; } } catch (err) { console.warn('answered check', err); }
+  const flist = await projectFiles(y.p); const files = flist.map((f) => f.name);
   const o = await W.aiClassify({ project: y.p.name, hint: [y.p.hint, y.p.highlight].filter(Boolean).join('. '), side: sideOf(y), name: y.name, first: firstName(y.name), role: y.role, org: cleanOrg(y.org) || y.org, text, files, me: y.p.id === 'olo' ? 'Mohammad Essam' : S.user?.name || '', olo: y.p.id === 'olo' }).catch(() => null);
   if (!o) return null;
-  const file = o.file || (o.missing ? `${AI_MISSING} ${o.missing}` : '');
+  const file = o.file ? fileCell(y.p, o.file, flist) : o.missing ? `${AI_MISSING} ${o.missing}` : '';
   // The tag follows the AI, unless someone set it by hand after this reply.
   const note = String(((S.tabs[y.p.tab] || [])[y.row - 1] || [])[9] || y.note);
   const i = note.lastIndexOf('Reply (');
@@ -539,7 +584,7 @@ async function aiRead(y, j) {
     status = o.tag === 'Interested' && history(y).length ? 'مهتم' : y.status === 'مهتم' ? 'رد' : y.status;
   }
   if (nextNote !== null && status !== y.status) await setRow({ tab: y.p.tab, row: y.row, email: y.email, status, note: nextNote });
-  await W.setAi({ tab: y.p.tab, row: y.row, email: /^tel:/.test(y.email) ? '' : y.email, fields: { request: o.request || 'مفيش طلب', reply: o.reply, file, approval: AI_ST.wait }, ...(nextNote !== null && status === y.status ? { note: nextNote } : {}) });
+  await W.setAi({ tab: y.p.tab, row: y.row, email: /^tel:/.test(y.email) ? '' : y.email, fields: { request: o.request || 'مفيش طلب', reply: o.reply, file, approval: AI_ST.wait, replyAt: replyDay(y) }, ...(nextNote !== null && status === y.status ? { note: nextNote } : {}) });
   return true;
 }
 // Sends one suggested answer in the same conversation, with the file. by: 'me' (Send pressed) or 'orion' (column O said موافق).
@@ -547,6 +592,8 @@ async function aiSend(y, edit, by) {
   const a = aiOf(y); const reply = edit && edit.reply !== undefined ? edit.reply : a.reply; const file = edit && edit.file !== undefined ? edit.file : a.file;
   if (!reply.trim()) throw new Error('The reply is empty.');
   const base = { tab: y.p.tab, row: y.row, email: y.email };
+  // 0.1.43: answered by hand in Gmail since the reply came: nothing more goes out.
+  if (await answeredByHand(y).catch(() => false)) { await markAnswered(y); throw new Error('ALREADY_ANSWERED'); }
   await W.setAi({ ...base, fields: { reply, file: file || '', approval: AI_ST.going }, expect: by === 'orion' ? [AI_ST.ok] : [a.approval] });
   try {
     const att = await fileData(y.p, file);
@@ -557,18 +604,36 @@ async function aiSend(y, edit, by) {
     throw err;
   }
   const note = String(((S.tabs[y.p.tab] || [])[y.row - 1] || [])[9] || y.note);
-  await W.setAi({ ...base, fields: { approval: AI_ST.sent }, note: `${note}${note ? ' | ' : ''}Answer sent by ${S.user?.email}${by === 'orion' ? ' (approved in the sheet)' : ''}${file && !file.startsWith(AI_MISSING) ? ` with ${file}` : ''} on ${today10()}` });
+  await W.setAi({ ...base, fields: { approval: AI_ST.sent }, note: `${note}${note ? ' | ' : ''}Answer sent by ${S.user?.email}${by === 'orion' ? ' (approved in the sheet)' : ''}${file && !file.startsWith(AI_MISSING) ? ` with ${fileLabel(y.p, file)}` : ''} on ${today10()}` });
+}
+// 0.1.43: once per Wasel session, suggestions still waiting for approval are checked against Gmail: one answered by hand
+// since the reply is closed, so Orion never approves a second answer. Rows with a suggestion and no reply day get it.
+const aiChecked = new Set();
+async function aiTidyPending() {
+  const rows = PROJECTS.flatMap((p) => contactsOf(p)).filter((y) => !isTestRow(y) && isMine(y) && !aiChecked.has(`${y.p.id}|${y.row}`) && aiOf(y).approval);
+  let closed = 0;
+  for (const y of rows.slice(0, 40)) {
+    aiChecked.add(`${y.p.id}|${y.row}`);
+    const a = aiOf(y);
+    try {
+      if (a.approval === AI_ST.wait && (await answeredByHand(y))) { await markAnswered(y); closed++; continue; }
+      if (!a.replyAt && replyDay(y)) { await W.setAi({ tab: y.p.tab, row: y.row, email: y.email, fields: { replyAt: replyDay(y) } }); aiPut(y, 'replyAt', replyDay(y)); }
+    } catch (err) { console.warn('ai tidy', err); if (isLimitErr(err.message)) break; }
+  }
+  if (closed) toast(`${closed} suggested answer${closed === 1 ? ' was' : 's were'} closed: you had already answered in Gmail.`, 7000);
 }
 // Answers approved in the sheet (Orion writes موافق) go out from the Wasel whose Gmail got the reply.
 const aiFailedAt = {};
 async function aiSendApproved() {
   const rows = PROJECTS.flatMap((p) => contactsOf(p)).filter((y) => aiOf(y).approval === AI_ST.ok && isMine(y) && !(aiFailedAt[`${y.p.id}|${y.row}`] > Date.now() - 30 * 60 * 1000));
-  let n = 0;
+  let n = 0, hand = 0;
   for (const y of rows) {
     try { await aiSend(y, null, 'orion'); n++; }
-    catch (err) { aiFailedAt[`${y.p.id}|${y.row}`] = Date.now(); if (!/^APPROVAL_CHANGED/.test(err.message)) toast(`Approved answer to ${y.name || y.org} not sent: ${err.message}`, 7000); if (isLimitErr(err.message)) break; }
+    catch (err) { aiFailedAt[`${y.p.id}|${y.row}`] = Date.now(); if (err.message === 'ALREADY_ANSWERED') { hand++; continue; } if (!/^APPROVAL_CHANGED/.test(err.message)) toast(`Approved answer to ${y.name || y.org} not sent: ${err.message}`, 7000); if (isLimitErr(err.message)) break; }
   }
-  if (n) { toast(`${n} approved answer${n === 1 ? '' : 's'} sent.`, 5000); await sync(true); }
+  if (n) toast(`${n} approved answer${n === 1 ? '' : 's'} sent.`, 5000);
+  if (hand) toast(`${hand} approved answer${hand === 1 ? ' was' : 's were'} not sent: already answered by hand in Gmail.`, 7000);
+  if (n || hand) await sync(true);
 }
 // Status rules: "Sent" only comes from a real send in Wasel; reply/interest only after a recorded send;
 // a recorded send can't be undone (except the test row).
@@ -1001,8 +1066,11 @@ function aiCard(y) {
   const c = AI_C[a.approval] || AI_C[AI_ST.wait];
   const list = (PFILES[y.p.id] || {}).list; if (!list && !W0.loadingFiles) { W0.loadingFiles = true; projectFiles(y.p).then(() => { if (S.warmPop === W0) render(); }); }
   const file = W0.file !== undefined ? W0.file : a.file; const missing = file.startsWith(AI_MISSING);
-  const names = (list || []).map((f) => f.name);
-  const opts = [['', 'No file'], ...names.map((n) => [n, n]), ...(file && !missing && !names.includes(file) ? [[file, file + ' (not in the folder)']] : [])];
+  // 0.1.43: GIE projects keep the file's Drive link in the sheet; the list shows names. A name or a link from Orion still shows.
+  const opts = [['', 'No file'], ...(list || []).map((f) => [fileCell(y.p, f.name, list), f.name])];
+  const cur = missing ? '' : file; const curId = driveIdOf(cur);
+  const sel = cur ? (opts.find(([v, t]) => v === cur || t === cur || (curId && driveIdOf(v) === curId)) || [cur])[0] : '';
+  if (cur && !opts.some(([v]) => v === sel)) opts.push([cur, `${fileLabel(y.p, cur) === 'Drive file' ? 'Drive file' : fileLabel(y.p, cur)} (not in the folder)`]);
   const sent = a.approval === AI_ST.sent, going = a.approval === AI_ST.going;
   const mine = isMine(y); const who = replyTo(y);
   return `<div style="margin-top:12px;display:flex;flex-direction:column;gap:6px">
@@ -1011,7 +1079,7 @@ ${a.request ? `<div style="font-size:13px;color:#1E2426;direction:rtl;text-align
 <textarea id="aireply" class="input" style="height:150px;padding:9px 10px;resize:vertical;font-size:12.5px;line-height:1.5" ${sent || going ? 'disabled' : ''}>${esc(W0.draft !== undefined ? W0.draft : a.reply)}</textarea>
 <span class="label" style="font-size:10px;margin-top:4px">File</span>
 ${missing ? `<div style="font-size:12px;color:#8A2A1F;direction:rtl;text-align:right">${esc(file)}</div>` : ''}
-<select id="aifile" class="input" style="height:34px;font-size:12.5px" ${sent || going ? 'disabled' : ''}>${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === (missing ? '' : file) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+<select id="aifile" class="input" style="height:34px;font-size:12.5px" ${sent || going ? 'disabled' : ''}>${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
 ${sent ? '' : mine ? `<div style="display:flex;justify-content:flex-end;margin-top:4px"><button class="btn btn-p" style="height:32px;font-size:12.5px" data-action="aisend" ${going || W0.sending ? 'disabled' : ''}>${ic('send', 13, 'currentColor')}${W0.sending ? 'Sending…' : 'Send answer'}</button></div>` : `<div style="font-size:11.5px;color:#6B7477">This reply came to ${esc(shortName(who))}, so the answer goes from their Wasel.</div>`}
 </div>`;
 }
@@ -1452,7 +1520,7 @@ ${canMerge.length || (C.merge && C.mergeOff.size) ? `<div class="cmb">${ic('laye
 ${opt('togglecard', 'Numbers card', C.card !== false, 'GIE in numbers and what partners gain, under your message')}
 ${C.followup ? '' : opt('togglewhy', 'Why you', C.why, 'On: approved reasons where they exist, role line for the rest. Off: role line for everyone')}
 ${canMerge.length ? opt('togglemerge', 'Combine projects', C.merge, 'One email per person for all their projects') : ''}
-${C.followup ? '' : opt('toggleauto', 'Auto follow-up', C.auto, C.auto ? `After ${C.fuDays} days if there is no reply, from your Gmail, even when your computer is off` : 'No automatic follow-up')}
+${C.followup ? '' : opt('toggleauto', 'Auto follow-up', C.auto, C.auto ? `After ${C.fuDays} days if there is no reply, from ${isOlo(C) ? `the 3olomngy Gmail (confirm once in the browser tab that opens, signed in as ${oloFrom() || 'that Gmail'})` : 'your Gmail'}, even when your computer is off` : 'No automatic follow-up')}
 ${!C.followup && C.auto ? `<div class="optrow" style="cursor:default"><span><b>Follow-up after</b><span>Working days only (not Fri or Sat)</span></span><span style="display:flex;gap:6px;align-items:center"><input id="c-fud" type="number" min="1" max="60" class="input" style="width:60px;height:30px" value="${C.fuDays}"> days</span></div>
 <div class="optrow" style="cursor:default"><span><b>Then a second follow-up</b><span>After the first follow-up, only if there is still no reply</span></span><select id="c-red" class="input" style="height:30px;width:130px">${[[0, 'Off'], [7, 'After 7 days'], [14, 'After 14 days']].map(([v, l]) => `<option value="${v}" ${C.reDays === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
 <div class="optrow" style="cursor:default"><span><b>Then a thank-you</b><span>30 days after the first email, only if there is no reply</span></span><select id="c-thx" class="input" style="height:30px;width:130px">${[[0, 'Off'], [1, 'On']].map(([v, l]) => `<option value="${v}" ${(C.thx ? 1 : 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
@@ -1624,6 +1692,7 @@ function oloStage(x) {
   if (x.status !== 'اتبعت' || x.bounced || x.noEmail || replyAnywhere(x)) return '';
   const m = String(x.note || '').match(/\bSent by \S+ on (\d{4}-\d{2}-\d{2})/);
   if (!m || m[1] < OLO_AUTO_FROM || oloStepDay(x.note, OLO_LAB.thx)) return '';
+  if (/Auto follow-up planned/.test(String(x.note || ''))) return ''; // 0.1.43: the Scheduler sends this person's follow-ups
   const first = new Date(`${m[1]}T10:00:00`), f1 = oloStepDay(x.note, OLO_LAB.fu), f2 = oloStepDay(x.note, OLO_LAB.re), now = Date.now();
   if (!f1) return now >= nextWorkday(first, 3).getTime() ? 'fu' : '';
   if (!f2) return now >= nextWorkday(f1, 7).getTime() ? 're' : '';
@@ -1634,20 +1703,70 @@ function oloDue() { const p = oloProject(); if (!p || !S.tabs) return []; try { 
 // Runs when Wasel opens and every 10 minutes: shows the reminder once a day (or again after "Later" the next time Wasel opens).
 async function oloCheck() {
   if (!S.user || !S.olo || S.oloBusy || S.oloPop || S.compose || S.bgDone) return;
+  const today = ymd(new Date());
+  // 0.1.43: first emails sent before this version have no automatic follow-ups yet: offer once a day to schedule them.
+  const un = S.settings.schedulerUrl ? oloUnplanned() : [];
+  if (un.length && S.oloPlanLater !== today) { S.oloPop = { plan: un.length }; render(); return; }
   const due = oloDue(); if (!due.length) return;
-  const today = ymd(new Date()); if (S.oloLater === today) return;
+  if (S.oloLater === today) return;
   S.oloPop = { n: due.length, fu: due.filter((j) => j.stage === 'fu').length, re: due.filter((j) => j.stage === 're').length, thx: due.filter((j) => j.stage === 'thx').length };
   if (S.oloNotified !== today) { S.oloNotified = today; W.notify({ title: 'Wasel: 3olomngy emails are due', body: `${due.length} follow-up email${due.length === 1 ? '' : 's'} are waiting. Open Wasel and press Send now.` }).catch(() => {}); }
   render();
 }
 function vOloPop() {
   const d = S.oloPop; const part = (k, l) => (d[k] ? `<li><b>${d[k]}</b> ${l}</li>` : '');
+  if (d.plan) return `<div class="overlay pop"><div class="card" style="width:480px;max-width:92vw;padding:22px 24px;display:flex;flex-direction:column;gap:12px">
+<div class="sg" style="font-size:18px;font-weight:700">Schedule the 3olomngy follow-ups</div>
+<div style="font-size:14px;line-height:1.55"><b>${d.plan}</b> 3olomngy email${d.plan === 1 ? '' : 's'} went out before automatic follow-ups were ready. Wasel can schedule them now: a follow-up 3 days after the first email, a second one 7 days later and a thank-you after 30 days, from the 3olomngy Gmail, even when your computer is off.</div>
+<div style="font-size:12.5px;color:#6B7477">Anyone who replied is skipped. A browser tab opens once: confirm there, signed in as ${esc(oloFrom() || 'the 3olomngy Gmail')}.</div>
+<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px"><button class="btn btn-s" data-action="oloplanlater">Later</button><button class="btn btn-p" data-action="oloplan">Schedule (${d.plan})</button></div></div></div>`;
   return `<div class="overlay pop"><div class="card" style="width:480px;max-width:92vw;padding:22px 24px;display:flex;flex-direction:column;gap:12px">
 <div class="sg" style="font-size:18px;font-weight:700">3olomngy emails are due</div>
 <div style="font-size:14px;line-height:1.55"><b>${d.n}</b> email${d.n === 1 ? '' : 's'} should go out from the 3olomngy Gmail, in the same conversation as the first email:</div>
 <ul style="margin:0 0 0 18px;font-size:13.5px">${part('fu', 'follow-up (3 days after the first email)')}${part('re', 'second follow-up (7 days after the first follow-up)')}${part('thx', 'thank-you (30 days after the first email)')}</ul>
 <div style="font-size:12.5px;color:#6B7477">Anyone who replied is skipped. Sending goes on in the background, even if you close this window.</div>
 <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px"><button class="btn btn-s" data-action="ololater">Later</button><button class="btn btn-p" data-action="olosend">Send now (${d.n})</button></div></div></div>`;
+}
+// 0.1.43: 3olomngy first emails (sent from 13 Dec) with no follow-up planned in the Scheduler and none sent from Wasel yet.
+function oloUnplanned() {
+  const p = oloProject(); if (!p || !S.tabs) return [];
+  try {
+    return contactsOf(p).filter((x) => {
+      const note = String(x.note || '');
+      if (x.status !== 'اتبعت' || x.bounced || x.noEmail || replyAnywhere(x) || /Auto follow-up planned/.test(note) || oloStepDay(note, OLO_LAB.fu)) return false;
+      const m = note.match(/\bSent by \S+ on (\d{4}-\d{2}-\d{2})/); return !!m && m[1] >= OLO_AUTO_FROM;
+    });
+  } catch { return []; }
+}
+// Saves their follow-up drafts in the 3olomngy Gmail (in the first email's conversation) and opens the Scheduler once per send day.
+async function oloPlanOld() {
+  S.oloPop = null; render();
+  if (S.oloBusy) return; S.oloBusy = true;
+  let n = 0, tabs = 0, failed = false;
+  try {
+    try { S.tabs = await W.loadData(); IDX = null; } catch {}
+    const groups = {};
+    for (const x of oloUnplanned()) { const d = String(x.note).match(/\bSent by \S+ on (\d{4}-\d{2}-\d{2})/)[1]; (groups[d] = groups[d] || []).push(x); }
+    for (const [day, xs] of Object.entries(groups)) {
+      const first = new Date(`${day}T10:00:00`).getTime();
+      const C = { pids: ['olo'], to: [], followup: false, auto: true, fuDays: 3, reDays: 7, thx: true, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: null, legacy: null, profile: null, cur: 0, dirty: new Set(), whySel: {}, whyText: {}, mergeOff: new Set(), tpl: 'auto' };
+      const plan = newPlan(C, first);
+      // A step whose day has passed goes out on the next working day at 10:00, and the later steps keep their gaps.
+      const soon = nextWorkday(new Date(), 1).getTime();
+      if (plan.fuAt < Date.now() + 10 * 60 * 1000) plan.fuAt = soon;
+      if (plan.reAt <= plan.fuAt) plan.reAt = nextWorkday(plan.fuAt, 7).getTime();
+      plan.thAt = Math.max(nextWorkday(first, 30).getTime(), nextWorkday(plan.reAt, 3).getTime());
+      for (const x of xs.slice(0, 40)) {
+        const planned = await planAutoFor(C, plan, x, ['olo'], null);
+        if (!planned) { failed = true; continue; }
+        try { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, note: `${x.note}${planned}` }); n++; } catch (err) { console.warn('3olomngy plan note', err); failed = true; }
+      }
+      if (openPlan(plan, [], 0, true)) tabs++;
+    }
+  } finally { S.oloBusy = false; }
+  await sync(true);
+  const msg = n ? `3olomngy: follow-ups planned for ${n} ${n === 1 ? 'person' : 'people'}. Confirm in the browser tab${tabs === 1 ? '' : 's'} that opened, signed in as ${oloFrom() || 'the 3olomngy Gmail'}.${failed ? ' Some could not be planned; Wasel will remind you about them.' : ''}` : 'Nothing could be scheduled. Sign in with the 3olomngy Gmail in Settings and try again.';
+  toast(msg, 10000);
 }
 async function oloSend() {
   S.oloPop = null; render();
@@ -1708,7 +1827,11 @@ const newPlan = (C, base) => {
   return { fu: [], re: [], th: [], fuAt, reAt, thAt, since: base, err: null };
 };
 // One tab opens the Scheduler with every job; the person confirms once.
-function openPlan(plan, firstIds, firstAt) {
+// 0.1.43: 3olomngy uses the same Scheduler. Its tab opens through Google's account chooser on the public link of the same
+// script, so it runs as the 3olomngy Gmail and sends that Gmail's drafts, even when the computer is off.
+const oloSchedUrl = () => String(S.settings.schedulerUrl || '').replace(/^https:\/\/script\.google\.com\/a\/macros\/[^/]+\//, 'https://script.google.com/macros/');
+const schedLink = (u, olo) => (olo ? `https://accounts.google.com/AccountChooser?Email=${encodeURIComponent(oloFrom() || 'essam3olomngy@gmail.com')}&continue=${encodeURIComponent(u)}` : u);
+function openPlan(plan, firstIds, firstAt, olo) {
   if (!plan.fu.length) return false;
   const q = new URLSearchParams();
   if (firstIds && firstIds.length) { q.set('ids', firstIds.join(',')); q.set('at', String(firstAt)); }
@@ -1716,7 +1839,7 @@ function openPlan(plan, firstIds, firstAt) {
   if (plan.re.length) { q.set('re', plan.re.join(',')); q.set('reat', String(plan.reAt)); }
   if (plan.th.length) { q.set('th', plan.th.join(',')); q.set('that', String(plan.thAt)); }
   q.set('since', String(plan.since));
-  W.openExternal(`${S.settings.schedulerUrl}?${q.toString()}`);
+  W.openExternal(schedLink(`${olo ? oloSchedUrl() : S.settings.schedulerUrl}?${q.toString()}`, olo));
   return true;
 }
 // ---------- scheduled sending ----------
@@ -1812,7 +1935,7 @@ async function sendAll() {
   const today = new Date().toISOString().slice(0, 10);
   // Re-check the shared sheet right before sending, in case a teammate just emailed someone
   try { S.tabs = await W.loadData(); IDX = null; } catch {}
-  const plan = newPlan(C, Date.now()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl && !isOlo(C);
+  const plan = newPlan(C, Date.now()); const useAuto = C.auto && !C.followup && !!S.settings.schedulerUrl;
   const fresh = C.to.map((x) => sameRow(x) || x);
   const todo = fresh.filter((x) => C.followup || x.status === 'لسه متبعتلوش');
   const skipped = fresh.length - todo.length;
@@ -1845,11 +1968,11 @@ async function sendAll() {
   }
   bg.running = false; bgProgress();
   try { S.settings = await W.getSettings(); } catch {}
-  const opened = openPlan(plan, [], 0);
+  const opened = openPlan(plan, [], 0, isOlo(C));
   const left = log.people.filter((r) => r.state === 'pending');
   // Done: one notice with what was sent, what failed and who is left, until it is closed.
   S.bgDone = { sent: bg.done, total: bg.total, failed: bg.failed, noSheet: bg.noSheet, left: left.map((r) => ({ name: r.name, email: r.email })), stop: log.stop || '', pids: log.pids, fromPid: log.fromPid, followup: log.followup, skipped,
-    extra: `${opened ? ` An automatic follow-up is set for ${fmtDate(new Date(plan.fuAt))}: confirm once in the browser tab that opened.` : ''}${plan.err ? ' The automatic follow-up could not be set up: sign in again once and send the next batch.' : ''}` };
+    extra: `${opened ? ` An automatic follow-up is set for ${fmtDate(new Date(plan.fuAt))}: confirm once in the browser tab that opened${isOlo(C) ? `, signed in as ${oloFrom() || 'the 3olomngy Gmail'}` : ''}.` : ''}${plan.err ? ' The automatic follow-up could not be set up: sign in again once and send the next batch.' : ''}` };
   try { await W.batchClear(); } catch {}
   W.notify({ title: 'Wasel: Done', body: `Sent ${bg.done} of ${bg.total}.${bg.failed.length ? ` ${bg.failed.length} failed.` : ''}${left.length ? ` ${left.length} not sent yet.` : ''}` }).catch(() => {});
   if (S.compose === C) { S.compose = null; S.sel.clear(); }
@@ -2040,7 +2163,7 @@ $app.addEventListener('change', (e) => {
   if ((e.target.id === 'aireply' || e.target.id === 'aifile') && S.warmPop) {
     const P = S.warmPop; const x = findRow(P.pid, P.email); const r = x && replyAnywhere(x); if (!r) return; const y = r.y;
     if (e.target.id === 'aifile') P.file = e.target.value; else P.draft = e.target.value;
-    W.setAi({ tab: y.p.tab, row: y.row, email: y.email, fields: e.target.id === 'aifile' ? { file: e.target.value } : { reply: e.target.value } }).then(() => { const row = (S.tabs[y.p.tab] || [])[y.row - 1]; if (row) row[e.target.id === 'aifile' ? 13 : 12] = e.target.value; }).catch((err) => toast('Edit not saved: ' + err.message, 5000));
+    W.setAi({ tab: y.p.tab, row: y.row, email: y.email, fields: e.target.id === 'aifile' ? { file: e.target.value } : { reply: e.target.value } }).then(() => aiPut(y, e.target.id === 'aifile' ? 'file' : 'reply', e.target.value)).catch((err) => toast('Edit not saved: ' + err.message, 5000));
     return;
   }
   if (e.target.id === 'lastf') { S.lastF = e.target.value; render(); return; }
@@ -2179,6 +2302,8 @@ $app.addEventListener('click', async (e) => {
   if (a === 'bgclose') bgClose();
   if (a === 'bgdoneok') { S.bgDone = null; render(); }
   if (a === 'olosend') oloSend();
+  if (a === 'oloplan') oloPlanOld();
+  if (a === 'oloplanlater') { S.oloPop = null; S.oloPlanLater = ymd(new Date()); render(); toast('OK. Wasel will ask again tomorrow, and still reminds you when a follow-up is due.', 6000); }
   if (a === 'ololater') { S.oloPop = null; S.oloLater = ymd(new Date()); render(); toast('OK. Wasel will remind you the next time you open it.', 5000); }
   if (a === 'bgrest') { const d = S.bgDone; S.bgDone = null; render(); if (S.bg && S.bg.running) return toast('Another send is still running. Wait for it to finish.', 5000); openCompose([...d.left, ...d.failed].map((r) => r.email), d.pids, d.followup, d.fromPid); }
   if (a === 'clearpf') { S.pf = ''; render(); }
@@ -2203,7 +2328,7 @@ $app.addEventListener('click', async (e) => {
     const edit = { reply: ta ? ta.value : P.draft, file: fs ? fs.value : P.file };
     P.sending = true; render();
     try { await aiSend(y, edit, 'me'); P.draft = undefined; P.file = undefined; toast(`Answer sent to ${y.name || y.org}.`, 4000); await sync(true); }
-    catch (err) { toast(/^APPROVAL_CHANGED/.test(err.message) ? 'Someone else is sending this answer right now. Sync to see it.' : 'Not sent: ' + err.message, 7000); }
+    catch (err) { toast(err.message === 'ALREADY_ANSWERED' ? `You already answered ${y.name || y.org} in Gmail, so nothing more was sent.` : /^APPROVAL_CHANGED/.test(err.message) ? 'Someone else is sending this answer right now. Sync to see it.' : 'Not sent: ' + err.message, 7000); if (err.message === 'ALREADY_ANSWERED') await sync(true); }
     P.sending = false; return render();
   }
   if (a === 'warmopen' && S.warmPop) { const em = S.warmPop.email; const x = findRow(S.warmPop.pid, em); S.warmPop = null; S.side = x && !x.sponsor ? 'participant' : 'sponsor'; S.active = em; S.ptab = 'contacts'; S.q = ''; S.pf = ''; S.onlyNew = false; S.showAll = true; S.scrollTo = em; render(); }
