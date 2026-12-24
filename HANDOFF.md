@@ -1,7 +1,8 @@
 # Wasel GIE — READ FIRST (handoff, Dec 12, 2026 ~23:30 Cairo)
 
 ## 0. Ahmed's rule for every change (his words, Dec 12)
-> «تعليمات عدم تغير اي شي تاني ابدا او المساس بشيء واحنا بنغير التعديلات دي»
+
+- **Wasel Scheduler Version 4** (25 Dec 00:09 Cairo, rollback = Version 3): timers for the 15 soonest times; a run stops starting emails after 4.5 min and the rest go next run; a failed draft is retried 10 min later (3 tries), then kept in the user property 'failed'.> «تعليمات عدم تغير اي شي تاني ابدا او المساس بشيء واحنا بنغير التعديلات دي»
 
 Change **only** what Ahmed asked for. Never remove, alter, restyle or "tidy" anything else (code, text, sheet data, versions, settings) while applying a change. When he says «قولي قبل ما تنفذ», explain the plan and change nothing until he says go. Talk to him in Egyptian Arabic; button and tab names stay in English as on screen.
 
