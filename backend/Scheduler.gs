@@ -60,21 +60,31 @@ function doGet(e) {
 }
 
 // Runs on the timer: sends every job that is due.
+// Google stops a run after 6 minutes, so a run stops starting new emails after 4.5 minutes and the rest go a minute later.
+// An email that fails is tried again 10 minutes later (3 tries in all), and the last failure is kept in 'failed'.
 function sendDue() {
   var lock = LockService.getUserLock(); lock.waitLock(30000);
   try {
-    var now = Date.now(), keep = [];
+    var now = Date.now(), t0 = now, keep = [], failed = [];
     jobs_().forEach(function (j) {
       if (j.at > now + 60000) { keep.push(j); return; }
+      var left = [], retry = [];
       j.ids.forEach(function (id) {
+        if (Date.now() - t0 > 270000) { left.push(id); return; }
         try {
           var d = GmailApp.getDraft(id);
           if (j.chk && replied_(toOf_(d), j.since)) { d.deleteDraft(); return; }
           d.send(); Utilities.sleep(3000);
-        } catch (err) { console.warn('Draft ' + id + ': ' + err); }
+        } catch (err) {
+          console.warn('Draft ' + id + ': ' + err);
+          if ((j.tries || 0) < 2) retry.push(id); else failed.push({ id: id, at: Date.now(), kind: j.chk ? (j.kind || 'follow-up') : 'email', error: String(err).slice(0, 200) });
+        }
       });
+      if (left.length) keep.push(Object.assign({}, j, { ids: left, at: Date.now() }));
+      if (retry.length) keep.push(Object.assign({}, j, { ids: retry, at: Date.now() + 10 * 60000, tries: (j.tries || 0) + 1 }));
     });
     save_(keep);
+    if (failed.length) { var P = PropertiesService.getUserProperties(), was = JSON.parse(P.getProperty('failed') || '[]'); P.setProperty('failed', JSON.stringify(was.concat(failed).slice(-100))); }
     rearm_(keep);
   } finally { lock.releaseLock(); }
 }
@@ -95,7 +105,8 @@ function rearm_(jobs) {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'sendDue') ScriptApp.deleteTrigger(t); });
   var times = {};
   jobs.forEach(function (j) { times[j.at] = true; });
-  Object.keys(times).slice(0, 15).forEach(function (t) { ScriptApp.newTrigger('sendDue').timeBased().at(new Date(Math.max(Number(t), Date.now() + 60000))).create(); });
+  // the 15 soonest times (Google allows only so many timers); later ones get a timer when these have run
+  Object.keys(times).map(Number).sort(function (a, b) { return a - b; }).slice(0, 15).forEach(function (t) { ScriptApp.newTrigger('sendDue').timeBased().at(new Date(Math.max(Number(t), Date.now() + 60000))).create(); });
 }
 
 function page_(title, text, ok) {
