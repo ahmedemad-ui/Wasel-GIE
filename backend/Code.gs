@@ -24,6 +24,7 @@ function doPost(e) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     if (req.action === 'load') return json_({ ok: true, data: loadAll_(ss, isOlo_(user) ? OLO_TAB : null) });
     if (req.action === 'setStatus') { if (isOlo_(user) && req.tab !== OLO_TAB) throw new Error('Access denied'); return json_({ ok: true, data: setStatus_(ss, req, user) }); }
+    if (req.action === 'claim') { if (isOlo_(user) && req.tab !== OLO_TAB) throw new Error('Access denied'); return json_({ ok: true, data: claim_(ss, req, user) }); }
     if (req.action === 'export') { ownerOnly_(user); return json_({ ok: true, data: export_(ss, req) }); }
     if (req.action === 'reset') { ownerOnly_(user); return json_({ ok: true, data: reset_(ss, req, user) }); }
     if (req.action === 'setAi') { if (isOlo_(user) && req.tab !== OLO_TAB) throw new Error('Access denied'); return json_({ ok: true, data: setAi_(ss, req, user) }); }
@@ -71,11 +72,43 @@ function setStatus_(ss, req, user) {
     if (!(row >= 2)) throw new Error('Bad row');
     // Safety: the row must still hold the same email the user saw.
     if (req.email && String(sh.getRange(row, 5).getValue()).trim().toLowerCase() !== String(req.email).trim().toLowerCase()) throw new Error('The sheet changed. Sync and try again.');
+    // 0.1.44: a WhatsApp-only row must still hold the same phone number.
+    if (!req.email && req.phone && String(sh.getRange(row, 6).getValue()).replace(/\D/g, '') !== String(req.phone).replace(/\D/g, '')) throw new Error('The sheet changed. Sync and try again.');
+    var cur = sh.getRange(row, 9, 1, 2).getValues()[0];
+    // 0.1.44: "add" is added to the note as it is now, so two things written at the same moment both stay.
+    var note = req.add !== undefined && req.add !== null ? (String(cur[1] || '') ? String(cur[1]) + ' | ' : '') + String(req.add) : req.note;
+    var status = req.status, was = String(cur[0] || '').trim();
+    // A person who replied never goes back to "sent".
+    if (status === 'اتبعت' && ['رد', 'مهتم', 'مش مهتم'].indexOf(was) >= 0) status = was;
     // "Sent" only with a real send record from Wasel.
-    if (req.status === 'اتبعت' && !/(Sent|Follow-up) by /.test(String(req.note || sh.getRange(row, 10).getValue()))) throw new Error('Sent is marked only when the email goes out from Wasel.');
-    sh.getRange(row, 9).setValue(req.status);
-    if (req.note !== undefined && req.note !== null) sh.getRange(row, 10).setValue(req.note);
+    if (status === 'اتبعت' && !/(Sent|Follow-up) by /.test(String(note || cur[1]))) throw new Error('Sent is marked only when the email goes out from Wasel.');
+    sh.getRange(row, 9).setValue(status);
+    if (note !== undefined && note !== null) sh.getRange(row, 10).setValue(note);
     return { by: user };
+  } finally { lock.releaseLock(); }
+}
+
+// 0.1.44: right before an email, the row is held for this sender for 5 minutes, only while it is still not sent
+// (a follow-up: still "sent", no newer follow-up than the sender saw). A teammate sending to the same person is told to skip.
+function claim_(ss, req, user) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var sh = ss.getSheetByName(req.tab);
+    if (!sh) throw new Error('Tab not found');
+    var row = Number(req.row);
+    if (!(row >= 2)) throw new Error('Bad row');
+    if (req.email && String(sh.getRange(row, 5).getValue()).trim().toLowerCase() !== String(req.email).trim().toLowerCase()) return { ok: false, why: 'changed' };
+    var v = sh.getRange(row, 9, 1, 2).getValues()[0], st = String(v[0] || '').trim() || NOT_SENT, note = String(v[1] || '');
+    var cyc = note.lastIndexOf('Reset to Not sent on ') >= 0 ? note.slice(note.lastIndexOf('Reset to Not sent on ')) : note;
+    if (req.followup) {
+      if (st !== 'اتبعت') return { ok: false, why: 'replied' };
+      if ((cyc.match(/Follow-up by /g) || []).length > Number(req.fu || 0)) return { ok: false, why: 'followed' };
+    } else if (st !== NOT_SENT) return { ok: false, why: 'taken' };
+    var cache = CacheService.getScriptCache(), key = 'claim:' + req.tab + ':' + row + (req.followup ? ':fu' : ''), held = cache.get(key);
+    if (held && held !== user) return { ok: false, why: 'taken' };
+    cache.put(key, user, 300);
+    return { ok: true };
   } finally { lock.releaseLock(); }
 }
 

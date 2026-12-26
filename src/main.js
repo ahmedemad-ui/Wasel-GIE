@@ -1,4 +1,6 @@
 const { app, BrowserWindow, ipcMain, shell, dialog, Tray, Menu, nativeImage, powerMonitor, Notification } = require('electron');
+// 0.1.44: an attachment grows by about a third when it is sent (base64), so limits are checked on the size inside the email.
+const sentMB = (bytes) => Math.ceil(bytes / 3) * 4 * 1.03 / (1024 * 1024);
 const path = require('path');
 const fs = require('fs');
 const google = require('./google');
@@ -174,7 +176,8 @@ handle('data:export', async ({ tab, side, name }) => {
   fs.writeFileSync(r.filePath, require('./xlsx').xlsx(rows, tab));
   return { saved: true, count: Math.max(0, rows.length - 1), file: path.basename(r.filePath) };
 });
-handle('data:setStatus', ({ tab, row, email, status, note }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note }));
+handle('data:setStatus', ({ tab, row, email, status, note, add, phone }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note, add, phone }));
+handle('data:claim', ({ tab, row, email, followup, fu }) => google.bridge(settings().bridgeUrl, { action: 'claim', tab, row, email, followup, fu }));
 handle('mail:send', async ({ to, cc, subject, html, attachment, attachment2, attachment3, from, fromName, acct, reply, thread }) => {
   if (sentToday() >= DAILY_LIMIT) throw new Error(`Daily limit reached (${DAILY_LIMIT}). This protects the gie.xyz domain from spam filters.`);
   const r = await google.sendEmail({ to, cc, subject, html, attachment, attachment2, attachment3, from, fromName, acct: acct === 'olo' ? 'olo' : undefined, inline: inlineLogos(html), reply: !!reply, thread: thread && typeof thread === 'object' ? thread : undefined });
@@ -238,8 +241,8 @@ handle('file:pick', async () => {
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
   const buf = fs.readFileSync(p);
-  if (buf.length > 15 * 1024 * 1024) throw new Error('Attachment must be under 15 MB.');
-  return { name: path.basename(p), type: 'application/pdf', base64: buf.toString('base64'), size: buf.length };
+  if (sentMB(buf.length) > 24) throw new Error(`This file becomes about ${sentMB(buf.length).toFixed(1)} MB inside the email (attachments grow by about a third when sent), and Gmail refuses emails over 25 MB. Put it on Google Drive and send its link instead.`);
+  return { name: path.basename(p), type: 'application/pdf', base64: buf.toString('base64'), size: buf.length, ...(sentMB(buf.length) > 10 ? { warn: `This file becomes about ${sentMB(buf.length).toFixed(1)} MB inside the email. Many companies refuse emails over 10 MB, so a Google Drive link is safer for big files.` } : {}) };
 });
 
 // 0.1.40: the files attached to 3olomngy emails. Two come with the app; the 3olomngy team can add, replace or remove them
@@ -274,9 +277,9 @@ handle('olo:addFile', async (at) => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled || !r.filePaths[0]) return null;
   const src = r.filePaths[0]; const buf = fs.readFileSync(src);
-  if (buf.length > 15 * 1024 * 1024) throw new Error('Each file must be under 15 MB.');
+  if (sentMB(buf.length) > 24) throw new Error(`This file becomes about ${sentMB(buf.length).toFixed(1)} MB inside the email, and Gmail refuses emails over 25 MB. Put it on Google Drive and send its link instead.`);
   const others = list.filter((_f, k) => k !== i).reduce((n, f) => n + oloSize(f), 0);
-  if (others + buf.length > OLO_MAX_BYTES) throw new Error('All the files together must stay under 20 MB, so the email reaches schools.');
+  if (sentMB(others + buf.length) > 24) throw new Error(`All the files together become about ${sentMB(others + buf.length).toFixed(1)} MB inside the email, and Gmail refuses emails over 25 MB. Remove a file or send it as a Google Drive link.`);
   const name = safeName(path.basename(src)).replace(/\s+/g, ' ');
   fs.mkdirSync(oloDir(), { recursive: true });
   const file = `${Date.now()}-${name}`; fs.writeFileSync(path.join(oloDir(), file), buf);

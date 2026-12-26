@@ -308,6 +308,9 @@ async function msgMeta(id, acct) {
   }
   return MSG_CACHE.get(k);
 }
+// 0.1.44: an address counts only when it is the whole address, never part of a longer one (ali@x.com is not in mali@x.com).
+const addrsOf = (v) => (String(v || '').toLowerCase().match(/[a-z0-9._%+'-]+@[a-z0-9.-]+\.[a-z]{2,}/g) || []);
+const hasAddr = (v, a) => !!a && addrsOf(v).includes(String(a).toLowerCase());
 async function repliesFrom(addresses, acct) {
   const out = [];
   const mine = new Set([((acct === 'olo' ? oloSession() : session())?.email || '').toLowerCase()]);
@@ -318,9 +321,9 @@ async function repliesFrom(addresses, acct) {
       const t = await api(`https://gmail.googleapis.com/gmail/v1/users/me/threads/${tid}?format=metadata&metadataHeaders=To&metadataHeaders=Cc`, {}, acct).catch(() => ({ messages: [] }));
       threads.set(tid, (t.messages || []).filter((x) => (x.labelIds || []).includes('SENT')).map((x) => (x.payload?.headers || []).filter((hh) => /^(to|cc)$/i.test(hh.name)).map((hh) => hh.value).join(',').toLowerCase()));
     }
-    return threads.get(tid).some((to) => to.includes(addr));
+    return threads.get(tid).some((to) => (addr ? hasAddr(to, addr) : false));
   };
-  const toMe = (to) => [...mine].some((a) => a && to.includes(a));
+  const toMe = (to) => [...mine].some((a) => a && hasAddr(to, a));
   for (let i = 0; i < addresses.length; i += 20) {
     const chunk = addresses.slice(i, i + 20);
     const q = `newer_than:60d -in:sent (${chunk.map((a) => `from:${a}`).join(' OR ')})`;
@@ -331,7 +334,7 @@ async function repliesFrom(addresses, acct) {
       if ((msg.labelIds || []).includes('TRASH')) continue;
       const spam = (msg.labelIds || []).includes('SPAM');
       const from = h('From').toLowerCase();
-      const email = chunk.find((a) => from.includes(a.toLowerCase()));
+      const email = chunk.find((a) => hasAddr(from, a));
       if (!email) continue;
       const as = h('Auto-Submitted').toLowerCase();
       const autoHdr = (as && as !== 'no') || !!h('X-Autoreply') || !!h('X-Autorespond');
@@ -357,15 +360,15 @@ async function repliesFrom(addresses, acct) {
         const msg = await msgMeta(m.id, acct);
         const h = (n) => ((msg.payload && msg.payload.headers) || []).find((x) => x.name.toLowerCase() === n.toLowerCase())?.value || '';
         const from = h('From').toLowerCase();
-        if (![...mine].some((a) => a && from.includes(a)) && !want.some((a) => from.includes(a))) {
+        if (![...mine].some((a) => a && hasAddr(from, a)) && !want.some((a) => hasAddr(from, a))) {
           if (!threads.has(msg.threadId)) await sentTo(msg.threadId, '');
           const sentLists = threads.get(msg.threadId) || [];
-          const email = want.find((a) => sentLists.some((to) => to.includes(a)));
+          const email = want.find((a) => sentLists.some((to) => hasAddr(to, a)));
           if (email) {
             const as = h('Auto-Submitted').toLowerCase();
             const auto = (as && as !== 'no') || !!h('X-Autoreply') || !!h('X-Autorespond');
             const via = (from.match(/[^\s<>"]+@[^\s<>"]+/) || [''])[0];
-            hit = { email, id: m.id, threadId: msg.threadId, date: Number(msg.internalDate), subject: h('Subject'), snippet: `${msg.snippet || ''}${via ? ` (from ${via})` : ''}`, auto, spam: false };
+            hit = { email, from: via, id: m.id, threadId: msg.threadId, date: Number(msg.internalDate), subject: h('Subject'), snippet: `${msg.snippet || ''}${via ? ` (from ${via})` : ''}`, auto, spam: false };
           }
         }
         OTHER_CACHE.set(k, hit);
@@ -389,7 +392,7 @@ async function bouncesFor(addresses, acct) {
     for (const m of r.messages || []) {
       const msg = await api(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=X-Failed-Recipients&metadataHeaders=Subject`, {}, acct);
       const text = ((msg.snippet || '') + ' ' + (msg.payload.headers || []).map((h) => h.value).join(' ')).toLowerCase();
-      want.forEach((a) => { if (text.includes(a)) found[a] = true; });
+      const inText = new Set(addrsOf(text)); want.forEach((a) => { if (inText.has(a)) found[a] = true; });
     }
     if (!r.nextPageToken) break;
     pageToken = r.nextPageToken;
