@@ -62,3 +62,10 @@ Change **only** what Ahmed asked for. Never remove, alter, restyle or "tidy" any
 - Legacy data is in its own private spreadsheet (owner only). Its id is in the bridge's script property LEGACY_ID, never in this public repo, and neither is any of the data.
 - Bridge: backend/Code.gs is the whole code again (Claim.gs is not needed any more). Rollback: Version 7.
 - Tests: `npm test` (the bridge), `test/server.js` runs the bridge locally for screen checks.
+
+## Dec 30, 2026 — 0.1.46
+- Legacy opens on two regions (Egypt, UAE and the Gulf). New Legacy dashboard: one colour per meaning, boys blue and girls pink, real maps of Egypt and the UAE (OpenStreetMap credit must stay), even rows, achievements by program with a public source each (`legacy-wins.js`).
+- Older Underwater and Ground lists saved without a season are placed in the nearest one for the charts only (`legacy-seasons.js`, shown with ≈). Emails never name a guessed season.
+- Three more programs have data: Arab FinTech Challenge, UAE AI & IoT, NASA Space Apps UAE (their tabs are in the private Legacy sheet).
+- `norm.js`: British University in Dubai is no longer read as BUE; more spellings of the emirates are understood.
+- No bridge change (Version 8). Rollback: v0.1.45.

@@ -117,7 +117,7 @@ const GOV = [
   ['Cairo', /cairo|cario|helwan|ma+di\b|maadi|nasr city|heliopolis|shor?ou?k|shroq|shruoq|sherou?k|badr|tagam|ain shams|القاهر|حلوان|المعادي|مدينه نصر|الشروق|بدر|التجمع|عين شمس|المطري|الزيتون/],
 ];
 const GOVS = [...GOV.map((x) => x[0])].sort();
-const EMR = [['Abu Dhabi', /abu ?dh?abi|\bad\b|al ?ain|بو ?ظبي|ابوظبي|العين|baniyas/], ['Dubai', /dub[aeiy]+|دبي|دبي/], ['Umm Al Quwain', /um+ ?(al|el|ul)? ?-?q[uw]+[aei]+n|\buaq\b|ام القيوين/], ['Ras Al Khaimah', /ras ?(al|el)? ?-?kh|\brak\b|راس الخيم/], ['Fujairah', /fuja?i?ra|الفجير|فجير/], ['Sharjah', /khor ?fak+an|خورفكان|shar?ja|الشارق|شارقه|kalba/], ['Ajman', /aj ?man|عجمان/]];
+const EMR = [['Abu Dhabi', /a[bd]u?[bdy]? ?-?d?h?[ad]+[bh]+i|\bad\b|\bauh\b|al ?-?ain|a+lin\b|بو ?ظبي|ابوظبي|العين|baniyas|\byas\b|mar[a-z]*fa+\b|mirfa|dh?a?h?fr|beda?a? ?zayed|شامخه/], ['Dubai', /du[ab]*[bay]+i|دبي|\bhatta\b|\bdeira\b/], ['Umm Al Quwain', /um+ ?(al|el|ul)? ?-?q[uw]+[aei]+n|\buaq\b|ام القيوين|fala[jg] ?al/], ['Ras Al Khaimah', /ras ?(al|el)? ?-?ka?h|\brak\b|راس الخيم/], ['Sharjah', /k?hor ?-?fa?[kc]+a?[kc]*a?n|خورفكان|shar?a?j[ha]+|الشارق|شارقه|kalba|dibba al hisn/], ['Fujairah', /fuja?i?ra|الفجير|فجير|bi?dyah|\bdibba\b/], ['Ajman', /aj ?man|عجمان/]];
 const EMIRATES = ['Abu Dhabi', 'Dubai', 'Sharjah', 'Ajman', 'Umm Al Quwain', 'Ras Al Khaimah', 'Fujairah'];
 const COUNTRY = [['Egypt', /^(egypt|eg|egy|مصر|egyptian|arab republic of egypt|جمهوريه مصر.*)$/], ['UAE', /^(uae|u a e|united arab emirates|emirates|الامارات.*|دوله الامارات.*)$/], ['Saudi Arabia', /^(saudi.*|ksa|k s a|السعودي.*|المملكه العربيه السعوديه)$/], ['Kuwait', /^(kuwait|الكويت|kw)$/], ['Oman', /^(oman|عمان|سلطنه عمان|muscat)$/], ['Qatar', /^(qatar|قطر)$/], ['Bahrain', /^(bahrain|البحرين)$/], ['Kazakhstan', /^(kazakhstan|astana)$/], ['Jordan', /^(jordan|الاردن|amman|عمان الاردن)$/], ['Algeria', /^(algeria|الجزاير)$/], ['Morocco', /^(morocco|المغرب)$/], ['Sudan', /^(sudan|السودان)$/], ['Armenia', /^armenia$/], ['India', /^india$/], ['Poland', /^poland$/], ['Palestine', /^(palestine|فلسطين)$/], ['Tunisia', /^(tunisia|تونس)$/], ['Libya', /^(libya|ليبيا)$/], ['Yemen', /^(yemen|اليمن)$/], ['Iraq', /^(iraq|العراق)$/], ['Syria', /^(syria|سوريا)$/], ['Lebanon', /^(lebanon|لبنان)$/]];
 const COUNTRIES = COUNTRY.map((x) => x[0]);
@@ -140,6 +140,7 @@ const UNI = [
   ['Zewail City', /ze[wu]a?i?l|زويل/],
   ['German University in Cairo (GUC)', /german university in|\bguc\b|الالمانيه بالقاهره/],
   ['German International University (GIU)', /german international|\bgiu\b/],
+  ['British University in Dubai', /british univ[a-z]* (in |of )?dubai|\bbuid\b/],
   ['British University in Egypt (BUE)', /british university|\bbue\b|البريطانيه/],
   ['American University in Cairo (AUC)', /american university in|\bauc\b|الامريكيه بالقاهره/],
   ['Misr International University (MIU)', /misr international univ|\bmiu\b/],
