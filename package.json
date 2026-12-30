@@ -11,7 +11,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "check": "node --check src/main.js && node --check src/preload.js && node --check src/google.js && node --check src/ai.js && node --check src/xlsx.js && node --check src/renderer/norm.js && node --check src/renderer/names.js && node --check src/renderer/legacy.js && node --check src/renderer/legacy-import.js && node --check src/renderer/app.js",
+    "check": "node --check src/main.js && node --check src/preload.js && node --check src/google.js && node --check src/ai.js && node --check src/xlsx.js && node --check src/renderer/norm.js && node --check src/renderer/names.js && node --check src/renderer/legacy.js && node --check src/renderer/legacy-dash.js && node --check src/renderer/legacy-import.js && node --check src/renderer/app.js",
     "test": "node test/bridge.test.js",
     "dist": "electron-builder"
   },
