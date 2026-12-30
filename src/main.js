@@ -155,7 +155,7 @@ const handle = (name, fn) => ipcMain.handle(name, async (_e, ...args) => {
 handle('auth:session', () => google.session());
 handle('auth:signIn', (asOlo) => google.signIn(asOlo === true));
 handle('auth:hasOloClient', () => google.hasOloClient());
-handle('auth:signOut', () => google.signOut());
+handle('auth:signOut', () => { legForget(); return google.signOut(); });
 handle('olo:session', () => google.oloSession());
 handle('olo:signIn', () => google.oloSignIn());
 handle('olo:signOut', () => google.oloSignOut());
@@ -180,6 +180,15 @@ handle('data:setStatus', ({ tab, row, email, status, note, add, phone }) => goog
 // 0.1.45: Legacy (past participants), who sees what, and the Import. The data bridge checks every one of these again.
 const LEG_ACTIONS = new Set(['accessGet', 'accessSet', 'legacySync', 'legacyLoad', 'legacyNames', 'legacySubmit', 'legacyRows', 'legacyDecide', 'legacyUndo', 'legacyOption', 'legacyStats']);
 handle('leg:call', (req) => { if (!req || !LEG_ACTIONS.has(req.action)) throw new Error('Unknown action'); return google.bridge(settings().bridgeUrl, { ...req }); });
+// A copy of each Legacy program stays on this computer so it opens at once: compressed and encrypted (AES-256, the key sits in the
+// system keychain like the Google session), for this account only. It is deleted at sign-out or when Legacy is hidden from this person.
+const zlib = require('zlib'), crypto = require('crypto'); const legDir = () => path.join(app.getPath('userData'), 'legacy-copy');
+function legKey(make) { const { safeStorage } = require('electron'); if (!safeStorage.isEncryptionAvailable()) return null; const f = path.join(legDir(), 'key'); try { return Buffer.from(safeStorage.decryptString(fs.readFileSync(f)), 'base64'); } catch { if (!make) return null; const k = crypto.randomBytes(32); fs.mkdirSync(legDir(), { recursive: true }); fs.writeFileSync(f, safeStorage.encryptString(k.toString('base64'))); return k; } }
+const legFile = (p) => path.join(legDir(), String(p).replace(/[^A-Z]/g, '') + '.bin'); const legWho = () => String((google.session() || {}).email || '').toLowerCase();
+function legForget() { try { fs.rmSync(legDir(), { recursive: true, force: true }); } catch {} return true; }
+handle('leg:copyGet', (p) => { try { const k = legKey(false); if (!k) return null; const b = fs.readFileSync(legFile(p)); const d = crypto.createDecipheriv('aes-256-gcm', k, b.subarray(0, 12)); d.setAAD(Buffer.from(legWho())); d.setAuthTag(b.subarray(12, 28)); return JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString()); } catch { return null; } });
+handle('leg:copySet', ({ p, data }) => { try { const k = legKey(true); if (!k || !legWho()) return false; const iv = crypto.randomBytes(12); const c = crypto.createCipheriv('aes-256-gcm', k, iv); c.setAAD(Buffer.from(legWho())); const e = Buffer.concat([c.update(zlib.gzipSync(Buffer.from(JSON.stringify(data)), { level: 1 })), c.final()]); const f = legFile(p); fs.writeFileSync(f + '.tmp', Buffer.concat([iv, c.getAuthTag(), e])); fs.renameSync(f + '.tmp', f); return true; } catch { return false; } });
+handle('leg:copyForget', () => legForget());
 // Reads the chosen Excel or CSV file. National ID and passport columns are emptied here, before the screen sees them.
 const norm = require('./renderer/norm.js');
 function readSheetFile(file) {
@@ -189,7 +198,7 @@ function readSheetFile(file) {
   return { name: path.basename(file), sheets };
 }
 handle('leg:pickSheet', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Excel or CSV', extensions: ['xlsx', 'xlsm', 'csv'] }] }); return r.canceled || !r.filePaths[0] ? null : readSheetFile(r.filePaths[0]); });
-handle('leg:saveSheet', async ({ name, rows, tab }) => { const r = await dialog.showSaveDialog(win, { defaultPath: `${String(name || 'Legacy').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 90)}.xlsx`, filters: [{ name: 'Excel', extensions: ['xlsx'] }] }); if (r.canceled || !r.filePath) return null; fs.writeFileSync(r.filePath, require('./xlsx').xlsx(rows, tab || 'Data')); return path.basename(r.filePath); });
+handle('leg:saveSheet', async ({ name, rows, tab, look }) => { const r = await dialog.showSaveDialog(win, { defaultPath: `${String(name || 'Legacy').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 90)}.xlsx`, filters: [{ name: 'Excel', extensions: ['xlsx'] }] }); if (r.canceled || !r.filePath) return null; fs.writeFileSync(r.filePath, require('./xlsx').xlsx(rows, tab || 'Data', look || {})); return path.basename(r.filePath); });
 handle('data:claim', ({ tab, row, email, followup, fu }) => google.bridge(settings().bridgeUrl, { action: 'claim', tab, row, email, followup, fu }));
 handle('mail:send', async ({ to, cc, subject, html, attachment, attachment2, attachment3, from, fromName, acct, reply, thread }) => {
   if (sentToday() >= DAILY_LIMIT) throw new Error(`Daily limit reached (${DAILY_LIMIT}). This protects the gie.xyz domain from spam filters.`);

@@ -325,6 +325,8 @@ const HEAD = [
   ['track', /track|مسار/],
   ['project', /project|robot name|^idea$|اسم.*(مشروع|ابتكار)|^(ال)?مشروع$|عنوان المشروع|^(ال)?فكره$|الابتكار/],
   ['ministry', /minist|وزار/],
+  ['skip', /^all their seasons$|^contacted$/],
+  ['role', /role in (the |their )?team|team role|الدور في الفريق|دوره في الفريق/],
   ['team', /team|فريق|group name|المجموعه/],
   ['orgType', /(university|جامعه).*(or|\/|او|ام).*(school|مدرسه)\??.*(type|نوع)|institution type|org.* type|نوع الجهه/],
   ['stype', /طالب تعليم فني|فني ?عام|school type|نوع المدرسه|type of school|نوع التعليم/],
@@ -332,7 +334,7 @@ const HEAD = [
   ['org', /univers|school|organi[sz]|instit|entity|affiliat|academy|جامعه|مدرس|جهه|الموسسه|معهد/],
   ['gov', /governorate|\bgov\b|city|emirate|province|region|محافظ|مدينه|اماره|الاماره|منطقه/],
   ['country', /country|nationality|دوله|البلد|جنسيه/],
-  ['gender', /gender|\bsex\b|النوع|جنس|ذكر/],
+  ['gender', /gender|boys? (or|\/|and) girls?|ولد (او|ام) بنت|\bsex\b|النوع|جنس|ذكر/],
   ['role', /\brole\b|position|title|الدور|صفه|المنصب/],
   ['result', /result|status|rank|award|place|winner|stage|accept|qualif|النتيجه|الحاله|المركز|جايزه|المرحله|حاله/],
   ['year', /year|season|edition|السنه|سنه|موسم|نسخه|العام/],
@@ -444,11 +446,13 @@ function clean(o, pid, choice = {}, alias = {}, line = 0) {
   const picks = {}; for (const d of DETAILS[pid] || []) { if (['gov', 'orgType'].includes(d.key)) continue; const w = o[d.key]; const r = S(w) ? readD(pid, d, w) : { v: '' }; picks[d.key] = r; x[d.key] = r.v || (S(w) && !blank(w) && r.odd ? '' : '') || ch(d.key) || NR; if (r.odd && !ch(d.key)) x.ask.push({ f: d.key, why: `${d.label} not recognized`, was: noIds(w), soft: true }); if (r.v) put(d.key, w, r.v); if (r.detail) x.detail = r.detail; if (r.season) x.season = r.season; }
   const stem = pid === 'AI' && x.track === 'STEM schools'; const gp = pid === 'AI' && /^Graduation/.test(x.track || ''); const g = org(o.org, { stem, uni: gp, school: pid === 'FN', alias: alias.org }); if (!g.v && !isAE && orgMail(x.email)) { g.v = orgMail(x.email); g.type = orgType(g.v); } x.org = g.v; if (g.v) put('org', noIds(o.org), g.v); x.orgType = orgTypeOf(o.orgType) || (g.type && g.type !== NR ? g.type : '') || (pid === 'FN' || stem ? 'School' : pid === 'AI' && x.track === 'Startups' ? 'Startup' : '') || (gp ? 'University' : '') || ch('orgType') || NR;
   if (x.gov === NR && !isAE && /University$| STEM School$/.test(x.org)) { /* the place of the school is not the student's governorate: left as is */ }
-  x.team = teamName(o.team, alias.team); x.project = noIds(o.project); x.faculty = tidyOrg(o.faculty || ''); x.code = noIds(o.code); if (blank(x.project)) x.project = '';
+  x.team = teamName(o.team, alias.team); if (x.team && !o.code && FIELD_WORD.test(key(x.team))) { x.fix.push({ f: 'team', was: x.team, now: '' }); x.team = ''; } // the field of the project, written where the team name goes
+  x.project = noIds(o.project); x.faculty = tidyOrg(o.faculty || ''); x.code = noIds(o.code); if (blank(x.project)) x.project = '';
   const gd = gender(o.gender, x.name || x.nameAr); const gd2 = gd.v === NR && x.nameAr ? gender('', x.nameAr) : gd; x.gender = gd2.v; x.genderFrom = gd2.from || '';
   x.sup = person(o.sup); x.supPhone = phone(o.supPhone, x.country).v || ''; x.supEmail = email(o.supEmail).v || '';
   return x;
 }
+const FIELD_WORD = /^(health ?care|automotive|education|energy|energy and health ?care|environment|security|agriculture|smart (agriculture|manufacturing|transportation)|صحه|الصحه|الرعايه الصحيه|زراعه|الزراعه|تعليم|التعليم|طاقه|الطاقه|صناعه|الصناعه|نقل|النقل)$/;
 function teamName(v, al) { const t = noIds(v).replace(/^["'“”.\-\s]+|["'“”\-\s]+$/g, '').replace(/\s+/g, ' '); if (blank(t)) return ''; return (al && al[tight(t)]) || t; }
 const teamKey = (t) => tight(t).replace(/^(team|فريق)|(team|فريق)$/g, '') || tight(t);
 
