@@ -37,7 +37,7 @@ async function legRefresh(strict) {
   } catch (e) { if (/LEGACY_NOT_READY|Unknown action/.test(e.message)) { S.lg.ready = false; return true; } if (/Access denied/.test(e.message)) { S.lg.me = { ...S.lg.me, L: false }; return true; } if (strict) throw e; return false; }
 }
 const pctOf = (u) => (u.n ? `${Math.floor((u.ok / u.n) * 1000) / 10}%` : '0%');
-async function legLoad(c) { const r = await W.legacy({ action: 'legacyLoad', p: c }); S.lg.rows[c] = r.rows; S.lg.stamp[c] = r.stamp || 0; LGM.delete('lg-' + c); IDX = null; S.lg.ver++; const st = S.lg.stats[c]; if (S.lg.owner && (!st || st.stamp !== (r.stamp || 0)) && r.rows.length > 1) { const s = { ...legCount(c), stamp: r.stamp || 0 }; S.lg.stats[c] = s; W.legacy({ action: 'legacyStats', p: c, stats: s }).catch(() => {}); } }
+async function legLoad(c) { const r = await W.legacy({ action: 'legacyLoad', p: c }); S.lg.rows[c] = r.rows; S.lg.stamp[c] = r.stamp || 0; LGM.delete('lg-' + c); IDX = null; S.lg.ver++; const st = S.lg.stats[c]; if (r.rows.length > 1) { const s = { ...legCount(c), stamp: r.stamp || 0 }; const same = st && Object.keys(s).every((k) => st[k] === s[k]); S.lg.stats[c] = s; if (S.lg.owner && !same) W.legacy({ action: 'legacyStats', p: c, stats: s }).catch(() => {}); } }
 const legLoaded = (p) => !!S.lg.rows[p.lg];
 const LGB = {};
 async function legEnsure(p) { const c = typeof p === 'string' ? p : p.lg; if (S.lg.rows[c]) return; if (!LGB[c]) LGB[c] = legLoad(c).finally(() => { delete LGB[c]; }); return LGB[c]; }
