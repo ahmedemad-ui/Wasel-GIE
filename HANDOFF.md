@@ -7,6 +7,7 @@
 Change **only** what Ahmed asked for. Never remove, alter, restyle or "tidy" anything else (code, text, sheet data, versions, settings) while applying a change. When he says «قولي قبل ما تنفذ», explain the plan and change nothing until he says go. Talk to him in Egyptian Arabic; button and tab names stay in English as on screen.
 
 ## 1. Live state right now
+- **Released: `0.1.50`** (Windows + Mac), Dec 30, 2026. Four ready Legacy emails, clean Excel download, clearer dashboard with program logos, Legacy opens from an encrypted copy on the device, Import fixes. The bridge did not change.
 - **Released: `0.1.49`** (Windows + Mac), Dec 30, 2026. Legacy dashboard: every number opens its people, teams or places; calmer success stories with checked sources; Egypt and the UAE apart; FinTech under the UAE; people with no email and no phone are out of the data.
 - **Released:** `0.1.35` (Windows + Mac), Dec 12 ~00:35 UTC, from commit `693db34` on `main` (design pass: fonts ship with the app, toolbar/toggle fixes, "0" not "+0", Olomngy's own sign-in, reply preview fixes, 3olomngy portfolio v6). Installers are published to GitHub Releases of `ahmedemad-ui/Wasel-GIE-downloads` and `ahmedemad-ui/Wasel-GIE` (tag `v<version>`).
 - **Nothing local-only is waiting:** `main` on GitHub = the released code. No unapproved app change is pending in git.
