@@ -75,3 +75,6 @@ Change **only** what Ahmed asked for. Never remove, alter, restyle or "tidy" any
 - People whose university or school name was never written show "University / School (name not provided)" or "Name not provided" (`QL`, `orgL` in legacy.js). On screen and in Excel only: the sheet keeps "Not recorded", it is never counted as an institution and never goes in an email.
 - Dashboard: the girls sentence appears only when at least 90% of the people are recorded as a boy or a girl.
 - No bridge change (Version 8). Rollback: v0.1.46.
+
+## Dec 30, 2026 — 0.1.48
+- Same as 0.1.47 (its Windows file went out before the Mac one was built; do not use it) plus: the program cards in Legacy refresh their numbers when the Legacy sheet was changed by hand.
