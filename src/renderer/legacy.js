@@ -199,7 +199,8 @@ document.addEventListener('click', async (e) => {
   if (a === 'page') { L.page = v; L.open = ''; S.view = 'legacy'; return render(); }
   if (a === 'prog') { legPeopleReset(); L.p = v; L.page = 'people'; S.country = lgp(v).c; S.view = 'legacy'; return render(); }
   if (a === 'retry') { L.err = ''; return render(); }
-  if (a === 'dash') { L.dash = v; return render(); }
+  if (a === 'dash') { L.dash = v; L.winP = ''; return render(); }
+  if (a === 'winp') { L.winP = v; return render(); }
   if (a === 'dclear') { L.df = {}; return render(); }
   if (a === 'drill') { const c = d.p || L.dash; if (!lgp(c)) return; const df = { ...L.df }; legPeopleReset(); L.p = c; L.f = { ...df, [d.k]: d.k === 'result' && v !== 'Winner' ? '+' + v : v }; L.page = 'people'; S.country = lgp(c).c; return render(); }
   if (a === 'clear') { const s = new Set(L.sel); legPeopleReset(); L.sel = s; return render(); }
