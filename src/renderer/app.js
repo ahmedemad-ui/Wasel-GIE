@@ -347,7 +347,7 @@ const roleDot = (x) => x.sponsor ? `<span class="rdot" style="background:${ROLE_
 // 0.1.46: a section chosen on the start screen shows only its own people, on every page inside it ('' = the old view, for the 3olomngy sign-in).
 const secOn = () => (!isOloUser() && ['sponsor', 'participant', 'judge'].includes(S.group) ? S.group : '');
 const inSec = (list) => (secOn() ? list.filter((x) => sideOf(x) === S.group) : list);
-const SEC_ONE = { sponsor: ['Sponsors', 'sponsors'], participant: ['Participants', 'participants'], judge: ['Judges', 'judges'] };
+const SEC_ONE = { sponsor: ['Partners', 'partners'], participant: ['Participants', 'participants'], judge: ['Judges', 'judges'] };
 const secName = () => (GROUPS.find((g) => g[2] === S.group) || ['', ''])[1];
 const dmCount = (list) => uniqCount(list.filter((x) => x.sponsor && roleClass(x) === 'top'));
 // "180 Total · 42 Decision-makers"
@@ -406,7 +406,7 @@ const SECTORS = [
   ['tech', 'Telecom & technology', /telecom|vodafone|orange|etisalat|\be&|\bdu\b|huawei|microsoft|google|cisco|\bibm\b|oracle|siemens|schneider|technolog|software|digital|cloud|systems|\bwe\b|اتصالات|تكنولوجيا/i],
   ['csr', 'Companies with CSR programs', /./],
 ];
-const TPL_NAME = { legacy: 'Legacy (took part before)', judge: 'Judges', fuj: 'Follow-up (judges)', repj: 'Second follow-up (judges)', thxj: 'Thank-you (judges)', bank: 'Banks & fintech', energy: 'Energy, marine & ports', tech: 'Telecom & technology', csr: 'Companies with CSR programs', part: 'Participants (schools & universities)', partprev: 'Participants who took part last year', fu: 'Follow-up (sponsors)', fup: 'Follow-up (participants)', fu2: 'Second follow-up (sponsors)', rep: 'Second follow-up (participants)', re: 'Thank-you (sponsors)', thxp: 'Thank-you (participants)' };
+const TPL_NAME = { legacy: 'Legacy (took part before)', judge: 'Judges', fuj: 'Follow-up (judges)', repj: 'Second follow-up (judges)', thxj: 'Thank-you (judges)', bank: 'Banks & fintech', energy: 'Energy, marine & ports', tech: 'Telecom & technology', csr: 'Companies with CSR programs', part: 'Participants (schools & universities)', partprev: 'Participants who took part last year', fu: 'Follow-up (partners)', fup: 'Follow-up (participants)', fu2: 'Second follow-up (partners)', rep: 'Second follow-up (participants)', re: 'Thank-you (partners)', thxp: 'Thank-you (participants)' };
 function sectorOf(x) { if (!x.sponsor) return 'part'; const t = `${x.org} ${x.email.split('@')[1] || ''}`; return SECTORS.find(([, , re]) => re.test(t))[0]; }
 
 // ---- Replies: read them from Gmail, keep a short summary, tag how interested they sound ----
@@ -702,6 +702,7 @@ async function sync(silent) {
 
 // ---------- layout pieces ----------
 function topbar(active, crumb) {
+  if (S.view === 'legacy' && S.lg.page === 'dash') active = 'dashboard';
   const c = S.country;
   const nav = (isOloUser() ? [['dashboard', 'Dashboard'], ['projects', 'Projects']] : [['start', 'Home'], ['projects', 'Projects'], ...(sees('L') ? [['legacy', 'Legacy']] : []), ['dashboard', 'Dashboard']]).map(([v, l]) => `<button class="navlink ${active === v ? 'on' : ''}" data-go="${v}">${l}</button>`).join('');
   const sw = ['EG', 'AE'].map((k) => `<button data-country="${k}" class="mono" style="height:28px;padding:0 10px;border-radius:7px;border:none;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;${c === k ? 'background:#fff;color:#1E2426;box-shadow:0 1px 2px rgba(0,0,0,.08)' : 'background:none;color:#6B7477'}">${flag(k, 16, 11)}${k}</button>`).join('');
@@ -747,7 +748,7 @@ function vLogin() {
 <div style="position:relative;display:flex;align-items:center;gap:12px">${logoMark(44)}${wordmark(26, '#fff', true)}<span class="mono" style="margin-left:6px;font-size:11px;color:#7E898C;border:1px solid #2C3639;border-radius:6px;padding:3px 8px">by GIE</span></div>
 <div style="position:relative;display:flex;flex-direction:column;gap:22px;margin-top:56px">
 <div style="position:relative;height:120px">${caps}</div>
-<div style="display:flex;gap:38px"><div><div class="mono" style="font-size:26px;font-weight:600;color:#E0A940">${PROJECTS.length}</div><div class="label" style="color:#7E898C">Projects</div></div><div><div class="mono" style="font-size:26px;font-weight:600;color:#8FB3EA">100%</div><div class="label" style="color:#7E898C">Verified sponsors</div></div><div><div class="mono" style="font-size:26px;font-weight:600">Weekly</div><div class="label" style="color:#7E898C">Fresh data</div></div></div></div>
+<div style="display:flex;gap:38px"><div><div class="mono" style="font-size:26px;font-weight:600;color:#E0A940">${PROJECTS.length}</div><div class="label" style="color:#7E898C">Projects</div></div><div><div class="mono" style="font-size:26px;font-weight:600;color:#8FB3EA">100%</div><div class="label" style="color:#7E898C">Verified partners</div></div><div><div class="mono" style="font-size:26px;font-weight:600">Weekly</div><div class="label" style="color:#7E898C">Fresh data</div></div></div></div>
 <div style="position:relative;flex:1;min-height:180px;display:flex;align-items:center;justify-content:center;margin:18px 0 10px"><div style="width:100%;max-width:540px;height:100%;max-height:340px">${projectNetwork()}</div></div>
 <div style="position:relative;display:flex;align-items:center;gap:16px">
 <span style="width:46px;height:2px;background:linear-gradient(90deg,#E0A940,transparent)"></span>
@@ -789,9 +790,9 @@ function vCountry() {
   };
   return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${topbar('', '')}
 <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding:24px">
-<div style="text-align:center"><div class="label">${grp ? esc(grp[1]) + ' · ' : ''}Choose a region</div><h1 class="sg" style="margin:12px 0 8px;font-size:42px;letter-spacing:-1.2px">Where are we working today?</h1><p style="margin:0;font-size:16px;color:#4B5457">${((n, k) => (k > 1 ? `${n} projects across ${k === 2 ? 'two' : k} countries. Switch any time from the top bar.` : `${n === 1 ? 'Your project is' : `All ${n} projects are`} in one country.`))(PROJECTS.length, new Set(PROJECTS.map((p) => p.c)).size)}</p></div>
+<div style="text-align:center"><div class="label">${grp ? esc(grp[1]) + ' · ' : ''}Choose a region</div><h1 class="sg" style="margin:12px 0 8px;font-size:42px;letter-spacing:-1.2px">Where are we working today?</h1><p style="margin:0;font-size:16px;color:#4B5457">${grp && GROUP_D[grp[0]] ? GROUP_D[grp[0]] : ((n, k) => (k > 1 ? `${n} projects across ${k === 2 ? 'two' : k} countries. Switch any time from the top bar.` : `${n === 1 ? 'Your project is' : `All ${n} projects are`} in one country.`))(PROJECTS.length, new Set(PROJECTS.map((p) => p.c)).size)}</p></div>
 <div style="display:flex;gap:28px;flex-wrap:wrap;justify-content:center">${card('EG')}${card('AE')}</div>
-<a data-go="dashboard" style="font-size:14px;font-weight:500">Or open the all-projects dashboard →</a>
+<a data-go="dashboard" style="font-size:14px;font-weight:500">Or open the ${grp ? esc(grp[1].toLowerCase()) : 'all-projects'} dashboard →</a>
 <div class="mono" style="font-size:11px;letter-spacing:2px;color:#9AA3A6">DEVELOPED BY <span style="color:#1E2426">AHMED EMAD</span></div></div></div>`;
 }
 
@@ -803,9 +804,9 @@ function vProjects() {
 <div style="display:flex;justify-content:space-between;align-items:flex-start">${logo(p, 60)}
 <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px"><span style="display:flex;align-items:center;gap:6px">${nw ? `<span class="new">+${nw} NEW</span>` : ''}${flag(c, 22, 15)}</span><span class="ptile" style="width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center">${icon(p.id, 18, PCOLOR[p.id])}</span></div></div>
 <div><div class="sg" style="font-size:20px;font-weight:700">${esc(p.name)}</div><p style="margin:6px 0 0;font-size:13.5px;line-height:1.55;color:#4B5457;min-height:42px">${esc(p.hint)}</p></div>
-${S.tabs && (!sec || sec === 'sponsor') ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span class="label" style="font-size:10px">Sponsor leads</span>${logoStrip(list, 6, 26)}</div>` : ''}
+${S.tabs && (!sec || sec === 'sponsor') ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span class="label" style="font-size:10px">Partner leads</span>${logoStrip(list, 6, 26)}</div>` : ''}
 <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 14px;border-top:1px dashed #E3E6E7;padding-top:12px"><span style="font-size:12.5px;color:#4B5457;white-space:nowrap">${!S.tabs ? '—' : sec && sec !== 'sponsor' ? `<b class="mono" style="color:#1E2426">${fmtNum(uniqCount(list))}</b> ${SEC_ONE[sec][1]}` : totalsLine(list)}</span>
-<span style="font-size:12px;color:#4B5457;white-space:nowrap">${sec ? `<span class="mono" style="font-weight:600;color:#1E2426">${fmtNum(new Set(list.map((x) => x.org.toLowerCase().trim())).size)}</span> organizations</span></div></div>` : `<span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => x.sponsor).length}</span> sponsors · <span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => sideOf(x) === 'participant').length}</span> participants${p.judges ? ` · <span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => x.judge).length}</span> judges` : ''}</span></div></div>`}`;
+<span style="font-size:12px;color:#4B5457;white-space:nowrap">${sec ? `<span class="mono" style="font-weight:600;color:#1E2426">${fmtNum(new Set(list.map((x) => x.org.toLowerCase().trim())).size)}</span> organizations</span></div></div>` : `<span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => x.sponsor).length}</span> partners · <span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => sideOf(x) === 'participant').length}</span> participants${p.judges ? ` · <span class="mono" style="font-weight:600;color:#1E2426">${list.filter((x) => x.judge).length}</span> judges` : ''}</span></div></div>`}`;
   }).join('');
   return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${topbar('projects')}
 <div class="hero-grid" style="position:relative;height:220px;flex-shrink:0;background-color:${r.bg};overflow:hidden;color:#fff"><div class="scan"></div>
@@ -842,7 +843,7 @@ function vProject() {
 <div style="display:flex;gap:18px;flex:1;min-height:0">
 <section class="card" style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden">
 <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid #EEF0F0;gap:10px">
-${sec ? `<b class="sg" style="font-size:15px;white-space:nowrap">${SEC_ONE[sec][0]} · ${fmtNum(uniqCount(sideList))}</b>` : `<div class="seg">${sees('S') ? `<button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors · ${uniqCount(list.filter((x) => x.sponsor))}</button>` : ''}${sees('P') ? `<button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants · ${list.filter((x) => sideOf(x) === 'participant').length}</button>` : ''}${p.judges && sees('J') ? `<button class="${S.side === 'judge' ? 'on' : ''}" data-side="judge">Judges · ${list.filter((x) => x.judge).length}</button>` : ''}</div>`}
+${sec ? `<b class="sg" style="font-size:15px;white-space:nowrap">${SEC_ONE[sec][0]} · ${fmtNum(uniqCount(sideList))}</b>` : `<div class="seg">${sees('S') ? `<button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Partners · ${uniqCount(list.filter((x) => x.sponsor))}</button>` : ''}${sees('P') ? `<button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants · ${list.filter((x) => sideOf(x) === 'participant').length}</button>` : ''}${p.judges && sees('J') ? `<button class="${S.side === 'judge' ? 'on' : ''}" data-side="judge">Judges · ${list.filter((x) => x.judge).length}</button>` : ''}</div>`}
 <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;min-width:0">${sideList.some((x) => x.prevTag) || S.lastF ? `<select id="lastf" class="input" style="height:34px;width:auto;font-size:12.5px" title="How they answered before this project was reset to Not sent"><option value="">Last edition: everyone</option>${[['any', 'Any reply'], ['Interested', 'Interested'], ['Maybe', 'Maybe'], ['Not now', 'Not now'], ['Not interested', 'Not interested']].map(([v, t]) => `<option value="${v}" ${S.lastF === v ? 'selected' : ''}>Last edition: ${t}</option>`).join('')}</select>` : ''}${S.side === 'sponsor' ? `<span style="font-size:12px;color:#4B5457;white-space:nowrap">${totalsLine(sideList)}</span>` : ''}${S.pf ? `<button class="fpill" data-action="clearpf" title="Show everyone">${esc(PF[S.pf][0])} ×</button>` : ''}${S.side === 'sponsor' && (hidden > 0 || S.showAll) && !S.pf ? `<button class="btn btn-s" style="height:34px;font-size:12.5px;${S.showAll ? 'background:#EEF0F0' : ''}" data-action="showall" title="People whose role is not right for sponsorship are hidden, not deleted">${S.showAll ? 'Hide wrong roles' : `Show all · ${hidden} hidden`}</button>` : ''}<button class="btn btn-p" style="height:34px;font-size:13px;white-space:nowrap" data-action="selnext" title="Picks the next people in this list (top to bottom) that nobody has emailed yet, up to ${BATCH}">Select next ${BATCH}</button><button class="btn btn-s" style="height:34px;font-size:13px;${S.onlyNew ? 'background:#FBF3E2;border-color:#E0A940' : ''}" data-action="onlynew">New only</button>
 <input id="q" class="input" style="height:34px;width:250px" placeholder="Search name, company, email" value="${esc(S.q)}"></div></div>
 <div class="label trow ${showPh ? 'hasph' : ''}" style="display:grid;grid-template-columns:${GRID};gap:12px;padding:10px 18px;border-bottom:1px solid #EEF0F0;font-size:10.5px"><input type="checkbox" data-action="selall" title="Select up to ${BATCH}" ${S.sel.size && (rows.every((x) => S.sel.has(x.email)) || S.sel.size >= batchCap()) ? 'checked' : ''}><span>Name</span><button class="fithead" data-action="byfit" title="Fit score: how well they match this project. Click to sort.">Fit ${S.byFit ? '↓' : '⇅'}</button><span class="c-org">Organization</span><span>Email</span>${showPh ? '<span>Phone</span>' : ''}<span>Outreach</span></div>
@@ -873,12 +874,12 @@ ${S.sel.size ? `<div class="selbar"><span class="mono" style="font-weight:600">$
 <div style="flex:1;min-width:0;position:relative"><div class="mono" style="display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:1.5px;color:rgba(255,255,255,.7)">${flag(p.c, 18, 12)} ${REGION[p.c].name.toUpperCase()} <span class="pchip">${ic('layers', 12, 'currentColor')} ${sec ? SEC_ONE[sec][0].toUpperCase() : 'PROJECT'}</span></div><h1 class="sg" style="margin:8px 0 4px;font-size:30px;letter-spacing:-.7px;color:#fff">${esc(p.name)}</h1><p style="margin:0;font-size:13.5px;color:rgba(255,255,255,.72);max-width:560px">${esc(p.hint)}</p></div>
 <div class="pstats">
 <button data-pf="" title="Everyone in this project"><div class="mono">${sec ? fmtNum(uniqCount(sideList)) : list.length}</div><div>${sec ? SEC_ONE[sec][0] : 'Contacts'}</div></button>
-${sec && sec !== 'sponsor' ? '' : `<button data-pf="dm" title="Sponsors in decision-making roles"><div class="mono" style="color:#B8F0CF">${dmCount(list)}</div><div>Decision-makers</div></button>`}
+${sec && sec !== 'sponsor' ? '' : `<button data-pf="dm" title="People in decision-making roles"><div class="mono" style="color:#B8F0CF">${dmCount(list)}</div><div>Decision-makers</div></button>`}
 <button data-pf="new" title="Added in the last ${NEW_DAYS} days"><div class="mono" style="color:#F3D58A">${((n) => (n ? '+' + n : '0'))(list.filter((x) => x.isNew).length)}</div><div>New</div></button>
 <button data-pf="replied" title="Replied (in this or another project)"><div class="mono" style="color:#9FE3C2">${replied}</div><div>Replied</div></button>
 <button data-pf="due" title="No reply after ${FOLLOW_UP_DAYS} days"><div class="mono" style="color:#FFC58A">${due}</div><div>Follow-up</div></button></div>
 <div style="display:flex;flex-direction:column;gap:8px;position:relative"><button class="btn pbtn" data-action="compose" ${S.sel.size ? '' : 'disabled'}>${ic('send', 15, 'currentColor')}Email ${S.sel.size || ''} selected</button><button class="btn pbtn2" data-action="replies">${SYNC}Check replies</button>${WA_TPL[p.id] ? `<button class="btn pbtn2" data-action="waopen" title="This project's WhatsApp number">${ic('send', 14, waReady(p.id) ? '#25D366' : 'currentColor')}${waReady(p.id) ? 'WhatsApp linked' : 'Link WhatsApp'}</button>` : ''}</div></div>
-<div class="tabs"><button class="${S.ptab === 'contacts' ? 'on' : ''}" data-ptab="contacts">${ic('users', 14)} Contacts</button><button class="${S.ptab === 'pipeline' ? 'on' : ''}" data-ptab="pipeline">${ic('pipe', 14)} ${sec && sec !== 'sponsor' ? 'Pipeline' : 'Sponsor pipeline'}</button><button class="${S.ptab === 'results' ? 'on' : ''}" data-ptab="results">${ic('star', 14)} Results</button><button class="${S.ptab === 'review' ? 'on' : ''}" data-ptab="review">${ic('flag', 14)} Needs review${list.filter((x) => x.bounced).length ? ` <span class="mono" style="font-size:11px;background:#FBE3DF;color:#8A2A1F;padding:1px 6px;border-radius:4px">${list.filter((x) => x.bounced).length}</span>` : ''}</button>
+<div class="tabs"><button class="${S.ptab === 'contacts' ? 'on' : ''}" data-ptab="contacts">${ic('users', 14)} Contacts</button><button class="${S.ptab === 'pipeline' ? 'on' : ''}" data-ptab="pipeline">${ic('pipe', 14)} ${sec && sec !== 'sponsor' ? 'Pipeline' : 'Partner pipeline'}</button><button class="${S.ptab === 'results' ? 'on' : ''}" data-ptab="results">${ic('star', 14)} Results</button><button class="${S.ptab === 'review' ? 'on' : ''}" data-ptab="review">${ic('flag', 14)} Needs review${list.filter((x) => x.bounced).length ? ` <span class="mono" style="font-size:11px;background:#FBE3DF;color:#8A2A1F;padding:1px 6px;border-radius:4px">${list.filter((x) => x.bounced).length}</span>` : ''}</button>
 <span style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:#4B5457;padding-right:4px">${CHECK}<span><b>${list.filter((x) => !x.bounced).length}</b> verified · newest check <b>${(() => { const ds = list.map((x) => x.date).filter(Boolean); return ds.length ? fmtDate(new Date(Math.max(...ds))) : '—'; })()}</b></span></span></div>
 ${body}</main></div>`;
 }
@@ -968,7 +969,7 @@ function vResults(p, list) {
     return `<div class="row lrow" data-goto="${p.id}|${esc(x.email)}" style="grid-template-columns:1.4fr 1fr 130px 110px"><div style="display:flex;gap:10px;align-items:center;min-width:0">${orgLogo(x.email, x.org, 30)}<div style="min-width:0"><div style="font-weight:600;font-size:13.5px">${esc(x.name || x.org)}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.org)}${x.role ? ' · ' + esc(x.role) : ''}</div></div></div><div style="display:flex;gap:5px;flex-wrap:wrap">${ch}</div><div style="font-size:12.5px;color:#4B5457">${t ? fmtDate(t.date) : ''}</div><div style="text-align:right">${st}</div></div>`;
   }).join('');
   return `<section class="card" style="flex:1;min-width:0;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:16px">
-<div style="display:flex;gap:10px;align-items:center;justify-content:space-between">${secOn() ? `<b class="sg" style="font-size:16px">${SEC_ONE[S.group][0]}: who answered?</b>` : `<div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Sponsors</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants</button>${p.judges ? `<button class="${S.side === 'judge' ? 'on' : ''}" data-side="judge">Judges</button>` : ''}</div>`}<button class="btn btn-s" style="height:34px;font-size:12.5px" data-action="exportres">Export CSV</button></div>
+<div style="display:flex;gap:10px;align-items:center;justify-content:space-between">${secOn() ? `<b class="sg" style="font-size:16px">${SEC_ONE[S.group][0]}: who answered?</b>` : `<div class="seg"><button class="${S.side === 'sponsor' ? 'on' : ''}" data-side="sponsor">Partners</button><button class="${S.side === 'participant' ? 'on' : ''}" data-side="participant">Participants</button>${p.judges ? `<button class="${S.side === 'judge' ? 'on' : ''}" data-side="judge">Judges</button>` : ''}</div>`}<button class="btn btn-s" style="height:34px;font-size:12.5px" data-action="exportres">Export CSV</button></div>
 <div style="display:flex;gap:12px;flex-wrap:wrap">${card('Contacted', fmtNum(A.length), `${fmtNum(A.filter((o) => history(o.x).length).length)} by email · ${fmtNum(A.filter((o) => waSent(o.x)).length)} by WhatsApp`)}${card('Replied', fmtNum(n('replied')), `${rate}% of delivered`, '#1F7A8C')}${card('No reply yet', fmtNum(n('none')), `${fmtNum(fups)} follow-ups sent`, '#A86A00')}${card('Failed', fmtNum(n('failed')), 'Bounced emails', '#8A2A1F')}</div>
 <div style="display:flex;gap:14px;font-size:12.5px;color:#4B5457"><span><b class="mono" style="color:#1F6B3A">${tag('Interested')}</b> Interested</span><span><b class="mono" style="color:#7A4B00">${tag('Maybe')}</b> Maybe</span><span><b class="mono" style="color:#8A2A1F">${tag('Not now')}</b> Not now</span></div>
 <div class="wfilt">${filt}</div>
@@ -1009,44 +1010,47 @@ function ring(pct, size = 120, color = '#2FA36B') {
   const r = size / 2 - 9, c = 2 * Math.PI * r, off = c * (1 - pct / 100);
   return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#EEF0F0" stroke-width="10"/><circle class="ringarc" cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 ${size / 2} ${size / 2})" style="--c:${c};--o:${off}"/></svg>`;
 }
+// 0.1.47: the same page for every section. Inside a section it counts only that section's people.
+const DUE_L = () => ({ sponsor: 'Partner follow-ups due', participant: 'Participant follow-ups due', judge: 'Judge follow-ups due' })[secOn() || 'sponsor'];
+const dueIn = (l) => l.filter((x) => (secOn() ? sideOf(x) === S.group : x.sponsor) && followUpDue(x));
 function vDashboard() {
-  const list = all();
+  const sec = secOn(), one1 = SEC_ONE[sec] || ['Contacts', 'contacts'], dm = !sec || sec === 'sponsor'; const orgN = (l) => new Set(l.map((x) => (x.org || '').toLowerCase().trim()).filter(Boolean)).size; const list = inSec(all());
   const good = list.filter((x) => !x.bounced);
   const uniq = (arr) => new Set(arr.map((x) => x.email.toLowerCase())).size;
   const fresh = uniq(good.filter((x) => x.date && daysAgo(x.date) <= 30));
   const healthPct = good.length ? Math.round((fresh / uniq(good)) * 100) : 0;
   const sent = uniqCount(list.filter((x) => history(x).length || x.status !== 'لسه متبعتلوش'));
   const replied = uniqCount(good.filter((x) => replyAnywhere(x)));
-  const due = uniqCount(good.filter((x) => x.sponsor && followUpDue(x)));
+  const due = uniqCount(dueIn(good));
   const newCount = uniq(list.filter((x) => x.isNew));
   const bounced = list.length - good.length;
   const viaCount = {}; good.forEach((x) => { const k = x.via || 'Other'; viaCount[k] = (viaCount[k] || 0) + 1; });
   const name = firstName(S.user?.name) || '';
   const hour = new Date().getHours();
   const tile = (k, label, val, sub, color, action) => `<div class="card dtile brk ${action ? 'click' : ''}" ${action || ''} style="--tc:${color}"><span class="dic">${ic(k, 18, color)}</span><div><div class="mono dnum">${val}</div><div class="dlab">${label}</div><div class="dsub">${sub}</div></div></div>`;
-  const projTiles = PROJECTS.map((p) => {
-    const l = contactsOf(p).filter((x) => !x.bounced); const sp = l.filter((x) => x.sponsor).length; const contacted = l.filter((x) => x.status !== 'لسه متبعتلوش').length; const nw = l.filter((x) => x.isNew).length;
+  const projTiles = PROJECTS.filter((p) => sec !== 'judge' || p.judges).map((p) => {
+    const l = inSec(contactsOf(p)).filter((x) => !x.bounced); const sp = l.filter((x) => x.sponsor).length; const contacted = l.filter((x) => x.status !== 'لسه متبعتلوش').length; const nw = l.filter((x) => x.isNew).length;
     const pct = l.length ? Math.round((contacted / l.length) * 100) : 0;
     return `<div class="card lift dproj" data-project="${p.id}" style="--pc:${PCOLOR[p.id]};--pct:${tint(PCOLOR[p.id], 0.09)}">
-<div style="display:flex;align-items:center;gap:10px">${logo(p, 38)}<div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</div><div style="font-size:11.5px;color:#6B7477;display:flex;align-items:center;gap:6px;white-space:nowrap">${flag(p.c, 14, 10)}<span class="mono">${l.length}</span> Total · <span class="mono" style="color:#1F6B3A">${dmCount(l)}</span> DM</div></div>${nw ? `<span class="new">+${nw}</span>` : ''}</div>
+<div style="display:flex;align-items:center;gap:10px">${logo(p, 38)}<div style="min-width:0;flex:1"><div style="font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(p.name)}</div><div style="font-size:11.5px;color:#6B7477;display:flex;align-items:center;gap:6px;white-space:nowrap">${flag(p.c, 14, 10)}<span class="mono">${l.length}</span> ${sec ? 'people' : 'Total'} · <span class="mono" style="color:#1F6B3A">${dm ? dmCount(l) : orgN(l)}</span> ${dm ? 'DM' : 'orgs'}</div></div>${nw ? `<span class="new">+${nw}</span>` : ''}</div>
 <div style="display:flex;align-items:center;gap:8px;margin-top:12px"><div class="dbar"><div style="width:${Math.max(pct, 1)}%"></div></div><span class="mono" style="font-size:11px;color:#6B7477;width:34px;text-align:right">${pct}%</span></div>
-<div style="font-size:11px;color:#6B7477;margin-top:4px;display:flex;justify-content:space-between"><span>contacted</span><span><span class="mono">${sp}</span> sponsors</span></div></div>`;
+<div style="font-size:11px;color:#6B7477;margin-top:4px;display:flex;justify-content:space-between"><span>contacted</span><span>${sec ? `<span class="mono">${contacted}</span> of ${l.length}` : `<span class="mono">${sp}</span> partners`}</span></div></div>`;
   }).join('');
-  const seenR = new Set(); const recent = list.filter((x) => x.isNew && x.sponsor && !seenR.has(x.email) && seenR.add(x.email)).sort((a2, b2) => b2.date - a2.date).slice(0, 6);
+  const seenR = new Set(); const recent = list.filter((x) => x.isNew && (sec || x.sponsor) && !seenR.has(x.email) && seenR.add(x.email)).sort((a2, b2) => b2.date - a2.date).slice(0, 6);
   const srcRows = Object.entries(viaCount).sort((a2, b2) => b2[1] - a2[1]).slice(0, 4).map(([k, n]) => `<div style="display:flex;align-items:center;gap:10px;font-size:12.5px"><span style="width:70px">${esc(k)}</span><div class="dbar" style="--pc:#1F7A8C;height:6px"><div style="width:${(n / Math.max(1, good.length)) * 100}%"></div></div><span class="mono" style="width:40px;text-align:right">${fmtNum(n)}</span></div>`).join('');
-  return `<div class="dash grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${topbar('dashboard')}
+  return `<div class="dash grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:auto">${topbar('dashboard', sec ? secName() : '')}
 <main style="flex:1;padding:26px 32px 40px;display:flex;flex-direction:column;gap:22px;max-width:1500px;width:100%;margin:0 auto;box-sizing:border-box">
 <div class="dhero">
 <div style="position:absolute;left:38%;right:300px;top:-20px;bottom:-20px;opacity:.4;pointer-events:none;z-index:0">${fleetScene(PROJECTS.map((p) => p.id), '#E0A940', 520, 200, 2)}</div>
-<div style="position:relative;z-index:1"><div class="mono" style="font-size:11px;letter-spacing:1.5px;color:#9AA3A6">${new Date().toDateString().toUpperCase()}</div>
+<div style="position:relative;z-index:1"><div class="mono" style="font-size:11px;letter-spacing:1.5px;color:#9AA3A6">${new Date().toDateString().toUpperCase()}${sec ? ` · ${secName().toUpperCase()}` : ''}</div>
 <h1 class="sg" style="margin:8px 0 6px;font-size:32px;letter-spacing:-.8px;color:#fff">Good ${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}${name ? ', ' + esc(name) : ''}</h1>
-<div style="font-size:14px;color:#B7C0C2">${due ? `<b style="color:#E0A940">${due} sponsor follow-up${due > 1 ? 's' : ''}</b> waiting · ` : ''}<b style="color:#fff">${newCount}</b> new verified contacts in the last 30 days · ${replied} repl${replied === 1 ? 'y' : 'ies'}</div></div>
+<div style="font-size:14px;color:#B7C0C2">${due ? `<b style="color:#E0A940">${due} ${sec === 'participant' ? 'participant' : sec === 'judge' ? 'judge' : 'partner'} follow-up${due > 1 ? 's' : ''}</b> waiting · ` : ''}<b style="color:#fff">${newCount}</b> new verified contacts in the last 30 days · ${replied} repl${replied === 1 ? 'y' : 'ies'}</div></div>
 <div style="position:relative;z-index:1;display:flex;gap:10px"><span class="mono dchip">SENT TODAY ${S.settings.sentToday || 0}/${S.settings.dailyLimit || 40}</span><button class="btn" style="background:#fff;color:#1E2426;border:none" data-action="sync"><span class="${S.loading ? 'spin' : ''}" style="display:flex">${SYNC}</span>Sync</button></div>
 </div>
 <div class="dgrid4">
-${tile('users', 'Verified contacts', fmtNum(uniq(good)), `Total · <b style="color:#1F6B3A">${fmtNum(dmCount(good))}</b> Decision-makers`, '#2E58A6', 'data-list="all"')}
-${tile('star', 'New, last 30 days', newCount ? '+' + newCount : '0', `${fmtNum(dmCount(good.filter((x) => x.isNew)))} Decision-makers · NEW for ${NEW_DAYS} days`, '#C28A1E', 'data-list="new"')}
-${tile('clock', 'Sponsor follow-ups due', due, `Sponsors with no reply after ${FOLLOW_UP_DAYS} days`, '#A86A00', 'data-list="followups"')}
+${tile('users', sec ? one1[0] : 'Verified contacts', fmtNum(uniq(good)), dm ? `Total · <b style="color:#1F6B3A">${fmtNum(dmCount(good))}</b> Decision-makers` : `From <b style="color:#1F6B3A">${fmtNum(orgN(good))}</b> organizations`, '#2E58A6', 'data-list="all"')}
+${tile('star', 'New, last 30 days', newCount ? '+' + newCount : '0', `${dm ? `${fmtNum(dmCount(good.filter((x) => x.isNew)))} Decision-makers · ` : ''}NEW for ${NEW_DAYS} days`, '#C28A1E', 'data-list="new"')}
+${tile('clock', DUE_L(), due, `${sec ? one1[0] : 'Partners'} with no reply after ${FOLLOW_UP_DAYS} days`, '#A86A00', 'data-list="followups"')}
 ${tile('reply', 'Replies', replied, `All time · from ${sent} people emailed`, '#1F7A8C', 'data-list="replies"')}
 </div>
 <div><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px"><span class="sg" style="font-size:18px;font-weight:700">Projects</span><span style="font-size:12.5px;color:#6B7477">Click a project to open it</span></div>
@@ -1054,10 +1058,10 @@ ${tile('reply', 'Replies', replied, `All time · from ${sent} people emailed`, '
 <div class="dgrid2">
 <section class="card" style="padding:22px;display:flex;gap:26px;align-items:center">
 <div style="position:relative;width:130px;height:130px;flex-shrink:0">${ring(healthPct, 130)}<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><span class="mono" style="font-size:28px;font-weight:600;color:#1F6B3A">${healthPct}%</span><span style="font-size:10.5px;color:#6B7477">fresh</span></div></div>
-<div style="flex:1;display:flex;flex-direction:column;gap:10px"><div><div class="sg" style="font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px">${ic('shield', 18, '#1F6B3A')}Data health</div><div style="font-size:12.5px;color:#6B7477;margin-top:4px">Every sponsor has a verified work email with written proof.</div></div>
+<div style="flex:1;display:flex;flex-direction:column;gap:10px"><div><div class="sg" style="font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px">${ic('shield', 18, '#1F6B3A')}Data health</div><div style="font-size:12.5px;color:#6B7477;margin-top:4px">${dm ? 'Every partner contact has a verified work email with written proof.' : `The ${one1[1]} you can reach now, and where they came from.`}</div></div>
 <div style="display:flex;gap:16px;font-size:12.5px"><span><b class="mono">${fmtNum(uniq(good))}</b> verified contacts</span><span style="color:#A86A00"><b class="mono">${uniq(good) - fresh}</b> re-check due</span><span style="color:#8A2A1F"><b class="mono">${bounced}</b> bounced</span></div>
 <div style="display:flex;flex-direction:column;gap:6px;margin-top:2px">${srcRows}</div></div></section>
-<section class="card" style="padding:22px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="sg" style="font-size:17px;font-weight:700">Newest sponsors</span><span style="font-size:12px;color:#6B7477">added this month</span></div>
+<section class="card" style="padding:22px;display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="sg" style="font-size:17px;font-weight:700">Newest ${sec ? one1[1] : 'partners'}</span><span style="font-size:12px;color:#6B7477">added this month</span></div>
 ${recent.map((x) => `<div class="row" data-goto="${x.p.id}|${esc(x.email)}" style="display:flex;gap:12px;align-items:center;padding:9px 6px;border-radius:10px">${orgLogo(x.email, x.org, 32)}<div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.org)}</div><div style="font-size:12px;color:#6B7477;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(x.name)} · ${esc(x.role)}</div></div><span class="chip" style="background:${tint(PCOLOR[x.p.id], 0.1)};color:${PCOLOR[x.p.id]};white-space:nowrap">${esc(x.p.name)}</span></div>`).join('') || emptyState('No new contacts yet', 'New verified contacts added this month will show up here.')}
 </section></div>
 </main></div>`;
@@ -1149,9 +1153,9 @@ async function setReplyTag(x, tag) {
 }
 
 // ---------- 0.1.27: lists behind the dashboard numbers ----------
-const LISTS = { replies: 'Replies', followups: 'Sponsor follow-ups due', new: 'New, last 30 days', all: 'Verified contacts' };
+const LISTS = { replies: 'Replies', followups: 'Follow-ups due', new: 'New, last 30 days', all: 'Verified contacts' };
 function vList() {
-  const k = S.list; const everyone = all().filter((x) => !x.bounced);
+  const k = S.list, sec = secOn(); const everyone = inSec(all()).filter((x) => !x.bounced);
   const seen = new Set(); const one = (arr) => arr.filter((x) => { const e = x.email.toLowerCase(); if (seen.has(e)) return false; seen.add(e); return true; });
   const q = S.q.toLowerCase(); const match = (x) => !q || `${x.name} ${x.org} ${x.email} ${x.role} ${x.p.name}`.toLowerCase().includes(q);
   let head = '', body = '';
@@ -1163,18 +1167,18 @@ function vList() {
     body = reps.map((r) => { const c = REPLY_C[r.tag] || REPLY_C.Maybe; const to = (cn(r.y).match(/Replied to (\S+?) on/g) || []).slice(-1)[0]; return `<div class="row lrow" data-goto="${r.p.id}|${esc(r.y.email)}" style="grid-template-columns:1.2fr 1.6fr 120px">${person(r.y)}<div style="min-width:0"><div class="mono" style="font-size:12px;color:#4B5457">${esc(r.y.email)}</div><div style="font-size:12.5px;color:#1E2426;margin-top:3px;line-height:1.45">${r.text ? `${quoteText(r.text)}` : '<span style="color:#6B7477">Reply text not saved yet</span>'}</div>${aiOf(r.y).request ? `<div style="margin-top:4px"><span dir="rtl" style="font-size:12px;color:#1E2426;background:#F1F3F3;border-radius:6px;padding:2px 8px">${esc(aiOf(r.y).request)}</span></div>` : ''}<div style="display:flex;gap:6px;margin-top:5px;flex-wrap:wrap"><span class="chip" style="background:${tint(PCOLOR[r.p.id], 0.1)};color:${PCOLOR[r.p.id]}">${esc(r.p.name)}</span>${to ? `<span style="font-size:11.5px;color:#6B7477">to ${esc(shortName(to.replace(/Replied to | on/g, '')))}</span>` : ''}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px"><span class="chip" style="background:${c[0]};color:${c[1]};font-weight:700">${esc(r.tag)}</span><span style="font-size:11.5px;color:#6B7477">${r.date ? fmtDate(r.date) : ''}</span></div></div>`; }).join('');
     if (!body) body = emptyState('No replies yet', 'Replies show up here automatically, from every project.');
   } else if (k === 'followups') {
-    const due = one(everyone.filter((x) => x.sponsor && followUpDue(x)).filter(match).sort((a, b) => sentDate(a) - sentDate(b)));
+    const due = one(dueIn(everyone).filter(match).sort((a, b) => sentDate(a) - sentDate(b)));
     const byP = PROJECTS.map((p) => [p, due.filter((x) => x.p.id === p.id)]).filter(([, l]) => l.length);
     body = byP.map(([p, l]) => `<div class="lgroup"><div style="display:flex;justify-content:space-between;align-items:center;padding:12px 18px;background:${tint(PCOLOR[p.id], 0.06)}"><span style="display:flex;gap:10px;align-items:center">${logo(p, 28)}<b style="font-size:14px">${esc(p.name)}</b><span class="mono" style="font-size:12px;color:#6B7477">${l.length}</span></span><button class="btn btn-s" style="height:30px;font-size:12px;border-color:#EBD9B0;color:#7A4B00" data-fuall="${p.id}">${ic('send', 13)}Follow up all (${l.length})</button></div>
 ${l.map((x) => { const t = lastTouch(x); return `<div class="row lrow" data-goto="${p.id}|${esc(x.email)}" style="grid-template-columns:1.3fr 1fr 150px">${person(x)}<div style="font-size:12.5px;color:#4B5457">Sent ${t ? fmtDate(t.date) + ' · ' + esc(t.who) : ''}<div style="font-size:11.5px;color:#6B7477">${followUps(x) ? followUps(x) + ' follow-up' + (followUps(x) > 1 ? 's' : '') + ' sent' : 'No follow-up yet'}</div></div><div style="text-align:right"><span class="chip" style="background:#FBEED5;color:#7A4B00">${Math.round(daysAgo(sentDate(x)))} days</span></div></div>`; }).join('')}</div>`).join('') || emptyState('No follow-ups due', `People show up here ${FOLLOW_UP_DAYS} days after an email with no reply.`);
   } else {
     const l = one(everyone.filter((x) => (k === 'new' ? x.isNew : true) && match(x)).sort((a, b) => (b.date || 0) - (a.date || 0)));
-    head = `<span style="font-size:12.5px;color:#4B5457">${totalsLine(l)}</span>`;
+    head = `<span style="font-size:12.5px;color:#4B5457">${!sec || sec === 'sponsor' ? totalsLine(l) : `<b class="mono" style="color:#1E2426">${fmtNum(l.length)}</b> ${SEC_ONE[sec][1]}`}</span>`;
     body = l.slice(0, 400).map((x) => `<div class="row lrow" data-goto="${x.p.id}|${esc(x.email)}" style="grid-template-columns:1.3fr 1fr 1.3fr">${person(x)}<span class="mono" style="font-size:12px;color:#4B5457;overflow:hidden;text-overflow:ellipsis">${esc(x.noEmail ? x.phone : x.email)}</span><div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">${projChips(x)}</div></div>`).join('') + (l.length > 400 ? `<div style="padding:14px 18px;font-size:12.5px;color:#6B7477">Showing 400 of ${fmtNum(l.length)}. Search to narrow it down.</div>` : '') || emptyState('Nobody here yet', 'Try another search.');
   }
-  return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:hidden">${topbar('dashboard', LISTS[k])}
+  return `<div class="grid-bg" style="flex:1;display:flex;flex-direction:column;overflow:hidden">${topbar('dashboard', `${sec ? secName() + ' · ' : ''}${LISTS[k]}`)}
 <main style="flex:1;min-height:0;padding:22px 32px;display:flex;flex-direction:column;gap:14px;max-width:1300px;width:100%;margin:0 auto;box-sizing:border-box">
-<div style="display:flex;align-items:center;justify-content:space-between;gap:14px"><div style="display:flex;align-items:center;gap:12px"><button class="btn btn-s" style="height:34px" data-go="dashboard">← Dashboard</button><h1 class="sg" style="margin:0;font-size:26px;letter-spacing:-.5px">${LISTS[k]}</h1><span style="font-size:12.5px;color:#6B7477">All projects</span></div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:14px"><div style="display:flex;align-items:center;gap:12px"><button class="btn btn-s" style="height:34px" data-go="dashboard">← Dashboard</button><h1 class="sg" style="margin:0;font-size:26px;letter-spacing:-.5px">${LISTS[k]}</h1><span style="font-size:12.5px;color:#6B7477">${sec ? secName() + ', all projects' : 'All projects'}</span></div>
 <div style="display:flex;gap:10px;align-items:center">${head}<input id="q" class="input" style="height:34px;width:240px" placeholder="Search name, company, project" value="${esc(S.q)}"></div></div>
 <section class="card scroll" style="flex:1;min-height:0">${body}</section></main></div>`;
 }
@@ -2095,7 +2099,7 @@ async function checkUnfinished() {
 // The backend checks the owner too; this card only hides the buttons from everyone else.
 const OWNER_EMAIL = 'ahmed.emad@gie.xyz';
 const isOwner = () => String(S.user?.email || '').toLowerCase() === OWNER_EMAIL;
-const PD_SIDES = [['participant', 'Participants'], ['sponsor', 'Sponsors'], ['all', 'Both']];
+const PD_SIDES = [['participant', 'Participants'], ['sponsor', 'Partners'], ['all', 'Both']];
 const pdState = () => ({ pid: S.pd?.pid || PROJECTS[0]?.id, side: S.pd?.side || 'participant' });
 // Same rule as the backend: a row counts when its status isn't Not sent, or this edition's note has a send, reply, bounce or WhatsApp.
 function resetCount(p, side) {
@@ -2165,7 +2169,7 @@ ${PROJECTS.filter((p) => WA_TPL[p.id]).map((p) => `<div style="display:flex;alig
 
 // ---------- render & events ----------
 function vWelcome() {
-  const feats = [['shield', 'Verified contacts', 'Every sponsor has a real work email, with proof.'], ['send', 'Emails that write themselves', 'Gold tags fill in each person\'s details for you.'], ['clock', 'Fresh every week', 'New sponsors added and old ones re-checked.']];
+  const feats = [['shield', 'Verified contacts', 'Every partner contact has a real work email, with proof.'], ['send', 'Emails that write themselves', 'Gold tags fill in each person\'s details for you.'], ['clock', 'Fresh every week', 'New partners added and old ones re-checked.']];
   return `<div style="flex:1;background:#151B1D;color:#fff;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center">
 <div style="position:absolute;inset:0;opacity:.55">${fleetScene(PROJECTS.map((p) => p.id), '#E0A940', 1440, 900, 4)}</div>
 <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(21,27,29,.35),#151B1D 70%)"></div>
@@ -2309,10 +2313,10 @@ $app.addEventListener('click', async (e) => {
   if (d.list) { S.view = 'list'; S.list = d.list; S.q = ''; S.tagF = ''; return render(); }
   if (d.tagf !== undefined) { S.tagF = d.tagf; return render(); }
   if (d.rf !== undefined) { S.rf = d.rf; return render(); }
-  if (d.fuall) { const p = projById(d.fuall); return openCompose(contactsOf(p).filter((x) => !x.bounced && x.sponsor && followUpDue(x)).map((x) => x.email), null, true, p.id); }
+  if (d.fuall) { const p = projById(d.fuall); if (secOn()) S.side = S.group; return openCompose(dueIn(contactsOf(p)).filter((x) => !x.bounced).map((x) => x.email), null, true, p.id); }
   if (d.pf !== undefined) { S.ptab = 'contacts'; S.q = ''; S.onlyNew = d.pf === 'new'; S.pf = d.pf === 'new' ? '' : d.pf; if (S.pf && !secOn()) S.side = 'sponsor'; S.sel.clear(); return render(); }
   if (d.pick) { e.stopPropagation(); if (S.sel.has(d.pick)) S.sel.delete(d.pick); else { const cap = batchCap(); if (S.sel.size >= cap) { toast(capMsg(cap), 6000); return render(); } S.sel.add(d.pick); } return render(); }
-  if (d.go) { if (d.go === 'legacy') { S.lg.page = 'country'; S.group = 'L'; } if (d.go === 'projects' && !isOloUser() && !secOn()) { toast('Pick a section first: participants, sponsors or judges.', 3500); d.go = 'start'; } if (d.go === 'start') S.group = ''; S.view = d.go; return render(); }
+  if (d.go) { if (d.go === 'legacy') { S.lg.page = 'country'; S.group = 'L'; } if (d.go === 'projects' && !isOloUser() && !secOn()) { toast('Pick a section first: participants, partners or judges.', 3500); d.go = 'start'; } if (d.go === 'start') S.group = ''; if (d.go === 'dashboard' && !isOloUser() && (S.view === 'legacy' || S.group === 'L') && sees('L')) { S.lg.dash = S.view === 'legacy' && S.lg.page === 'people' ? S.lg.p : 'All'; S.lg.open = ''; S.lg.page = 'dash'; S.group = 'L'; S.view = 'legacy'; return render(); } S.view = d.go; return render(); }
   if (d.country) { S.country = d.country; if (S.view === 'legacy') { S.lg.page = ''; S.lg.open = ''; } if (S.view === 'start' && !isOloUser()) return render(); if (S.view === 'start') { S.view = 'projects'; return render(); } S.view = d.then || (S.view === 'project' || S.view === 'country' ? 'projects' : S.view); return render(); }
   if (d.project) { waCheck(projById(d.project) || {}); if (S.side === 'judge' && !(projById(d.project) || {}).judges) S.side = 'sponsor'; S.pid = d.project; S.view = 'project'; S.sel.clear(); S.active = null; S.q = ''; S.ptab = 'contacts'; S.pf = ''; S.onlyNew = false; S.showAll = false; S.warmF = ''; S.country = projById(d.project).c; return render(); }
   if (d.goto && d.goto.startsWith('lg-')) { const [pid, email] = d.goto.split('|'); return legOpenPerson(pid, email); }
@@ -2446,7 +2450,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'pdreset' && isOwner()) {
     const { pid, side } = pdState(); const p = projById(pid); if (!p) return;
     const n = resetCount(p, side); if (!n) return;
-    const who = { participant: 'participants', sponsor: 'sponsors', all: 'people' }[side];
+    const who = { participant: 'participants', sponsor: 'partners', all: 'people' }[side];
     if (!confirm(`Reset ${n} ${who} in ${p.name} to Not sent?\n\nThis starts a new edition: they can be emailed again. Nothing is deleted. Their history stays in the notes, and "Last edition" shows how they answered before.`)) return;
     try { const r = await W.resetProject({ tab: p.tab, side, expect: n }); toast(`${r.count} ${r.count === 1 ? 'person is' : 'people are'} back to Not sent in ${p.name}.`, 6000); await sync(true); } catch (err) { toast(err.message, 8000); }
     return;
