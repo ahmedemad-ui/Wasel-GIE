@@ -171,7 +171,7 @@ function legHead(p, extra) {
 }
 function vLegPeople() {
   const p = lgp(S.lg.p); if (!legNeed([p.lg])) return legWait(p, p.name);
-  const l = legContacts(p), f = S.lg.f, o = legOpts(p), res = legMatch(l, f, S.lg.q), F = legFilters(p.lg); S.lg.res = res; const on = Object.values(f).filter(Boolean).length; const cap = batchCap();
+  const only = S.lg.only, l = only ? grpOf(legContacts(p), only.o) : legContacts(p), f = S.lg.f, o = legOpts(p), res = legMatch(l, f, S.lg.q).map((z) => (only ? { x: z.x, r: GRP[only.o[0]](z.x, only.o[1]) || z.r } : z)), F = legFilters(p.lg); S.lg.res = res; const on = Object.values(f).filter(Boolean).length; const cap = batchCap();
   const fc = legFacets(l, f, S.lg.q, F), ppl = (n) => `${fmtNum(n)} ${n === 1 ? 'person' : 'people'}`;
   const fl = F.filter((z) => legUseful(l, z, o)).map((z) => { const v = f[z.k] || '', m = fc[z.k] || new Map();
     if (z.text) return `<label class="label">${z.l}<input class="input ${v ? 'on' : ''}" id="lf-${z.k}" data-lf="${z.k}" list="dl-${z.k}" placeholder="${z.a}" value="${esc(v)}" autocomplete="off"><datalist id="dl-${z.k}">${[...m].filter(([w]) => w && w !== NRT).sort((a, b) => b[1].n - a[1].n).slice(0, 600).map(([w, n]) => `<option value="${esc(w)}">${ppl(n.n)}</option>`).join('')}</datalist></label>`;
@@ -199,9 +199,9 @@ function vLegPeople() {
   const sum = (() => { const T = new Set(), W = { University: new Set(), School: new Set(), 'Academy or center': new Set() }; const kf = Object.entries(f).filter(([k, v]) => v && k !== 'st' && k !== 'back'); for (const { x } of res) for (const r of x.parts) { if (kf.length && !legFits(r, kf)) continue; const t = teamOf(r); if (t) T.add(t); if (r.org && r.org !== NRT && W[r.orgType]) W[r.orgType].add(r.org); } const w = (n, a, b) => (n ? ` · <b class="mono" style="color:#1E2426">${fmtNum(n)}</b> ${n === 1 ? a : b}` : ''); return `<b class="mono" style="color:#1E2426">${fmtNum(res.length)}</b> ${res.length === 1 ? 'person' : 'people'}${w(T.size, 'team', 'teams')}${w(W.University.size, 'university', 'universities')}${w(W.School.size, 'school', 'schools')}${w(W['Academy or center'].size, 'academy, center or club', 'academies, centers and clubs')}`; })();
   const nSel = S.lg.sel.size;
   return legWrap(p.name, `<main class="lgwrap scroll">${legHead(p, `<button class="btn pbtn" data-l="email" ${nSel ? '' : 'disabled'}>${ic('send', 15)}Email selected${nSel ? ` · ${nSel}` : ''}</button><button class="btn pbtn2" data-l="import" data-v="${p.lg}">Import</button>`)}
-<div class="lghdr"><div class="seg">${window.LPROJ.filter((q) => q.c === p.c && S.lg.n[q.lg]).map((q) => `<button class="${q.lg === p.lg ? 'on' : ''}" data-l="prog" data-v="${q.lg}">${esc(q.name)}</button>`).join('')}</div><a data-l="page" data-v="dash" style="font-size:14px;font-weight:500">Open the dashboard →</a></div>
+<div class="lghdr"><div class="seg">${window.LPROJ.filter((q) => q.c === p.c && S.lg.n[q.lg]).map((q) => `<button class="${q.lg === p.lg ? 'on' : ''}" data-l="prog" data-v="${q.lg}">${esc(q.name)}</button>`).join('')}</div>${S.lg.back ? '<button class="btn btn-s" data-l="dback">← Back to the dashboard</button>' : '<a data-l="page" data-v="dash" style="font-size:14px;font-weight:500">Open the dashboard →</a>'}</div>
 <section class="card lgf">${fl}</section>
-<section class="card" style="overflow:clip"><div class="lghdr" style="padding:12px 18px;border-bottom:1px solid #EEF0F0"><span style="font-size:13px;color:#4B5457">${sum}${nSel ? ` · <b class="mono" style="color:#1E2426">${nSel}</b> selected, ${cap} at most in one send` : ''}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="lgq" class="input" style="height:34px;width:230px;font-size:13px" placeholder="Search name, team, phone, email" value="${esc(S.lg.q || '')}">${on || S.lg.q ? '<button class="btn btn-s" style="height:34px;font-size:13px" data-l="clear">Clear filters</button>' : ''}${nSel ? '<button class="btn btn-s" style="height:34px;font-size:13px" data-l="unsel">Unselect</button>' : ''}${isOwner() ? '<button class="btn btn-s" style="height:34px;font-size:13px" data-l="excel" title="Only you see this button">Download Excel</button>' : ''}${mail ? `<button class="btn btn-p" style="height:34px;font-size:13px" data-l="next">Select next ${BATCH}</button>` : ''}</div></div>
+<section class="card" style="overflow:clip"><div class="lghdr" style="padding:12px 18px;border-bottom:1px solid #EEF0F0"><span style="font-size:13px;color:#4B5457">${only ? `<button class="onlyc" data-l="unonly" title="Show everyone again"><bdi>${esc(only.t)}</bdi> ✕</button>` : ''}${sum}${nSel ? ` · <b class="mono" style="color:#1E2426">${nSel}</b> selected, ${cap} at most in one send` : ''}</span><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="lgq" class="input" style="height:34px;width:230px;font-size:13px" placeholder="Search name, team, phone, email" value="${esc(S.lg.q || '')}">${on || S.lg.q || only ? '<button class="btn btn-s" style="height:34px;font-size:13px" data-l="clear">Clear filters</button>' : ''}${nSel ? '<button class="btn btn-s" style="height:34px;font-size:13px" data-l="unsel">Unselect</button>' : ''}${isOwner() ? '<button class="btn btn-s" style="height:34px;font-size:13px" data-l="excel" title="Only you see this button">Download Excel</button>' : ''}${mail ? `<button class="btn btn-p" style="height:34px;font-size:13px" data-l="next">Select next ${BATCH}</button>` : ''}</div></div>
 <div class="lgt h label" style="${G}"><span></span>${COL.map((c) => `<span>${c[0]}</span>`).join('')}</div>${body || emptyState('No one matches', 'Remove one of the filters to see more people.')}${res.length > S.lg.pageN ? `<div style="padding:14px;text-align:center"><button class="btn btn-s" data-l="more">Show 150 more of ${fmtNum(res.length - S.lg.pageN)}</button></div>` : ''}</section>
 <p style="margin:0;font-size:12.5px;color:#4B5457">The number next to each choice is how many people you will see. Boys and girls come from the file, or from the first name when it is clear.</p></main>`, 'pview', pcStyle(p));
 }
@@ -233,8 +233,8 @@ async function accessSave(next, msg) { S.lg.saving = true; const was = S.lg.acce
 
 const legViews = () => ({ start: vStart, legacy: vLegacy, access: vAccess });
 const legKey = () => (S.view === 'legacy' ? `:${S.lg.page}:${S.lg.page === 'import' && S.im ? S.im.step : S.lg.page === 'people' ? S.lg.p : S.lg.page === 'dash' ? S.lg.dash : ''}` : '');
-const legPops = () => (S.user && S.view === 'legacy' && S.lg.page === 'people' && S.lg.open && !S.compose ? vLegDetail() : '');
-const legPeopleReset = () => { S.lg.f = {}; S.lg.q = ''; S.lg.sel.clear(); S.lg.pageN = 150; S.lg.open = ''; };
+const legPops = () => (S.user && S.view === 'legacy' && S.lg.page === 'people' && S.lg.open && !S.compose ? vLegDetail() : S.user && S.view === 'legacy' && S.lg.page === 'dash' && S.lg.dlg ? vDashList() : '');
+const legPeopleReset = () => { S.lg.f = {}; S.lg.q = ''; S.lg.sel.clear(); S.lg.pageN = 150; S.lg.open = ''; S.lg.only = null; };
 
 // ---------- events ----------
 document.addEventListener('click', async (e) => {
@@ -242,14 +242,18 @@ document.addEventListener('click', async (e) => {
   if (await imClick(a, d, e)) return;
   if (a === 'group') { S.group = v === 'L' ? 'L' : { P: 'participant', S: 'sponsor', J: 'judge' }[v]; if (v === 'L') { L.page = 'country'; S.view = 'legacy'; } else { S.side = S.group; S.view = 'country'; } return render(); }
   if (a === 'lc') { S.country = v; L.page = ''; L.open = ''; S.view = 'legacy'; return render(); }
-  if (a === 'page') { L.page = v; L.open = ''; S.view = 'legacy'; return render(); }
-  if (a === 'prog') { legPeopleReset(); L.p = v; L.page = 'people'; S.country = lgp(v).c; S.view = 'legacy'; return render(); }
+  if (a === 'page') { L.dlg = null; L.back = null; L.page = v; L.open = ''; S.view = 'legacy'; return render(); }
+  if (a === 'prog') { L.back = null; legPeopleReset(); L.p = v; L.page = 'people'; S.country = lgp(v).c; S.view = 'legacy'; return render(); }
   if (a === 'retry') { L.err = ''; return render(); }
-  if (a === 'dash') { L.dash = v; L.winP = ''; return render(); }
+  if (a === 'dash') { L.dlg = null; L.dash = v; L.winP = ''; return render(); }
   if (a === 'winfold') { L.winShut = !L.winShut; return render(); }
   if (a === 'winp') { const o = L.winOpen || (L.winOpen = new Set()); if (o.has(v)) o.delete(v); else o.add(v); return render(); }
   if (a === 'dclear') { L.df = {}; return render(); }
-  if (a === 'drill') { const c = d.p || L.dash; if (!lgp(c)) return; const df = { ...L.df }; legPeopleReset(); L.p = c; L.f = { ...df, [d.k]: d.k === 'result' && v !== 'Winner' ? '+' + v : v }; L.page = 'people'; S.country = lgp(c).c; return render(); }
+  if (a === 'dgo') return dashGo(JSON.parse(d.q));
+  if (a === 'dlgx') { L.dlg = null; return render(); }
+  if (a === 'dlgm') { L.dlg.n += 300; return render(); }
+  if (a === 'unonly') { L.only = null; return render(); }
+  if (a === 'dback') { const b = L.back; L.back = null; L.page = 'dash'; L.dlg = b.dlg; L.open = ''; render(); const m = document.querySelector('main.scroll'); if (m) m.scrollTop = b.y; return; }
   if (a === 'clear') { const s = new Set(L.sel); legPeopleReset(); L.sel = s; return render(); }
   if (a === 'unsel') { L.sel.clear(); return render(); }
   if (a === 'more') { L.pageN += 150; return render(); }
@@ -257,7 +261,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'pick') { e.stopPropagation(); if (L.sel.has(v)) L.sel.delete(v); else { const cap = batchCap(); if (L.sel.size >= cap) { toast(capMsg(cap), 6000); return render(); } L.sel.add(v); } return render(); }
   if (a === 'open') { L.open = L.open === v ? '' : v; return render(); }
   if (a === 'next') { const cap = batchCap(); if (cap <= 0) return toast(capMsg(cap), 6000); L.sel.clear(); const em = new Set(); let more = 0; for (const { x } of L.res || []) { if (x.noEmail || !notSentYet(x) || em.has(x.email)) continue; em.add(x.email); if (L.sel.size < cap) L.sel.add(x.key); else more++; } toast(L.sel.size ? `Selected the next ${L.sel.size} people nobody has emailed yet${more ? ` · ${fmtNum(more)} still waiting after them` : ''}.` : 'No one left to email in this list. People with no email are not selected.', 5000); return render(); }
-  if (a === 'email' || a === 'one') { const p = lgp(L.p); const l = legContacts(p).filter((x) => (a === 'one' ? x.key === L.open : L.sel.has(x.key))); S.pid = p.id; S.side = 'participant'; L.hits = new Map(Object.values(L.f).some(Boolean) ? (L.res || []).map(({ x, r }) => [x.key, r.id]) : []); return openCompose(l.map((x) => x.email), [p.id], false, p.id); }
+  if (a === 'email' || a === 'one') { const p = lgp(L.p); const l = legContacts(p).filter((x) => (a === 'one' ? x.key === L.open : L.sel.has(x.key))); S.pid = p.id; S.side = 'participant'; L.hits = new Map(Object.values(L.f).some(Boolean) || L.only ? (L.res || []).map(({ x, r }) => [x.key, r.id]) : []); return openCompose(l.map((x) => x.email), [p.id], false, p.id); }
   if (a === 'excel' && isOwner()) { const p = lgp(L.p); const K = [['Name', 'name'], ['Name in Arabic', 'nameAr'], ['Email', 'email'], ['Phone', 'phone'], ['Year', 'year'], ['Competition', 'comp'], ['Track', 'track'], ['Category', 'cat'], ['Result', 'result'], ['Result details', 'detail'], ['Institution', 'org'], ['Institution type', 'orgType'], ['Team', 'team'], ['Team code', 'code'], ['Project', 'project'], ['Role', 'role'], ['Boy / girl', 'gender'], ['Governorate / emirate', 'gov'], ['Country', 'country'], ['Ministry team', 'ministry'], ['Supervisor', 'sup'], ['Supervisor phone', 'supPhone'], ['Status', 'status']]; const rows = (L.res || []).flatMap(({ x, r }) => [[...K.map(([, k]) => (k === 'status' ? statusOf(x.status).en : k === 'email' ? r.email || (x.noEmail ? '' : x.email) : k === 'org' ? orgL(r) : r[k] || ''))]]); try { const f = await W.saveSheet({ name: `Legacy ${p.name}`, tab: 'Legacy', rows: [K.map((k) => k[0]), ...rows] }); if (f) toast(`Saved ${fmtNum(rows.length)} people to ${f}.`); } catch (err) { toast(err.message, 6000); } return; }
   if (a === 'access' && isOwner()) { S.view = 'access'; return render(); }
   if (a === 'sw' && isOwner()) { const n = JSON.parse(JSON.stringify(L.access || { all: {}, users: {} })); const o = d.u ? n.users[d.u] : n.all; const hide = o[d.k] !== false; if (hide) o[d.k] = false; else delete o[d.k]; const nm = GROUPS.find((g) => g[0] === d.k)[1]; return accessSave(n, `${nm} is ${hide ? 'hidden from' : 'visible to'} ${d.u || 'everyone'} now.`); }
@@ -267,5 +271,5 @@ document.addEventListener('click', async (e) => {
 document.addEventListener('change', (e) => {
   const t = e.target; if (imChange(t)) return; if (t.dataset.lf && t.tagName === 'SELECT') { S.lg.f = { ...S.lg.f, [t.dataset.lf]: t.value }; S.lg.pageN = 150; return render(); } if (t.dataset.lf) { S.lg.f = { ...S.lg.f, [t.dataset.lf]: t.value.trim() }; S.lg.pageN = 150; return render(); } if (t.dataset.df) { S.lg.df = { ...S.lg.df, [t.dataset.df]: t.value }; return render(); }
 });
-let lgqT = 0; document.addEventListener('input', (e) => { if (e.target.id !== 'lgq') return; S.lg.q = e.target.value; clearTimeout(lgqT); lgqT = setTimeout(() => { S.lg.pageN = 150; render(); }, 220); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.lg && S.lg.open && !S.compose) { S.lg.open = ''; render(); } if (e.target.id === 'acmail' && e.key === 'Enter') document.querySelector('[data-l="acadd"]').click(); });
+let lgqT = 0; document.addEventListener('input', (e) => { const dq = e.target.id === 'dlgq' && S.lg.dlg; if (e.target.id !== 'lgq' && !dq) return; if (dq) { S.lg.dlg.q = e.target.value; S.lg.dlg.n = 150; } else S.lg.q = e.target.value; clearTimeout(lgqT); lgqT = setTimeout(() => { S.lg.pageN = 150; render(); }, 220); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.lg && S.lg.dlg) { S.lg.dlg = null; render(); } else if (e.key === 'Escape' && S.lg && S.lg.open && !S.compose) { S.lg.open = ''; render(); } if (e.target.id === 'acmail' && e.key === 'Enter') document.querySelector('[data-l="acadd"]').click(); });
