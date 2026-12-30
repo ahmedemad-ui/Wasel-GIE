@@ -247,6 +247,7 @@ document.addEventListener('click', async (e) => {
   if (a === 'retry') { L.err = ''; return render(); }
   if (a === 'dash') { L.dash = v; L.winP = ''; return render(); }
   if (a === 'winp') { L.winP = v; return render(); }
+  if (a === 'winfold') { L.winO = !L.winO; if (!L.winO) L.winP = ''; render(); if (!L.winO) { const c = document.querySelector('.dwc'); if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({ block: 'start' }); } return; }
   if (a === 'dclear') { L.df = {}; return render(); }
   if (a === 'drill') { const c = d.p || L.dash; if (!lgp(c)) return; const df = { ...L.df }; legPeopleReset(); L.p = c; L.f = { ...df, [d.k]: d.k === 'result' && v !== 'Winner' ? '+' + v : v }; L.page = 'people'; S.country = lgp(c).c; return render(); }
   if (a === 'clear') { const s = new Set(L.sel); legPeopleReset(); L.sel = s; return render(); }
