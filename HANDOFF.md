@@ -56,3 +56,9 @@ Change **only** what Ahmed asked for. Never remove, alter, restyle or "tidy" any
 ## Dec 26, 2026 — 0.1.44
 - App: notes are added on the bridge (never overwritten); WhatsApp-only rows checked by phone; each email first holds its row (`claim`, 5 min) so two teammates never email the same person; "follow-up planned" written only after the Scheduler tab opens; the 3-minute check redraws only when data changed and keeps your scroll place; list shows 150 rows then "Show more"; a stuck "بيتبعت" frees after 15 min; replies matched by the whole address; the AI answer goes to the colleague who replied; attachment size checked as sent (about +33%), warning over 10 MB, refused over 25 MB; clearer dashboard labels (last 30 days, sponsor follow-ups, all-time replies, verified contacts counted by email).
 - Bridge: Version 7 on the same deployment (Dec 26, 12:37 AM). The live project keeps the old minified Code.gs and adds a file Claim.gs (new setStatus_, claim_, and a doPost wrapper for action 'claim'); backend/Code.gs here has the same logic written in. Rollback: Version 6.
+
+## Dec 30, 2026 — 0.1.45
+- App: start screen (Legacy / Potential participants / Potential sponsors / Potential judges), Legacy with filters per program and a dashboard, Import in Legacy only (team sheets wait for Ahmed's approval), Settings > Who sees what (Ahmed only), judges tab in every project, the 3olomngy button after 5 clicks on the GIE logo.
+- Legacy data is in its own private spreadsheet (owner only). Its id is in the bridge's script property LEGACY_ID, never in this public repo, and neither is any of the data.
+- Bridge: backend/Code.gs is the whole code again (Claim.gs is not needed any more). Rollback: Version 7.
+- Tests: `npm test` (the bridge), `test/server.js` runs the bridge locally for screen checks.

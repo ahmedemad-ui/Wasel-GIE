@@ -177,6 +177,19 @@ handle('data:export', async ({ tab, side, name }) => {
   return { saved: true, count: Math.max(0, rows.length - 1), file: path.basename(r.filePath) };
 });
 handle('data:setStatus', ({ tab, row, email, status, note, add, phone }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note, add, phone }));
+// 0.1.45: Legacy (past participants), who sees what, and the Import. The data bridge checks every one of these again.
+const LEG_ACTIONS = new Set(['accessGet', 'accessSet', 'legacySync', 'legacyLoad', 'legacyNames', 'legacySubmit', 'legacyRows', 'legacyDecide', 'legacyUndo', 'legacyOption', 'legacyStats']);
+handle('leg:call', (req) => { if (!req || !LEG_ACTIONS.has(req.action)) throw new Error('Unknown action'); return google.bridge(settings().bridgeUrl, { ...req }); });
+// Reads the chosen Excel or CSV file. National ID and passport columns are emptied here, before the screen sees them.
+const norm = require('./renderer/norm.js');
+function readSheetFile(file) {
+  const buf = fs.readFileSync(file); if (buf.length > 25 * 1024 * 1024) throw new Error('This file is over 25 MB. Remove the pictures from it, or split it.');
+  const sheets = require('./xlsx').read(buf, file); if (!sheets.length) throw new Error('This file is empty.');
+  for (const s of sheets) { const bad = new Set(); s.rows.slice(0, 12).forEach((r) => r.forEach((c, i) => { if (String(c).length < 90 && norm.isIdHead(c)) bad.add(i); })); s.rows.forEach((r) => r.forEach((c, i) => { if (c && ((bad.has(i) && !norm.isIdHead(c)) || norm.isNid(c))) r[i] = bad.has(i) ? '' : norm.noIds(c); })); s.ids = [...bad]; }
+  return { name: path.basename(file), sheets };
+}
+handle('leg:pickSheet', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Excel or CSV', extensions: ['xlsx', 'xlsm', 'csv'] }] }); return r.canceled || !r.filePaths[0] ? null : readSheetFile(r.filePaths[0]); });
+handle('leg:saveSheet', async ({ name, rows, tab }) => { const r = await dialog.showSaveDialog(win, { defaultPath: `${String(name || 'Legacy').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 90)}.xlsx`, filters: [{ name: 'Excel', extensions: ['xlsx'] }] }); if (r.canceled || !r.filePath) return null; fs.writeFileSync(r.filePath, require('./xlsx').xlsx(rows, tab || 'Data')); return path.basename(r.filePath); });
 handle('data:claim', ({ tab, row, email, followup, fu }) => google.bridge(settings().bridgeUrl, { action: 'claim', tab, row, email, followup, fu }));
 handle('mail:send', async ({ to, cc, subject, html, attachment, attachment2, attachment3, from, fromName, acct, reply, thread }) => {
   if (sentToday() >= DAILY_LIMIT) throw new Error(`Daily limit reached (${DAILY_LIMIT}). This protects the gie.xyz domain from spam filters.`);
