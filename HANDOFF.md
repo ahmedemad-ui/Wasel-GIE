@@ -69,3 +69,9 @@ Change **only** what Ahmed asked for. Never remove, alter, restyle or "tidy" any
 - Three more programs have data: Arab FinTech Challenge, UAE AI & IoT, NASA Space Apps UAE (their tabs are in the private Legacy sheet).
 - `norm.js`: British University in Dubai is no longer read as BUE; more spellings of the emirates are understood.
 - No bridge change (Version 8). Rollback: v0.1.45.
+
+## Dec 30, 2026 — 0.1.47
+- Legacy list: phone and email columns, numbers next to each filter choice are the people left with the other filters on, "Potential partners", one explaining line under each card, the Dashboard button opens the dashboard of the section you are in.
+- People whose university or school name was never written show "University / School (name not provided)" or "Name not provided" (`QL`, `orgL` in legacy.js). On screen and in Excel only: the sheet keeps "Not recorded", it is never counted as an institution and never goes in an email.
+- Dashboard: the girls sentence appears only when at least 90% of the people are recorded as a boy or a girl.
+- No bridge change (Version 8). Rollback: v0.1.46.
