@@ -406,7 +406,7 @@ const SECTORS = [
   ['tech', 'Telecom & technology', /telecom|vodafone|orange|etisalat|\be&|\bdu\b|huawei|microsoft|google|cisco|\bibm\b|oracle|siemens|schneider|technolog|software|digital|cloud|systems|\bwe\b|اتصالات|تكنولوجيا/i],
   ['csr', 'Companies with CSR programs', /./],
 ];
-const TPL_NAME = { lghi: 'How have you been?', lgform: 'Tell us what you think', lgjoin: 'Join us again', lgfu: 'Follow-up', lgre: 'Second follow-up', judge: 'Judges', fuj: 'Follow-up (judges)', repj: 'Second follow-up (judges)', thxj: 'Thank-you (judges)', bank: 'Banks & fintech', energy: 'Energy, marine & ports', tech: 'Telecom & technology', csr: 'Companies with CSR programs', part: 'Participants (schools & universities)', partprev: 'Participants who took part last year', fu: 'Follow-up (partners)', fup: 'Follow-up (participants)', fu2: 'Second follow-up (partners)', rep: 'Second follow-up (participants)', re: 'Thank-you (partners)', thxp: 'Thank-you (participants)' };
+const TPL_NAME = { lghi: 'How have you been?', lgform: 'Tell us what you think', lgjoin: 'Join us again', lgother: 'Try another competition', lgfu: 'Follow-up', lgre: 'Second follow-up', judge: 'Judges', fuj: 'Follow-up (judges)', repj: 'Second follow-up (judges)', thxj: 'Thank-you (judges)', bank: 'Banks & fintech', energy: 'Energy, marine & ports', tech: 'Telecom & technology', csr: 'Companies with CSR programs', part: 'Participants (schools & universities)', partprev: 'Participants who took part last year', fu: 'Follow-up (partners)', fup: 'Follow-up (participants)', fu2: 'Second follow-up (partners)', rep: 'Second follow-up (participants)', re: 'Thank-you (partners)', thxp: 'Thank-you (participants)' };
 function sectorOf(x) { if (!x.sponsor) return 'part'; const t = `${x.org} ${x.email.split('@')[1] || ''}`; return SECTORS.find(([, , re]) => re.test(t))[0]; }
 
 // ---- Replies: read them from Gmail, keep a short summary, tag how interested they sound ----
@@ -1187,11 +1187,11 @@ ${l.map((x) => { const t = lastTouch(x); return `<div class="row lrow" data-goto
 // The editor is rich text. Gold "auto" chips are filled in for each person when sending.
 const FIELDS = [['first', 'First name'], ['full', 'Full name'], ['company', 'Company'], ['why', 'Why you'], ['me', 'Your name']];
 // 0.1.45: Legacy emails fill in the person's own past: the line about when they joined, their team and the year.
-const FIELDS_LG = [['first', 'First name'], ['full', 'Full name'], ['past', 'Their participation'], ['team', 'Team'], ['pyear', 'Year they joined'], ['company', 'School / university'], ['link', 'The link'], ['me', 'Your name']];
+const FIELDS_LG = [['first', 'First name'], ['full', 'Full name'], ['past', 'Their participation'], ['team', 'Team'], ['pyear', 'Year they joined'], ['company', 'School / university'], ['link', 'The link'], ['other', 'Other competition'], ['ohint', 'What it is about'], ['site', 'Its website'], ['me', 'Your name']];
 const isLg = (C) => !!C && String((C.pids || [])[0]).startsWith('lg-');
 const FIELD_LABEL = Object.fromEntries([...FIELDS_LG, ...FIELDS]);
 const chip = (k) => `<span class="tok" data-tok="${k}" contenteditable="false" title="${k === 'why' ? 'A line about this person: their role, or a reason someone approved in the Fit window' : 'Filled in automatically for each person'}">${FIELD_LABEL[k]}</span>`;
-// Legacy has three ready emails to choose from (30 Dec 2026). Two of them carry a link the sender pastes in once.
+// Legacy has four ready emails to choose from (30 Dec 2026). Three of them carry a link the sender pastes in once.
 const LG_TPL = {
   lghi: { t: 'How have you been?', d: 'We remember you, and we want to hear what you have achieved since', s: 'How have you been since {PROJECT}?',
     b: `<p>Dear ${chip('first')},</p><p>${chip('past')} We still remember you and what you built with us in {PROJECT}, and we would love to know how you are doing.</p><p>What have you achieved since then? A new job, a startup, another award, or a project you are proud of: tell us about it, big or small.</p><p><b>From the heroes of yesterday to the heroes of tomorrow: your success is the story we are proudest to tell.</b></p><p>Just reply to this email with a few lines. A photo is welcome too, and with your permission we would love to share your story with the students who come after you.</p><p>Best regards,</p>` },
@@ -1199,11 +1199,18 @@ const LG_TPL = {
     b: `<p>Dear ${chip('first')},</p><p>${chip('past')} Thank you for the effort and the ideas you brought to {PROJECT}.</p><p><b>You have lived the experience, so nobody can tell us how to make it better than you.</b> We would be grateful if you could share your honest opinion in this short form:</p><p>${chip('link')}</p><p>We read every answer, and what you tell us goes straight into planning the next edition.</p><p>Thank you for helping the next teams have an even better experience.</p><p>Best regards,</p>` },
   lgjoin: { t: 'Join us again', d: 'Thank them, and invite them to the next edition', s: 'You are invited to join {PROJECT} again',
     b: `<p>Dear ${chip('first')},</p><p>${chip('past')} It was a wonderful participation, and we are still proud to have had you with us.</p><p><b>We would be very happy to see you in {PROJECT} again this coming edition.</b> {HINT}</p><p>You can see all the details and register here:</p><p>${chip('link')}</p><p>If you know a friend or a team who would enjoy it, please pass this invitation on. And if you have any question, just reply to this email.</p><p>Best regards,</p>` },
+  lgother: { t: 'Try another competition', d: 'Because of what they achieved, invite them to a different competition of ours', s: 'After {PROJECT}, an invitation to [Other competition]',
+    b: `<p>Dear ${chip('first')},</p><p>${chip('past')} We are proud of what you achieved with us in {PROJECT}.</p><p><b>That is why we thought of you for another of our competitions, one we believe would suit you well: ${chip('other')}.</b></p><p>${chip('ohint')}</p><p>Read more about it: ${chip('site')}<br>Register here: ${chip('link')}</p><p>You already know how to turn an idea into something real, and we would love to see what you do with this one. If you have any question, just reply to this email.</p><p>Best regards,</p>` },
 };
-const LG_LINK = { lgform: ['Feedback form link', 'Fill in the feedback form'], lgjoin: ['Registration link', 'See the details and register'] };
-// The follow-ups answer the first email, whichever of the three it was.
-const LG_FU = { s: 'Re: {PROJECT}', b: `<p>Dear ${chip('first')},</p><p>I just wanted to make sure my last email about <b>{PROJECT}</b> reached you. It would mean a lot to us to hear from you.</p><p>Everything you need is in the message below, and you can simply reply here.</p><p>Best regards,</p>` };
-const LG_RE = { s: 'Re: {PROJECT}', b: `<p>Dear ${chip('first')},</p><p>One last note about <b>{PROJECT}</b>. If now is not a good time, no problem at all: you are always part of our family, and you can write to us whenever you like.</p><p>Best regards,</p>` };
+const LG_LINK = { lgform: ['Feedback form link', 'Fill in the feedback form'], lgjoin: ['Registration link', 'See the details and register'], lgother: ['Registration link', 'Register now'] };
+// "Try another competition": the competition the sender picks, never the one these people came from. Its two links are kept for next time.
+const LG_SITE = { spna: 'https://seaperchnorthafrica.org' };
+const lgOthers = (C) => { const p = projById(C.pids[0]); return PROJECTS.filter((q) => q.id !== p.base && q.id !== 'olo'); };
+const lgOther = (C) => (C.tpl === 'lgother' && lgOthers(C).find((q) => q.id === C.other)) || null;
+function lgOtherPick(C, id) { const v = (S.settings.lgOther || {})[id] || {}; C.other = id; C.site = v.site || LG_SITE[id] || ''; C.links.lgother = v.reg || LG_SITE[id] || ''; }
+// The follow-ups answer the first email, whichever of the four it was.
+const LG_FU = { s: 'Re: {PROJECT}', b: `<p>Dear ${chip('first')},</p><p>I just wanted to make sure our last email reached you. It would mean a lot to us at <b>{PROJECT}</b> to hear from you.</p><p>Everything you need is in the message below, and you can simply reply here.</p><p>Best regards,</p>` };
+const LG_RE = { s: 'Re: {PROJECT}', b: `<p>Dear ${chip('first')},</p><p>One last note from the <b>{PROJECT}</b> team. If now is not a good time, no problem at all: you are always part of our family, and you can write to us whenever you like.</p><p>Best regards,</p>` };
 const LG_KEYS = Object.keys(LG_TPL);
 const lgLinkOk = (u) => /^https?:\/\/[^\s"'<>]+\.[^\s"'<>]{2,}$/i.test(String(u || '').trim());
 const lgLinkOf = (C, k) => String((C.links || {})[k] || '').trim();
@@ -1265,7 +1272,7 @@ const TPL = {
   tech: `${OPEN}${ASKGAIN(GAIN.tech)}${ASK}`,
   csr: `${OPEN}${ASKGAIN(GAIN.csr)}${ASK}`,
   part: `<p>Dear ${chip('first')},</p><p><b>We'd like a team from ${chip('company')} to compete in {PROJECT} this year.</b> {HINT}</p><p>I'm with Global Innovation &amp; Entrepreneurship (GIE), the organizer, and I'd be glad to send you the dates and how to register.</p><p>Would you be open to a quick meeting at a time that suits you? Just let me know when works best and I'll send you the invite link. If you'd prefer a phone call, share your number and I'll call you.</p><p>Best regards,</p>`,
-  lghi: LG_TPL.lghi.b, lgform: LG_TPL.lgform.b, lgjoin: LG_TPL.lgjoin.b, lgfu: LG_FU.b, lgre: LG_RE.b,
+  lghi: LG_TPL.lghi.b, lgform: LG_TPL.lgform.b, lgjoin: LG_TPL.lgjoin.b, lgother: LG_TPL.lgother.b, lgfu: LG_FU.b, lgre: LG_RE.b,
   fu: FU_BODY,
   re: RE_BODY,
   fu2: FU2_BODY,
@@ -1354,7 +1361,7 @@ const joinNames = (ns) => (ns.length < 2 ? ns[0] || '' : ns.slice(0, -1).join(',
 const projText = (pids) => { const ps = pids.map((id) => projById(id)).filter(Boolean); return { name: esc(joinNames(ps.map((p) => p.name))), hint: ps.length === 1 ? esc(ps[0].hint + (proofOf(ps[0]) ? ' ' + proofOf(ps[0]) : '')) : '' }; };
 // The project's strongest fact (e.g. official qualifier for the USA finals), as a sentence.
 function proofOf(p) { const h = String(p.highlight || '').replace(/^\s*\d+(st|nd|rd|th) edition\s*·\s*/i, '').trim(); return h ? h[0].toUpperCase() + h.slice(1).replace(/\.?$/, '.') : ''; }
-function subjectRich(t) { let h = esc(t || ''); for (const [k, v] of Object.entries({ '[First name]': 'first', '[Full name]': 'full', '[Company]': 'company', '[Your name]': 'me' })) h = h.split(esc(k)).join(chip(v)); return h; }
+function subjectRich(t) { let h = esc(t || ''); for (const [k, v] of Object.entries({ '[First name]': 'first', '[Full name]': 'full', '[Company]': 'company', '[Your name]': 'me', '[Other competition]': 'other' })) h = h.split(esc(k)).join(chip(v)); return h; }
 const pjSpan = (k, html) => `<span class="pj" data-k="${k}" contenteditable="false" title="Changes with the project you pick">${html}</span>`;
 function fillProject(h, pids) { const pt = projText(pids); return h.replace(/{PROJECT}/g, pjSpan('name', pt.name)).replace(/{HINT}/g, pjSpan('hint', pt.hint)).replace(/{OLOMORE}/g, `<span class="pj" data-k="olomore" contenteditable="false" title="Follows the files and link in Settings">${oloMore()}</span>`); }
 // Put the right project text into every project span (and turn back into placeholders for saving)
@@ -1370,6 +1377,8 @@ function merge(html, x, plain, why = '', mark = false) {
   const val = { ...(x.p && x.p.lg ? { team: x.team || 'your team', pyear: x.pyear || 'a past edition', past: legPast(x) } : {}), first: (x.shared ? '' : firstName(x.p && x.p.lg ? WNORM.callName(x.name) : x.name)) || 'team', full: x.name || '', company: cleanOrg(x.org) || x.org || (x.p && x.p.lg ? 'your side' : ''), me: S.user?.name || '', why: typeof why === 'string' ? why : '' };
   root.querySelectorAll('.tok').forEach((t) => {
     if (t.dataset.tok === 'why' && mark && why) { const sp = doc.createElement('span'); sp.className = 'whymark'; sp.title = approvedWhy(x) && why === approvedWhy(x).text ? 'Approved reason (only shown here, not in the email)' : 'Role line from LinkedIn (only highlighted here)'; sp.textContent = why; t.replaceWith(sp); return; }
+    if (t.dataset.tok === 'other' || t.dataset.tok === 'ohint') { const o = why && why.other; if (o) t.replaceWith(doc.createTextNode(t.dataset.tok === 'other' ? o.name : [o.hint, proofOf(o)].filter(Boolean).join(' '))); else if (mark && !plain) { const sp = doc.createElement('span'); sp.className = 'nolink'; sp.textContent = t.dataset.tok === 'other' ? 'the competition you choose' : 'What it is about will be here'; t.replaceWith(sp); } else t.replaceWith(doc.createTextNode(t.dataset.tok === 'other' ? 'another competition' : '')); return; }
+    if (t.dataset.tok === 'site') { const u = why && why.site; if (u && !plain) { const a = doc.createElement('a'); a.href = u; a.textContent = 'Visit the website'; a.style.cssText = 'color:#0E7C9B;font-weight:bold'; t.replaceWith(a); } else if (mark && !plain) { const sp = doc.createElement('span'); sp.className = 'nolink'; sp.textContent = 'The website link will be here'; t.replaceWith(sp); } else t.replaceWith(doc.createTextNode(u || '')); return; }
     if (t.dataset.tok === 'link') { const u = why && why.link; if (u && !plain) { const a = doc.createElement('a'); a.href = u; a.textContent = why.label; a.style.cssText = 'color:#0E7C9B;font-weight:bold'; t.replaceWith(a); } else if (mark && !plain) { const sp = doc.createElement('span'); sp.className = 'nolink'; sp.textContent = 'Your link will be here'; t.replaceWith(sp); } else t.replaceWith(doc.createTextNode(u || '')); return; }
     t.replaceWith(doc.createTextNode(val[t.dataset.tok] ?? ''));
   });
@@ -1464,7 +1473,7 @@ function addLinks(inner, sponsor, profileAttached) {
 // ---- templates per person ----
 const projTpl = (pids) => (pids && pids.length === 1 ? (pids[0] === 'spna' ? { ...spnaTpl(), ...spTpl('spna') } : pids[0] === 'afc' ? { ...afcTpl(), ...JUDGE_TPL.afc() } : pids[0] === 'olo' ? oloTpl() : spTpl(pids[0])) : {});
 const stdBody = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.b : (k === 'partprev' ? TPL.part : TPL[k] || TPL.csr); };
-const SUBJ = { fu: FU_SUBJECT, re: RE_SUBJECT, fu2: FU_SUBJECT, thxp: THXP_SUBJECT, fup: FUP_SUBJECT, rep: REP_SUBJECT, part: PART_SUBJECT, partprev: PART_SUBJECT, lghi: LG_TPL.lghi.s, lgform: LG_TPL.lgform.s, lgjoin: LG_TPL.lgjoin.s, lgfu: LG_FU.s, lgre: LG_RE.s };
+const SUBJ = { fu: FU_SUBJECT, re: RE_SUBJECT, fu2: FU_SUBJECT, thxp: THXP_SUBJECT, fup: FUP_SUBJECT, rep: REP_SUBJECT, part: PART_SUBJECT, partprev: PART_SUBJECT, lghi: LG_TPL.lghi.s, lgform: LG_TPL.lgform.s, lgjoin: LG_TPL.lgjoin.s, lgother: LG_TPL.lgother.s, lgfu: LG_FU.s, lgre: LG_RE.s };
 const stdSubject = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.s : SUBJ[k] || STD_SUBJECT; };
 const TPL_V = 9; // bump when the standard emails change, so old saved copies don't hide the new text
 const savedBody = (k, pids) => (S.settings.tplV === TPL_V && !oloStale(pids) && !spnaStale(k, pids) && (S.settings.tpl || {})[k]) || stdBody(k, pids);
@@ -1492,9 +1501,11 @@ function emailFor(C, x, preview) {
   const k = keyOf(C, x); const ps = pidsFor(C, x);
   const subj = ps.length > 1 ? C.subjMulti : swapProjectSpans(subjFor(C, k), ps);
   const body = swapProjectSpans(bodyFor(C, k), ps);
+  const oth = isLg(C) ? lgOther(C) : null, LV = { link: C.followup || !lgLinkOk(lgLinkOf(C, k)) ? '' : lgLinkOf(C, k), label: (LG_LINK[k] || ['', 'Open the link'])[1], other: oth, site: oth && lgLinkOk(C.site) ? C.site.trim() : '' };
   const sw = { bank: 'banking and finance', energy: 'energy and marine', tech: 'technology' }[sectorOf(x)];
-  const inner = merge(body, x, false, isLg(C) ? { link: C.followup || !lgLinkOk(lgLinkOf(C, k)) ? '' : lgLinkOf(C, k), label: (LG_LINK[k] || ['', 'Open the link'])[1] } : C.followup ? '' : whyOf(C, x), preview).replace('<!--SECTOR-->', sw ? ` given your work in ${sw}` : '').replace('<!--ATT-->', attLine(C, ps)).replace('<!--PACK-->', C.attachment ? (C.legacy ? ' The partner pack and legacy deck are attached again for convenience.' : ' The partner pack is attached again for convenience.') : (C.legacy ? ' The legacy deck is attached again for convenience.' : ''));
-  return { k, pids: ps, subject: merge(subj, x, true), inner: ps.includes('olo') ? inner.replace(/<p>Dear team,<\/p>/, '<p>Dear Team,</p>') : x.judge ? inner : addLinks(inner, !!x.sponsor, !!(x.sponsor && C.profile)) };
+  const inner = merge(body, x, false, isLg(C) ? LV : C.followup ? '' : whyOf(C, x), preview).replace('<!--SECTOR-->', sw ? ` given your work in ${sw}` : '').replace('<!--ATT-->', attLine(C, ps)).replace('<!--PACK-->', C.attachment ? (C.legacy ? ' The partner pack and legacy deck are attached again for convenience.' : ' The partner pack is attached again for convenience.') : (C.legacy ? ' The legacy deck is attached again for convenience.' : ''));
+  const subject = oth && C.followup ? 'Re: ' + merge(swapProjectSpans(subjFor(C, 'lgother'), ps), x, true, LV) : merge(subj, x, true, isLg(C) ? LV : '');
+  return { k, pids: ps, doc: oth ? [oth.id] : ps, subject, inner: ps.includes('olo') ? inner.replace(/<p>Dear team,<\/p>/, '<p>Dear Team,</p>') : x.judge ? inner : addLinks(inner, !!x.sponsor, !!(x.sponsor && C.profile)) };
 }
 const curKey = (C) => keyOf(C, C.to[C.cur] || C.to[0]);
 function openCompose(emails, pids, followup, fromPid) {
@@ -1559,13 +1570,17 @@ function setProjects(ids) {
   C.pids = ids; C.pickProj = false; render(); autoPack();
 }
 // An email that needs a link never goes out without one.
-function lgNoLink(C) { if (!isLg(C) || C.followup) return false; const k = curKey(C); const needs = /data-tok="link"/.test(bodyFor(C, k)); if (!needs) return false; if (LG_LINK[k] && lgLinkOk(lgLinkOf(C, k))) { lgLinkSave(C, k); return false; } toast(LG_LINK[k] ? `Paste the ${LG_LINK[k][0].toLowerCase()} first. Nothing was sent.` : 'This email has no link. Remove "The link" from the text, or choose another email.', 6000); const el = document.getElementById('c-link'); if (el) el.focus(); return true; }
+function lgNoLink(C) { if (!isLg(C) || C.followup) return false; const k = curKey(C);
+  if (k === 'lgother') { const all = bodyFor(C, k), site = /data-tok="site"/.test(all), reg = /data-tok="link"/.test(all); const stop = (t, id) => { toast(`${t} Nothing was sent.`, 6000); const el = document.getElementById(id); if (el) el.focus(); return true; }; if (!lgOther(C)) return stop('Choose the competition first.', 'c-other'); if (site && !lgLinkOk(C.site)) return stop('Paste its website link first.', 'c-site'); if (reg && !lgLinkOk(lgLinkOf(C, k))) return stop('Paste the registration link first.', 'c-link');
+    const m = { ...(S.settings.lgOther || {}), [C.other]: { site: String(C.site || '').trim(), reg: lgLinkOf(C, k) } }; S.settings.lgOther = m; W.setSettings({ lgOther: m }); return false; }
+  if (/data-tok="(other|ohint|site)"/.test(bodyFor(C, k) + subjFor(C, k))) { toast('This text names another competition. Choose "Try another competition", or remove that part. Nothing was sent.', 7000); return true; }
+  const needs = /data-tok="link"/.test(bodyFor(C, k)); if (!needs) return false; if (LG_LINK[k] && lgLinkOk(lgLinkOf(C, k))) { lgLinkSave(C, k); return false; } toast(LG_LINK[k] ? `Paste the ${LG_LINK[k][0].toLowerCase()} first. Nothing was sent.` : 'This email has no link. Remove "The link" from the text, or choose another email.', 6000); const el = document.getElementById('c-link'); if (el) el.focus(); return true; }
 function readEditors() {
   const C = S.compose; if (!C) return; const s = document.getElementById('c-subject'), b = document.getElementById('c-body'); const k = curKey(C);
   if (s) { if (C.pids.length > 1) C.subjMulti = s.innerHTML; else C.subjects[k] = s.innerHTML; }
   if (b) C.bodies[k] = b.innerHTML;
 }
-function previewHtml(C, x) { const e = emailFor(C, x, true); return emailDoc(e.inner, e.pids, C.card !== false, false); }
+function previewHtml(C, x) { const e = emailFor(C, x, true); return emailDoc(e.inner, e.doc, C.card !== false, false); }
 function refreshPreview() {
   const C = S.compose; if (!C) return; const x = C.to[C.cur] || C.to[0];
   const ps = document.getElementById('pv-subject'), pb = document.getElementById('pv-body');
@@ -1582,7 +1597,7 @@ function vCompose() {
   const shortP = (q) => q.name.replace(/^SeaPerch /, 'SP ').replace(/ Challenge$/, '');
   const recips = C.to.map((y, i) => { const ok = !C.followup && hasReason(C, y); const ps = projsOf(y); const top = ps[0]; const open = (C.openRow || new Set()).has(y.email); const extra = ps.length - 1;
     return `<div class="rrow ${i === C.cur ? 'on' : ''}" data-rcp="${i}" title="${esc(y.email)} · ${esc(TPL_NAME[keyOf(C, y)])}"><div class="rmain"><div class="rn">${ok ? '<span class="whyok">✓</span>' : ''}${esc(y.name || y.org)}</div><div class="rs">${esc([y.role, y.org].filter(Boolean).join(' · '))}</div></div><div class="rproj"><span class="rtop" style="--c:${PCOLOR[top.p.id]}">${esc(shortP(top.p))}${top.p.lg ? '' : `<i>${top.fit ? top.fit.score : '—'}</i>`}</span>${extra ? `<button class="rmore ${open ? 'on' : ''}" data-rx="${esc(y.email)}" title="${extra} more project${extra > 1 ? 's' : ''}">+${extra}</button>` : ''}</div></div>${open ? `<div class="rdet">${ps.slice(0).filter((o) => o.p.id !== y.p.id).map((o) => { const off = C.mergeOff.has(`${y.email}|${o.p.id}`); return `<span class="mchip ${C.merge && off ? 'off' : ''}" style="--c:${PCOLOR[o.p.id]}">${esc(o.p.name)}<i>Fit ${o.fit ? o.fit.score : '—'}</i>${C.merge ? `<button data-mx="${esc(y.email)}|${o.p.id}" title="${off ? 'Add back' : 'Leave this project out'}">${off ? '+' : '×'}</button>` : ''}</span>`; }).join('')}</div>` : ''}`; }).join('');
-  const lgPick = isLg(C) && !C.followup ? `<div class="lgtp" role="radiogroup" aria-label="Which email?">${LG_KEYS.map((t) => `<button role="radio" aria-checked="${C.tpl === t}" class="${C.tpl === t ? 'on' : ''}" data-lgtpl="${t}"><b>${LG_TPL[t].t}</b><span>${LG_TPL[t].d}</span></button>`).join('')}</div>${LG_LINK[k] ? `<div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">Link</span><input id="c-link" class="input ${lgLinkOk(lgLinkOf(C, k)) ? '' : 'need'}" style="flex:1;height:36px;font-size:13px" placeholder="${LG_LINK[k][0]}: paste it here (https://…)" aria-label="${LG_LINK[k][0]}" value="${esc(lgLinkOf(C, k))}"></div>` : ''}` : '';
+  const lgPick = isLg(C) && !C.followup ? `<div class="lgtp" role="radiogroup" aria-label="Which email?">${LG_KEYS.map((t) => `<button role="radio" aria-checked="${C.tpl === t}" class="${C.tpl === t ? 'on' : ''}" data-lgtpl="${t}"><b>${LG_TPL[t].t}</b><span>${LG_TPL[t].d}</span></button>`).join('')}</div>${k === 'lgother' ? `<div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">Invite to</span><select id="c-other" class="input ${lgOther(C) ? '' : 'need'}" style="flex:1;height:38px;font-size:13.5px" aria-label="Which competition?"><option value="">Choose the competition</option>${[projById(C.pids[0]).c, projById(C.pids[0]).c === 'EG' ? 'AE' : 'EG'].map((c) => `<optgroup label="${esc(REGION[c].name)}">${lgOthers(C).filter((q) => q.c === c).map((q) => `<option value="${q.id}" ${C.other === q.id ? 'selected' : ''}>${esc(q.name)}</option>`).join('')}</optgroup>`).join('')}</select></div><div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">Website</span><input id="c-site" class="input ${lgLinkOk(C.site) ? '' : 'need'}" style="flex:1;height:36px;font-size:13px" placeholder="Its website: paste it here (https://…)" aria-label="Website link" value="${esc(C.site || '')}"></div>` : ''}${LG_LINK[k] ? `<div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">${k === 'lgother' ? 'Register' : 'Link'}</span><input id="c-link" class="input ${lgLinkOk(lgLinkOf(C, k)) ? '' : 'need'}" style="flex:1;height:36px;font-size:13px" placeholder="${LG_LINK[k][0]}: paste it here (https://…)" aria-label="${LG_LINK[k][0]}" value="${esc(lgLinkOf(C, k))}"></div>` : ''}` : '';
   const tplSel = C.followup ? `<select class="input tplsel" disabled><option>Follow-up</option></select>` : `<select id="c-tpl" class="input tplsel" title="Email template"><option value="auto" ${C.tpl === 'auto' ? 'selected' : ''}>Auto · matched to each person's sector</option>${TPL_KEYS.map((t) => `<option value="${t}" ${C.tpl === t ? 'selected' : ''}>${TPL_NAME[t]}</option>`).join('')}</select>`;
   const tb = (cmd, html, title, val) => `<button class="tbtn" data-cmd="${cmd}" ${val ? `data-val="${val}"` : ''} title="${title}">${html}</button>`;
   const toolbar = `<div class="toolbar">
@@ -1592,7 +1607,7 @@ function vCompose() {
 <label class="tbtn" title="Text color" style="position:relative">A<span style="position:absolute;left:7px;right:7px;bottom:5px;height:3px;background:#2E58A6;border-radius:2px"></span><input type="color" data-cmd="foreColor" value="#2E58A6" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
 <span class="tdiv"></span>${tb('insertUnorderedList', '•≡', 'Bullet list')}${tb('insertOrderedList', '1.', 'Numbered list')}${tb('justifyLeft', '⇤', 'Align left')}${tb('justifyCenter', '↔', 'Center')}
 ${tb('createLink', '🔗', 'Add link')}${tb('removeFormat', '⨯', 'Clear formatting')}
-<span style="margin-left:auto;display:flex;gap:4px;align-items:center;${isLg(C) ? 'flex-wrap:wrap;justify-content:flex-end' : ''}">${(isLg(C) ? FIELDS_LG : FIELDS).filter(([f]) => f !== 'why' || !C.followup).map(([f, l]) => `<button class="tokbtn" data-insert="${f}" title="Insert: ${l}">⚡ ${l}</button>`).join('')}</span></div>`;
+<span style="margin-left:auto;display:flex;gap:4px;align-items:center;${isLg(C) ? 'flex-wrap:wrap;justify-content:flex-end' : ''}">${(isLg(C) ? FIELDS_LG.filter(([f]) => (f === 'link' ? !!LG_LINK[k] : !['other', 'ohint', 'site'].includes(f) || k === 'lgother')) : FIELDS).filter(([f]) => f !== 'why' || !C.followup).map(([f, l]) => `<button class="tokbtn" data-insert="${f}" title="Insert: ${l}">⚡ ${l}</button>`).join('')}</span></div>`;
   // Warnings: emailed before from another project; people who could get one combined email
   const prev = C.followup ? [] : C.to.map((y) => ({ y, o: sentElsewhere(y) })).filter((r) => r.o.length);
   const canMerge = C.followup ? [] : C.to.filter((y) => mergeExtra(C, y).length);
@@ -1871,7 +1886,7 @@ async function oloSend() {
       const C = { pids: ['olo'], to: [x], followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: null, legacy: null, profile: null, cur: 0, dirty: new Set(), whySel: {}, whyText: {}, mergeOff: new Set(), tpl: 'auto' };
       try {
         const e = emailFor(C, x, false);
-        await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, false, true), e.pids)), ...fromObj(C), reply: true });
+        await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.doc, false, true), e.pids)), ...fromObj(C), reply: true });
       } catch (err) { console.warn('3olomngy follow-up', err); if (isLimitErr(err.message)) { stopped = err.message; break; } skipped++; continue; }
       sent++;
       try { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, base: x.note, note: `${x.note ? x.note + ' | ' : ''}${OLO_LAB[stage]} sent on ${ymd(new Date())}` }); } catch (err) { console.warn('3olomngy note', err); }
@@ -1892,7 +1907,7 @@ async function stageDraft(C, x, pids, stage, thread) {
   const Cs = { ...C, followup: true, stage, bodies: {}, subjects: {}, merge: false, why: false, card: false, attachment: null, legacy: null, profile: null, to: [x], pids, cur: 0, dirty: new Set() };
   const e = emailFor(Cs, x, false);
   // 0.1.36: answers the first email, so the whole sequence stays in one conversation.
-  return W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, false, true), e.pids)), attachment: Cs.attachment, attachment2: Cs.legacy, attachment3: Cs.profile, ...fromObj(C), ...(thread ? { thread } : { reply: true }) });
+  return W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.doc, false, true), e.pids)), attachment: Cs.attachment, attachment2: Cs.legacy, attachment3: Cs.profile, ...fromObj(C), ...(thread ? { thread } : { reply: true }) });
 }
 // Drafts for one person. Returns the note text to save, or '' when it could not be planned.
 // 0.1.36 (all projects, sponsors and participants): follow-up, second follow-up, then a thank-you 30 days after the first email.
@@ -2000,7 +2015,7 @@ async function scheduleAll() {
     if (!(await claimRow(C, x))) { skipped++; continue; }
     try {
       const e = emailFor(C, x, false);
-      const dr = await W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true), e.pids)), ...attsOf(C), ...fromObj(C), ...(C.followup ? { reply: true } : { full: true }) });
+      const dr = await W.draft({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.doc, C.card !== false, true), e.pids)), ...attsOf(C), ...fromObj(C), ...(C.followup ? { reply: true } : { full: true }) });
       ids.push(typeof dr === 'object' && dr ? dr.id : dr);
       const planned = useAuto ? await planAutoFor(C, plan, x, e.pids, dr && dr.thread) : '';
       for (const pid of e.pids) {
@@ -2050,7 +2065,7 @@ async function sendAll() {
     if (!(await claimRow(C, x))) { row.state = 'skipped'; bg.taken = (bg.taken || 0) + 1; try { await W.batchSave(log); } catch {} continue; }
     try {
       const e = emailFor(C, x, false);
-      const sent = await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.pids, C.card !== false, true), e.pids)), ...attsOf(C), ...fromObj(C), ...(C.followup ? { reply: true } : {}) });
+      const sent = await W.send({ to: x.email, subject: e.subject, html: emailHtml(withSig(emailDoc(e.inner, e.doc, C.card !== false, true), e.pids)), ...attsOf(C), ...fromObj(C), ...(C.followup ? { reply: true } : {}) });
       row.state = 'sent'; row.t = Date.now(); log.lastAt = row.t; bg.done++; C.done = bg.done; streak = 0;
       try {
         const planned = useAuto ? await planAutoFor(C, plan, x, e.pids, sent && sent.thread) : '';
@@ -2267,6 +2282,7 @@ document.addEventListener('keydown', (e) => { if (e.target.id === 'olopin' && e.
 document.addEventListener('keydown', (e) => { if (e.target.id === 'c-subject' && e.key === 'Enter') e.preventDefault(); });
 document.addEventListener('mousedown', (e) => { if (e.target.closest('.tbtn,.tokbtn')) e.preventDefault(); });
 $app.addEventListener('change', (e) => {
+  if (e.target.id === 'c-other' && S.compose) { readEditors(); lgOtherPick(S.compose, e.target.value); render(); return; }
   // 0.1.40: an edited answer or file is kept in the sheet, so Orion sees the same text.
   if ((e.target.id === 'aireply' || e.target.id === 'aifile') && S.warmPop) {
     const P = S.warmPop; const x = findRow(P.pid, P.email); const r = x && replyAnywhere(x); if (!r) return; const y = r.y;
@@ -2289,6 +2305,7 @@ $app.addEventListener('input', (e) => {
   if (e.target.id === 'aireply' && S.warmPop) { S.warmPop.draft = e.target.value; return; }
   if (e.target.id === 'q') { S.q = e.target.value; render(); }
   if (e.target.id === 'c-why' && S.compose) { const C = S.compose; const x = C.to[C.cur] || C.to[0]; C.whyText[x.email] = e.target.value; refreshPreview(); document.querySelectorAll('[data-rcp]').forEach((b) => {}); return; }
+  if (e.target.id === 'c-site' && S.compose) { S.compose.site = e.target.value; e.target.classList.toggle('need', !lgLinkOk(e.target.value)); refreshPreview(); return; }
   if (e.target.id === 'c-link' && S.compose) { const C = S.compose, k = curKey(C); C.links[k] = e.target.value; e.target.classList.toggle('need', !lgLinkOk(e.target.value)); refreshPreview(); return; }
   if (e.target.id === 'c-subject' || e.target.id === 'c-body') { readEditors(); if (S.compose) S.compose.dirty.add(curKey(S.compose)); refreshPreview(); }
   if (e.target.dataset && e.target.dataset.cmd === 'foreColor') { document.execCommand('foreColor', false, e.target.value); readEditors(); refreshPreview(); }
