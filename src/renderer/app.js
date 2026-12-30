@@ -22,7 +22,7 @@ const $app = document.getElementById('app');
 const PROJECTS = [
   { id: 'spna', edition: '8th Edition · 2027', tag: 'Underwater robotics', key: 1, judges: true,  name: 'SeaPerch North Africa', legacy: 'SeaPerch-Underwater-Robotics-Legacy-Deck.pdf', tab: 'SeaPerch North Africa', c: 'EG', logo: 'assets/logos/spna.png', pack: 'SeaPerch-North-Africa-2027-Partner-Pack.pdf', guide: 'SeaPerch-North-Africa-2027-Participants-Guide.pdf', hint: 'Students build and pilot their own underwater robots, then compete in a regional final.', highlight: "Its winners qualify to represent the region at the International SeaPerch Challenge in Maryland, USA", stats: [["560+", "teams so far"], ["5,500+", "students"], ["15", "teams sent to the USA"]] },
   { id: 'gr', edition: '8th Edition', tag: 'Ground robotics', key: 1, judges: true,  name: 'Ground Robotics', pack: 'Ground-Robotics-2027-Partner-Pack.pdf', guide: 'Ground-Robotics-2027-Participants-Guide.pdf', legacy: 'Ground-Robotics-Legacy-Deck.pdf', tab: 'Ground Robotics', c: 'EG', logo: 'assets/logos/gr.png', hint: 'School teams design and program ground robots to clear real-world challenge courses.', highlight: "It includes Minesweepers, the first international outdoor robotics competition on humanitarian demining, with IEEE RAS as technical partner", stats: [["8th", "edition"], ["80", "participants"]] },
-  { id: 'afc', edition: '', tag: 'Fintech innovation', key: 1, judges: true,  name: 'Arab FinTech Challenge', pack: 'AFC-2027-Sponsorship-Packages.pdf', guide: 'AFC-2027-Participants-Guide.pdf', legacy: 'AFC-Legacy-Deck.pdf', tab: 'Arab FinTech', c: 'EG', logo: 'assets/logos/afc.png', hint: 'Young innovators pitch fintech solutions to banks, investors and regulators.', highlight: "Egypt's teams come through the Central Bank of Egypt's FinTech Got Talent, and the 2026 final ran inside the Jordan FinTech Festival with teams from six Arab countries", stats: [["4", "editions"], ["5+", "countries in each final"]] },
+  { id: 'afc', edition: '', tag: 'Fintech innovation', key: 1, judges: true,  name: 'Arab FinTech Challenge', pack: 'AFC-2027-Sponsorship-Packages.pdf', guide: 'AFC-2027-Participants-Guide.pdf', legacy: 'AFC-Legacy-Deck.pdf', tab: 'Arab FinTech', c: 'AE', tel: 'EG', logo: 'assets/logos/afc.png', hint: 'Young innovators pitch fintech solutions to banks, investors and regulators.', highlight: "Egypt's teams come through the Central Bank of Egypt's FinTech Got Talent, and the 2026 final ran inside the Jordan FinTech Festival with teams from six Arab countries", stats: [["4", "editions"], ["5+", "countries in each final"]] },
   { id: 'dt', edition: '2026 Edition', tag: 'Deep-tech builders', key: 1, judges: true,  name: 'Deep Tech Geeks', tab: 'Deep Tech Geeks', c: 'EG', logo: 'assets/logos/dt.png', hint: 'A builder program for students working on hard-tech ideas: hardware, biotech, advanced computing.', highlight: "It is sponsored by the Academy of Scientific Research and Technology, with the Ministry of Education and Misr El Kheir Foundation", stats: [["2026", "Egypt edition"], ["6", "deep-tech tracks"]] },
   { id: 'aiiot', edition: '10th Edition', tag: 'AI & IoT', key: 1, judges: true,  name: 'Egypt AI & IoT', tab: 'Egypt AI & IoT', c: 'EG', logo: 'assets/logos/aiiot.png', hint: 'Hands-on competition where teams ship connected, AI-powered prototypes.', highlight: "It is organized by the Ministry of Education and the NTRA and delivered by GIE, and the 10th edition drew 350+ university projects and 400 STEM-school projects", stats: [["10th", "edition"], ["750+", "projects registered"], ["27", "countries in the network"]] },
   { id: 'fanni', edition: '6th Edition', tag: 'Vocational innovation', key: 0, judges: true,  name: 'Fanni Mobtaker', tab: 'فني مبتكر', c: 'EG', logo: 'assets/logos/fanni.jpg', hint: 'Technical and vocational students turn practical skills into working inventions.', highlight: "It is Egypt's leading platform for vocational innovation, backed by the Academy of Scientific Research and Technology", stats: [["6th", "edition"], ["2020", "running since"]] },
@@ -258,7 +258,7 @@ function prevTagOf(note) {
 function phoneText(v, p) {
   let t = String(v == null ? '' : v).trim();
   if (/^\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, '');
-  if (p && p.c === 'EG' && (/^1[0125]\d{8}$/.test(t) || /^[2-9]\d{7,8}$/.test(t))) t = '0' + t;
+  if (telOf(p) === 'EG' && (/^1[0125]\d{8}$/.test(t) || /^[2-9]\d{7,8}$/.test(t))) t = '0' + t;
   return t;
 }
 // 0.1.45: the 3olomngy button shows only after 5 clicks on the GIE logo and the right number, on every computer, every time.
@@ -1670,12 +1670,14 @@ function waText(x, stage) {
   const t = WA_TPL[x.p.id](); const b = stage === 'first' ? (prevYear(x) ? t.prev : t.first) : stage === 'fu' ? t.fu[x.row % t.fu.length] : t.re;
   return `${b}\n\n${WA_STOP}`;
 }
+// tel: the country a local number belongs to, when it is not the project's region (Arab FinTech sits under the UAE, its people wrote Egyptian numbers).
+const telOf = (p) => (p && (p.tel || p.c)) || '';
 // First number in column F, in international form without "+" (Egypt 20, UAE 971).
 function waPhone(x) {
   let d = String(x.phone || '').split(/[\/,;|]|\bor\b|او|أو/)[0].replace(/[^\d+]/g, '');
   if (d.startsWith('+')) d = d.slice(1); else if (d.startsWith('00')) d = d.slice(2);
-  else if (d.startsWith('0')) d = (x.p.c === 'AE' ? '971' : '20') + d.slice(1);
-  else if (x.p.c === 'EG' && /^1\d{9}$/.test(d)) d = '20' + d;
+  else if (d.startsWith('0')) d = (telOf(x.p) === 'AE' ? '971' : '20') + d.slice(1);
+  else if (telOf(x.p) === 'EG' && /^1\d{9}$/.test(d)) d = '20' + d;
   return /^\d{10,15}$/.test(d) ? d : '';
 }
 const WA_RE = /WhatsApp (first|follow-up|reminder) by \S+ on (\d{4}-\d{2}-\d{2})/g;

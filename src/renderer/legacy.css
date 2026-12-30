@@ -67,15 +67,15 @@
 .dtip{position:fixed;z-index:9999;pointer-events:none;background:#1E2426;color:#fff;font:12.5px/1.55 Inter,sans-serif;padding:8px 11px;border-radius:9px;white-space:pre-line;box-shadow:0 10px 26px rgba(21,27,29,.25);max-width:300px}
 .lgcc{width:540px;max-width:100%;overflow:hidden;display:flex;flex-direction:column;padding:0;text-align:left;font:inherit;color:#1E2426;cursor:pointer}.lgcc>div{width:100%;box-sizing:border-box}
 
-.dwin{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}@media(min-width:1180px){.dwin{grid-template-columns:repeat(var(--n),1fr)}}@media(max-width:1179px){.dwin a:last-child:nth-child(odd){grid-column:1/-1}}
-.dwg{border-left:4px solid var(--pc);padding-left:16px}.dwh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}.dwh h3{margin:0;font:700 15px 'Space Grotesk',sans-serif;color:#1E2426}.dwh button{background:none;border:none;padding:5px 0;font:600 13px Inter,sans-serif;color:#2E58A6;cursor:pointer}.dwh button:hover{text-decoration:underline}
+.dwin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(min-width:1180px){.dwin{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.dwl2{display:flex;flex-direction:column;gap:9px}.dwg .dwin{padding:12px 0 8px}.dwb{position:relative;width:100%;box-sizing:border-box;min-height:52px;display:flex;align-items:center;gap:12px;padding:0 18px;border:none;border-left:5px solid var(--tl);border-radius:12px;background:var(--tb);color:var(--tt);font:500 13px Inter,sans-serif;text-align:left;cursor:pointer;overflow:hidden}.dwb b{position:relative;font:700 16px 'Space Grotesk',sans-serif}.dwb>span{position:relative;color:var(--ts)}.dwb>svg{position:relative;margin-left:auto}.dwb .wart{right:58px;top:3px;bottom:3px;width:130px;background-position:center}.dwb:hover{filter:brightness(1.08)}.lt-FN .dwb:hover{filter:brightness(.97)}.dwb:focus-visible{outline:2px solid #1E2426;outline-offset:2px}
 .dg1{min-width:0;flex:1 1 0}.deven .dgb{flex:1}.deven .dq:has(.dgr) .dgb{flex:0 0 auto}.deven .dg1{align-content:center}.deven .dq:not(:has(.dgr)) .dseg{height:34px}.dq:not(:has(.dgr)) .dg1 svg{width:52px;height:70px}.dq:not(:has(.dgr)) .dg1 b{font-size:36px}.dtop .dcols{margin:auto 0}
 
 /* 0.1.47: the list reads from the left in both languages */
 .lgt .nm{text-align:left}.lgt .tx{font-weight:400}.lgf select.input{text-overflow:ellipsis;padding-right:26px}
 
 /* the success stories: folded to one row, or open */
-.dwc{position:relative;scroll-margin-top:12px}.dwc header{padding-right:150px}.dfold{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #D5DCDC;border-radius:999px;padding:8px 15px;font:600 13px Inter,sans-serif;color:#1E2426;cursor:pointer}.dfold:hover{background:#F2F5F5}.dfold.top{position:absolute;top:22px;right:24px}.dfold.end{align-self:center}
+.dwc{position:relative;scroll-margin-top:12px}.dwc header{padding-right:150px}.dfold{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid #D5DCDC;border-radius:999px;padding:8px 15px;font:600 13px Inter,sans-serif;color:#1E2426;cursor:pointer}.dfold:hover{background:#F2F5F5}.dfold.top{position:absolute;top:22px;right:24px}
 .dline text.v{font-size:13px;font-weight:600;fill:#1E2426}.dtop .dline text{font-size:13px}
 
 /* Egypt and the UAE apart */
@@ -93,3 +93,4 @@
 .themed.lt-FN{background:linear-gradient(120deg,#073F69 0%,#0A5C95 60%,#0A6FB3 100%)!important}.dhero.themed.lt-FN .dhi h2{color:#F9C21C}.themed.lt-FN{border-bottom-color:#F9C21C}.dhero.themed.lt-UW .dhi h2{color:#C9C8FF}
 @media(prefers-reduced-motion:reduce){.wc{transition:none}.wc:hover{transform:none}}
 .dhero.themed>.wart{left:25.500%;right:auto;top:30px;bottom:30px;width:12.500%;background-position:center;pointer-events:none}@media(max-width:1179px){.dhero.themed>.wart{display:none}}
+.dwc.shut{padding-bottom:22px}

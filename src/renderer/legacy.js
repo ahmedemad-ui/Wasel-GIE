@@ -124,7 +124,7 @@ function legFilters(c) {
   const D = WNORM.DETAILS[c]; const f = []; const has = (k) => D.find((d) => d.key === k); const add = (k, l, a) => f.push({ k, l, a });
   if (has('comp')) add('comp', 'Competition', 'All competitions'); if (has('track')) add('track', 'Track', 'All tracks'); if (has('cat')) add('cat', 'Category', 'All categories'); add('orgType', 'University / school', 'All types'); if (has('stype')) add('stype', 'School type', 'All school types'); f.push({ k: 'org', l: 'Institution', a: 'Type a name', text: true });
   add('year', 'Year', 'All years'); add('result', 'Result', 'All results'); add('gender', 'Boys / girls', 'Both'); add('role', 'Role', 'All roles'); add('gov', WNORM.AE_PROG.has(c) ? 'Emirate' : 'Governorate', WNORM.AE_PROG.has(c) ? 'All emirates' : 'All governorates'); add('country', 'Country', 'All countries'); if (has('ministry')) add('ministry', 'Ministry team', 'All teams'); f.push({ k: 'sup', l: 'Supervisor', a: 'Type a name', text: true });
-  f.push({ k: 'st', l: 'Email status', a: 'Any status', fix: [['new', 'Not sent yet'], ['sent', 'Sent'], ['replied', 'Replied'], ['bounced', 'Email no longer works'], ['noemail', 'No email, phone only'], ['none', 'No email and no phone']], person: true }); f.push({ k: 'back', l: 'Came back', a: 'Everyone', fix: [['y', 'Joined more than one season'], ['n', 'Joined one season']], person: true });
+  f.push({ k: 'st', l: 'Email status', a: 'Any status', fix: [['new', 'Not sent yet'], ['sent', 'Sent'], ['replied', 'Replied'], ['bounced', 'Email no longer works'], ['noemail', 'No email, phone only']], person: true }); f.push({ k: 'back', l: 'Came back', a: 'Everyone', fix: [['y', 'Joined more than one season'], ['n', 'Joined one season']], person: true });
   return f;
 }
 const ORDER = { year: (a, b) => String(b).localeCompare(String(a)), result: (a, b) => WNORM.RESULTS.indexOf(b) - WNORM.RESULTS.indexOf(a) };
@@ -246,8 +246,8 @@ document.addEventListener('click', async (e) => {
   if (a === 'prog') { legPeopleReset(); L.p = v; L.page = 'people'; S.country = lgp(v).c; S.view = 'legacy'; return render(); }
   if (a === 'retry') { L.err = ''; return render(); }
   if (a === 'dash') { L.dash = v; L.winP = ''; return render(); }
-  if (a === 'winp') { L.winP = v; return render(); }
-  if (a === 'winfold') { L.winO = !L.winO; if (!L.winO) L.winP = ''; render(); if (!L.winO) { const c = document.querySelector('.dwc'); if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({ block: 'start' }); } return; }
+  if (a === 'winfold') { L.winShut = !L.winShut; return render(); }
+  if (a === 'winp') { const o = L.winOpen || (L.winOpen = new Set()); if (o.has(v)) o.delete(v); else o.add(v); return render(); }
   if (a === 'dclear') { L.df = {}; return render(); }
   if (a === 'drill') { const c = d.p || L.dash; if (!lgp(c)) return; const df = { ...L.df }; legPeopleReset(); L.p = c; L.f = { ...df, [d.k]: d.k === 'result' && v !== 'Winner' ? '+' + v : v }; L.page = 'people'; S.country = lgp(c).c; return render(); }
   if (a === 'clear') { const s = new Set(L.sel); legPeopleReset(); L.sel = s; return render(); }
