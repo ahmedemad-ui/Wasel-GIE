@@ -41,10 +41,11 @@ async function legRefresh(strict) {
 const pctOf = (u) => (u.n ? `${Math.floor((u.ok / u.n) * 1000) / 10}%` : '0%');
 // Rows of one program, straight from the sheet. The copy on this computer is renewed with them.
 async function legLoad(c) {
-  const r = await W.legacy({ action: 'legacyLoad', p: c }); const same0 = S.lg.rows[c] && JSON.stringify(S.lg.rows[c]) === JSON.stringify(r.rows); S.lg.stamp[c] = r.stamp || 0; (S.lg.live || (S.lg.live = {}))[c] = true;
+  const H = S.lg.h || (S.lg.h = {}); let r = await W.legacy({ action: 'legacyLoad', p: c, gz: true, have: S.lg.rows[c] ? H[c] || '' : '' }); if (r.same) r = { ...r, rows: S.lg.rows[c] }; H[c] = r.h || '';
+  const same0 = S.lg.rows[c] && (r.rows === S.lg.rows[c] || JSON.stringify(S.lg.rows[c]) === JSON.stringify(r.rows)); S.lg.stamp[c] = r.stamp || 0; (S.lg.live || (S.lg.live = {}))[c] = true;
   if (!same0) { S.lg.rows[c] = r.rows; LGM.delete('lg-' + c); IDX = null; S.lg.ver++; }
   if (r.rows.length > 1) { const st = S.lg.stats[c], s = { ...legCount(c), stamp: r.stamp || 0 }; const same = st && Object.keys(s).every((k) => st[k] === s[k]); S.lg.stats[c] = s; if (S.lg.owner && !same) W.legacy({ action: 'legacyStats', p: c, stats: s }).catch(() => {}); }
-  if (W.legCopySet) W.legCopySet({ p: c, data: { rows: r.rows, stamp: r.stamp || 0, n: S.lg.n[c] || 0, at: Date.now() } }).catch(() => {}); return !same0;
+  if (W.legCopySet) W.legCopySet({ p: c, data: { rows: r.rows, h: H[c], stamp: r.stamp || 0, n: S.lg.n[c] || 0, at: Date.now() } }).catch(() => {}); return !same0;
 }
 const legLoaded = (p) => !!S.lg.rows[p.lg];
 const LGB = {};
@@ -54,14 +55,23 @@ async function legFresh(p) { const c = legCode(p); if (S.lg.rows[c] && S.lg.live
 // Rows to look at: the copy on this computer opens at once, then it is compared with the sheet in the background.
 async function legEnsure(p) {
   const c = legCode(p); if (S.lg.rows[c]) return; let k = null; try { k = W.legCopyGet ? await W.legCopyGet(c) : null; } catch {} if (S.lg.rows[c]) return;
-  if (!k || !Array.isArray(k.rows) || !k.rows.length) return legFresh(c);
-  S.lg.rows[c] = k.rows; S.lg.stamp[c] = k.stamp || 0; LGM.delete('lg-' + c); IDX = null; S.lg.ver++;
+  if (!k || !Array.isArray(k.rows) || !k.rows.length) { await legQuick(true); if (S.lg.rows[c]) { legBack([c]); return; } return legFresh(c); }
+  S.lg.rows[c] = k.rows; (S.lg.h || (S.lg.h = {}))[c] = k.h || ''; S.lg.stamp[c] = k.stamp || 0; LGM.delete('lg-' + c); IDX = null; S.lg.ver++;
   legBack([c]);
+}
+// 0.1.51: a computer with no copy yet asks for every program at once, packed, the moment someone signs in. It does not wait for a page to be opened.
+function legQuick(now) {
+  const lg = S.lg; if (lg.quick) return lg.quick; if (!W.legacy || isOloUser()) return Promise.resolve();
+  return (lg.quick = (async () => {
+    try { if (!now && W.legCopyGet && await W.legCopyGet('AFC')) return; const r = await W.legacy({ action: 'legacyAll' }); if (lg !== S.lg || !r) return;
+      for (const c of Object.keys(r)) { const z = r[c]; if (!z || !Array.isArray(z.rows) || z.rows.length < 2 || lg.rows[c]) continue; lg.rows[c] = z.rows; (lg.h || (lg.h = {}))[c] = z.h; lg.stamp[c] = z.stamp || 0; LGM.delete('lg-' + c); IDX = null; lg.ver++; if (W.legCopySet) W.legCopySet({ p: c, data: { rows: z.rows, h: z.h, stamp: z.stamp || 0, n: z.rows.length - 1, at: Date.now() } }).catch(() => {}); }
+    } catch {} // an older bridge: the programs are read one by one, as before
+  })());
 }
 // Right after sign-in, quietly: programs with no copy here, or whose sheet changed since, are fetched one by one; then the counts are prepared.
 async function legWarm() {
   if (S.lg.warm || !S.lg.synced || !S.lg.me || !S.lg.me.L) return; S.lg.warm = true; const lg = S.lg;
-  for (const p of window.LPROJ) { const c = p.lg; if (!lg.n[c] || lg !== S.lg) continue; try { if (!lg.rows[c]) { const k = W.legCopyGet ? await W.legCopyGet(c) : null; if (k && Array.isArray(k.rows) && k.rows.length && (k.stamp || 0) === ((lg.stampNow || {})[c] || 0) && k.n === lg.n[c] && Date.now() - k.at < 432e5) { lg.rows[c] = k.rows; lg.stamp[c] = k.stamp || 0; LGM.delete('lg-' + c); IDX = null; lg.ver++; } else await legFresh(c); } await new Promise((r) => setTimeout(r, 60)); if (lg === S.lg && lg.rows[c]) legContacts(p); } catch {} await new Promise((r) => setTimeout(r, 120)); }
+  for (const p of window.LPROJ) { const c = p.lg; if (!lg.n[c] || lg !== S.lg) continue; try { if (!lg.rows[c]) { const k = W.legCopyGet ? await W.legCopyGet(c) : null; if (k && Array.isArray(k.rows) && k.rows.length && (k.stamp || 0) === ((lg.stampNow || {})[c] || 0) && k.n === lg.n[c] && Date.now() - k.at < 432e5) { lg.rows[c] = k.rows; (lg.h || (lg.h = {}))[c] = k.h || ''; lg.stamp[c] = k.stamp || 0; LGM.delete('lg-' + c); IDX = null; lg.ver++; } else await legFresh(c); } await new Promise((r) => setTimeout(r, 60)); if (lg === S.lg && lg.rows[c]) legContacts(p); } catch {} await new Promise((r) => setTimeout(r, 120)); }
 }
 // A page opened from the copy is compared with the sheet once, in the background.
 function legBack(codes) { const T = S.lg.tried || (S.lg.tried = new Set()); for (const c of codes) if (S.lg.rows[c] && !(S.lg.live && S.lg.live[c]) && !T.has(c)) { T.add(c); legFresh(c).then((ch) => { if (ch && S.view === 'legacy' && !S.compose) render(); }).catch(() => {}); } }

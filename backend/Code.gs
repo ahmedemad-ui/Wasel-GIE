@@ -284,7 +284,8 @@ function legacy_(req, user) {
   if (isOlo_(user) || !sees_(user, 'L')) throw new Error('Access denied');
   var ls = legSS_();
   if (a === 'legacySync') return legSync_(ls, user);
-  if (a === 'legacyLoad') return legLoad_(ls, req.p);
+  if (a === 'legacyLoad') return req.gz ? legPacked_(ls, req.p, req.have) : legLoad_(ls, req.p);
+  if (a === 'legacyAll') return legAll_(ls);
   if (a === 'legacyNames') { var nt = ls.getSheetByName('Names'); return nt && nt.getLastRow() > 1 ? nt.getRange(2, 1, nt.getLastRow() - 1, 3).getDisplayValues() : []; }
   if (a === 'legacySubmit') return legSubmit_(ls, req, user);
   if (a === 'legacyRows') return legRows_(ls, req.id, user);
@@ -311,6 +312,35 @@ function legSync_(ls, user) {
   return { stamp: prop_('LSTAMP', {}), n: n, sent: sent, stats: prop_('LSTATS', {}), options: prop_('LOPT', {}), uploads: uploads_(ls, user).slice(-60) };
 }
 function legLoad_(ls, p) { var sh = legTab_(ls, p); if (!sh || sh.getLastRow() < 2) return { stamp: prop_('LSTAMP', {})[p] || 0, rows: [LHEAD] }; return { stamp: prop_('LSTAMP', {})[p] || 0, rows: sh.getRange(1, 1, sh.getLastRow(), LHEAD.length).getDisplayValues() }; }
+
+// 0.1.51: the same rows, packed (about 1/8 of the size). "have" is the mark of the rows the app already holds: when nothing changed, nothing is sent.
+// A packed copy of each program is kept in the hidden tab "Quick copy", so a first opening gets every program in one answer without reading 34,000 rows.
+var QUICK = 'Quick copy', CELL = 45000;
+function legPacked_(ls, p, have) {
+  var d = legLoad_(ls, p), j = JSON.stringify(d.rows);
+  var h = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, j, Utilities.Charset.UTF_8));
+  if (have && have === h && quickMark_(ls, p) === h) return { stamp: d.stamp, h: h, same: true };
+  var gz = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(j, 'application/json')).getBytes());
+  try { quickSave_(ls, p, h, d.stamp, gz); } catch (e) {} // only a faster copy: the answer never depends on it
+  return have && have === h ? { stamp: d.stamp, h: h, same: true } : { stamp: d.stamp, h: h, gz: gz };
+}
+function quickRow_(sh, p) { var n = sh.getLastRow(); if (n < 2) return 0; var v = sh.getRange(2, 1, n - 1, 1).getDisplayValues(); for (var i = 0; i < v.length; i++) if (v[i][0] === p) return i + 2; return 0; }
+function quickMark_(ls, p) { var sh = ls.getSheetByName(QUICK), r = sh ? quickRow_(sh, p) : 0; return r ? sh.getRange(r, 2).getDisplayValue().slice(1) : ''; }
+function quickSave_(ls, p, h, stamp, gz) {
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var sh = ls.getSheetByName(QUICK); if (!sh) { sh = ls.insertSheet(QUICK, ls.getSheets().length); sh.getRange(1, 1, 1, 4).setValues([['Program', 'Mark', 'Stamp', 'Packed copy, made by Wasel']]); sh.hideSheet(); }
+    var c = []; for (var i = 0; i < gz.length; i += CELL) c.push('.' + gz.slice(i, i + CELL));
+    var need = 4 + c.length; if (sh.getMaxColumns() < need) sh.insertColumnsAfter(sh.getMaxColumns(), need - sh.getMaxColumns());
+    var r = quickRow_(sh, p) || Math.max(2, sh.getLastRow() + 1), row = [p, '.' + h, String(stamp), String(c.length)].concat(c); while (row.length < sh.getMaxColumns()) row.push('');
+    sh.getRange(r, 1, 1, row.length).setValues([row]);
+  } finally { lock.releaseLock(); }
+}
+function legAll_(ls) {
+  var sh = ls.getSheetByName(QUICK), out = {}; if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, sh.getLastColumn()).getDisplayValues().forEach(function (r) { var n = +r[3]; if (LTABS[r[0]] && n) out[r[0]] = { h: r[1].slice(1), stamp: +r[2] || 0, gz: r.slice(4, 4 + n).map(function (x) { return x.slice(1); }).join('') }; });
+  return out;
+}
 
 // ---- the Import ---- a sheet waits in the "Waiting" tab until the owner decides. Nothing reaches a program before that.
 var MAXROWS = 20000;

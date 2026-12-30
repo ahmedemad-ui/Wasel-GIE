@@ -178,8 +178,10 @@ handle('data:export', async ({ tab, side, name }) => {
 });
 handle('data:setStatus', ({ tab, row, email, status, note, add, phone }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note, add, phone }));
 // 0.1.45: Legacy (past participants), who sees what, and the Import. The data bridge checks every one of these again.
-const LEG_ACTIONS = new Set(['accessGet', 'accessSet', 'legacySync', 'legacyLoad', 'legacyNames', 'legacySubmit', 'legacyRows', 'legacyDecide', 'legacyUndo', 'legacyOption', 'legacyStats']);
-handle('leg:call', (req) => { if (!req || !LEG_ACTIONS.has(req.action)) throw new Error('Unknown action'); return google.bridge(settings().bridgeUrl, { ...req }); });
+const LEG_ACTIONS = new Set(['accessGet', 'accessSet', 'legacySync', 'legacyLoad', 'legacyAll', 'legacyNames', 'legacySubmit', 'legacyRows', 'legacyDecide', 'legacyUndo', 'legacyOption', 'legacyStats']);
+handle('leg:call', (req) => { if (!req || !LEG_ACTIONS.has(req.action)) throw new Error('Unknown action'); return google.bridge(settings().bridgeUrl, { ...req }).then((d) => (/^legacy(Load|All)$/.test(req.action) ? legUnpack(d) : d)); });
+// 0.1.51: Legacy rows come packed. They are opened here, so the pages get plain rows as before.
+async function legUnpack(d) { const { promisify } = require('util'), un = promisify(require('zlib').gunzip); const one = async (z) => { if (z && z.gz) { z.rows = JSON.parse((await un(Buffer.from(z.gz, 'base64'))).toString()); delete z.gz; } return z; }; if (!d || d.gz || d.rows || d.same) return one(d); for (const k of Object.keys(d)) await one(d[k]); return d; }
 // A copy of each Legacy program stays on this computer so it opens at once: compressed and encrypted (AES-256, the key sits in the
 // system keychain like the Google session), for this account only. It is deleted at sign-out or when Legacy is hidden from this person.
 const zlib = require('zlib'), crypto = require('crypto'); const legDir = () => path.join(app.getPath('userData'), 'legacy-copy');

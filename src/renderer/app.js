@@ -685,7 +685,7 @@ async function sync(silent) {
   if (!silent) { S.loading = true; render(); }
   let changed = true;
   try {
-    await legAccess(); const tabs = await W.loadData(); const sig = JSON.stringify(tabs); changed = sig !== S.tabsSig; S.tabsSig = sig;
+    if (!S.lg.quick) legQuick(); await legAccess(); const tabs = await W.loadData(); const sig = JSON.stringify(tabs); changed = sig !== S.tabsSig; S.tabsSig = sig;
     if (await legRefresh()) changed = true;
     S.tabs = tabs;
     S.lastSync = new Date();
