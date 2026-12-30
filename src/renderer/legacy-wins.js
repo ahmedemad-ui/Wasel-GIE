@@ -1,0 +1,28 @@
+// What our teams achieved, from public pages. Each one keeps its source. A team is shown only when it is in our own records.
+// p: program; team: how the team is found in the records; org: institution, when the name alone is not enough; lvl: 1 world, 2 region or Africa, 3 Egypt.
+const LWINS = [
+  { p: 'UW', n: 'Stingray', team: /^stingray/, r: '3rd in the world', e: 'MATE ROV World Championship, USA', y: 2023, lvl: 1, u: 'https://20693798.fs1.hubspotusercontent-na1.net/hubfs/20693798/Winners%20-%202023%20Awards-MATE%20ROV%20Competition.pdf' },
+  { p: 'UW', n: 'M.I.A. Robotics', team: /^mia|madeinalexandria/, r: '4th in the world', e: 'MATE ROV World Championship, USA', y: 2024, lvl: 1, u: 'https://www.competitionsciences.org/organizations/alexandria-university/' },
+  { p: 'UW', n: 'Overflow Robotics', team: /^overflow/, r: '5th in the world', e: 'MATE ROV World Championship, Canada', y: 2026, lvl: 1, u: 'https://overflowrobotics.com/about/' },
+  { p: 'UW', n: 'Aquaphoton Academy', team: /^aquaphoton/, r: '5th in the world', e: 'MATE ROV World Championship, USA', y: 2023, lvl: 1, u: 'https://eg.linkedin.com/company/egyptrov' },
+  { p: 'UW', n: 'RE. Marine 1', team: /^remarine1$/, r: '8th of 148 teams', e: 'International SeaPerch Challenge, USA', y: 2023, lvl: 1, u: 'https://www.nu.edu.eg/news/our-students-omar-ahmed-and-ahmed-fawzy-winning-8th-place-international-seaperch-challenge' },
+  { p: 'AI', n: 'Egypt’s STEM schools', any: 1, r: '1st in Africa', e: 'Africa IoT and AI Challenge, Dubai', y: 2021, lvl: 2, u: 'https://egyptian-gazette.com/technology/nigeria-morocco-and-egypt-won-1st-places-in-finals-of-africa-iot-and-ai-challenge-2021/' },
+  { p: 'WA', n: 'Blue Tech, Kuwait', team: /^bluetech/, r: '1st in West Asia', e: 'Qualified for the international final in the USA', y: 2022, lvl: 2, u: 'https://sharjah24.ae/en/Articles/2022/04/05/AASTS-hosts-finals-of-West-Asian-SeaPerch' },
+  { p: 'WA', n: 'Viper Diver, Abu Dhabi', team: /^viperdiver/, r: '1st in West Asia', e: 'Qualified for the international final in the USA', y: 2024, lvl: 2, u: 'https://www.acs.sch.ae/news/acs-students-win-first-place-seaperch-west-asia-challenge' },
+  { p: 'WA', n: 'AquaVortex', team: /^aquavortex/, r: '1st in West Asia', e: 'SeaPerch West Asia, middle schools', y: 2026, lvl: 2, u: 'https://gie.xyz/seaperch-west-asia-2026-regional-finals-conclude-top-innovators-qualify-for-the-international-challenge-in-the-usa/' },
+  { p: 'AI', n: 'AION Innovations', team: /^aioninnovations/, r: 'Backed by Flat6Labs', e: 'Smart home company in Giza', y: 0, lvl: 3, u: 'https://pitchbook.com/profiles/company/490332-52' },
+  { p: 'AI', n: 'Aorta Vision', team: /^aortavision/, r: '1st in Egypt', e: 'University Innovation Summit, university students', y: 2026, lvl: 3, u: 'https://egyptinnovate.com/en/news/winners-announced-at-the-conclusion-of-the-first-university-innovation-summit-2026' },
+  { p: 'AI', n: 'Revive', team: /^revive$/, r: '3rd in Egypt', e: 'University Innovation Summit, university students', y: 2026, lvl: 3, u: 'https://egyptinnovate.com/en/news/winners-announced-at-the-conclusion-of-the-first-university-innovation-summit-2026' },
+  { p: 'UW', n: 'Matrix', team: /^matrix/, r: '1st in Egypt', e: 'MATE ROV Egypt, then the World Championship', y: 2022, lvl: 3, u: 'https://rovegypt.com/2022-rangers-scores/' },
+  { p: 'FN', n: 'SHELD', team: /^sheld/, r: '1st in Egypt', e: 'Fanni Mobtaker, applied technology schools', y: 2026, lvl: 3, u: 'https://alahalygate.com/archives/374871' },
+  { p: 'FN', n: 'Cleaning Solar', team: /^cleaningsolar/, r: '1st in Egypt', e: 'Fanni Mobtaker, technical schools', y: 2026, lvl: 3, u: 'https://www.youm7.com/story/2026/12/17/%D8%A3%D9%83%D8%A7%D8%AF%D9%8A%D9%85%D9%8A%D8%A9-%D8%A7%D9%84%D8%A8%D8%AD%D8%AB-%D8%A7%D9%84%D8%B9%D9%84%D9%85%D9%89-%D8%AA%D8%AE%D8%AA%D8%AA%D9%85-%D8%A7%D9%84%D9%86%D8%B3%D8%AE%D8%A9-%D8%A7%D9%84%D8%B3%D8%A7%D8%AF%D8%B3%D8%A9-%D9%85%D9%86-%D9%85%D8%B3%D8%A7%D8%A8%D9%82%D8%A9-%C2%AB%D9%81%D9%86%D9%8A-%D9%85%D8%A8%D8%AA%D9%83%D8%B1%C2%BB/7659144' },
+  { p: 'FN', n: 'Handix', team: /^handix/, r: '2nd in Egypt', e: 'Fanni Mobtaker, applied technology schools', y: 2026, lvl: 3, u: 'https://almalnews.com/2154626/30-%D8%A3%D9%84%D9%81-%D8%AC%D9%86%D9%8A%D9%87-%D9%84%D9%84%D9%81%D8%B1%D9%8A%D9%82-%D8%A7%D9%84%D9%81%D8%A7%D8%A6%D8%B2-%D8%A5%D8%B9%D9%84%D8%A7%D9%86-%D9%86%D8%AA%D8%A7%D8%A6%D8%AC/' },
+  { p: 'FN', n: 'Nano CPC', team: /^nanocpc/, r: '2nd in Egypt', e: 'Fanni Mobtaker, technical schools', y: 2026, lvl: 3, u: 'https://www.youm7.com/story/2026/12/17/%D8%A3%D9%83%D8%A7%D8%AF%D9%8A%D9%85%D9%8A%D8%A9-%D8%A7%D9%84%D8%A8%D8%AD%D8%AB-%D8%A7%D9%84%D8%B9%D9%84%D9%85%D9%89-%D8%AA%D8%AE%D8%AA%D8%AA%D9%85-%D8%A7%D9%84%D9%86%D8%B3%D8%AE%D8%A9-%D8%A7%D9%84%D8%B3%D8%A7%D8%AF%D8%B3%D8%A9-%D9%85%D9%86-%D9%85%D8%B3%D8%A7%D8%A8%D9%82%D8%A9-%C2%AB%D9%81%D9%86%D9%8A-%D9%85%D8%A8%D8%AA%D9%83%D8%B1%C2%BB/7659144' },
+];
+// The wins of these programs, the biggest first, each with the dated seasons the team was with us.
+const LWC = new Map();
+function legWins(codes) {
+  const k = codes.join() + S.lg.ver; if (LWC.has(k)) return LWC.get(k); const o = [];
+  for (const w of LWINS) { if (!codes.includes(w.p)) continue; const ys = new Set(); let hit = w.any; if (!w.any) for (const x of legContacts(lgp(w.p))) for (const r of x.parts) if (w.team.test(seasonKey(r.team)) || w.team.test(seasonKey(r.project))) { hit = 1; if (/^\d{4}$/.test(r.year)) ys.add(r.year); } if (hit) o.push({ ...w, ys: [...ys].sort() }); }
+  o.sort((a, b) => a.lvl - b.lvl || parseInt(a.r) - parseInt(b.r) || b.y - a.y); LWC.clear(); LWC.set(k, o); return o;
+}
