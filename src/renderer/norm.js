@@ -268,12 +268,12 @@ function result(v) {
   if (/regist|particip|attend|compet|took part|joined|exist|submitted|مشارك|مسجل|سجل|حضر/.test(k)) return { v: 'Took part' };
   return { v: '', odd: true };
 }
-const ROLES = ['Team leader', 'Member', 'Pilot', 'Copilot', 'Supervisor', NR];
+const ROLES = ['Team leader', 'Member', 'Supervisor', NR];
 function role(v) {
   const k = key(v); if (!k || blank(k)) return { v: '' };
   if (/superv|coach|mentor|instr|teacher|advis|مشرف|مدرب|معلم|مدرس|doctor|\bdr\b/.test(k) && !/leader/.test(k)) return { v: 'Supervisor' };
   if (/leader|captain|\bceo\b|head|قايد|قايد|ليدر/.test(k) && !/(electric|mechanic|software|media|hardware)[a-z]* (team )?(leader|head)/.test(k)) return { v: 'Team leader' };
-  if (/co ?-?pilot/.test(k)) return { v: 'Copilot' }; if (/pilot/.test(k)) return { v: 'Pilot' };
+  if (/pilot/.test(k)) return { v: 'Member' };
   if (/member|student|particip|engineer|electric|mechanic|software|media|tether|عضو|طالب|مشارك|designer|program|leader|cto|cfo|coo|market/.test(k)) return { v: 'Member' };
   return { v: '', odd: true };
 }

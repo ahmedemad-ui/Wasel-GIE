@@ -77,7 +77,7 @@ async function legWarm() {
 function legBack(codes) { const T = S.lg.tried || (S.lg.tried = new Set()); for (const c of codes) if (S.lg.rows[c] && !(S.lg.live && S.lg.live[c]) && !T.has(c)) { T.add(c); legFresh(c).then((ch) => { if (ch && S.view === 'legacy' && !S.compose) render(); }).catch(() => {}); } }
 function legNeed(codes) { legBack(codes); const m = codes.filter((c) => !S.lg.rows[c]); if (!m.length) return true; if (!S.lg.busy && !S.lg.err) { S.lg.busy = true; Promise.all(m.map((c) => legEnsure(c))).catch((e) => { S.lg.err = e.message; }).finally(() => { S.lg.busy = false; render(); }); } return false; }
 const LCOL = { org: 1, name: 2, role: 3, email: 4, phone: 5, src: 7, status: 8, note: 9 }; ['year', 'season', 'comp', 'track', 'cat', 'result', 'detail', 'orgType', 'stype', 'faculty', 'team', 'code', 'project', 'gender', 'gov', 'country', 'ministry', 'sup', 'supPhone', 'nameAr', 'orig', 'imp', 'id'].forEach((k, i) => { LCOL[k] = 11 + i; });
-const legObj = (r, row) => { const o = { row }; for (const k in LCOL) o[k] = r[LCOL[k]] || ''; if (o.org === NRT) o.org = ''; return o; };
+const legObj = (r, row) => { const o = { row }; for (const k in LCOL) o[k] = r[LCOL[k]] || ''; if (o.org === NRT) o.org = ''; if (/pilot/i.test(o.role)) o.role = 'Member'; return o; };
 function legContacts(p) {
   const hit = LGM.get(p.id); if (hit) return hit; const c = p.lg, sent = S.lg.sent[c] || {}, full = S.lg.rows[c]; const list = [];
   if (full) for (let i = 1; i < full.length; i++) { let r = full[i]; if (!r || (!r[2] && !r[4])) continue; const t = sent[i + 1]; if (t && t[4] === r[4]) { r = r.slice(); r[8] = t[8]; r[9] = t[9]; } list.push(legObj(r, i + 1)); }
@@ -157,7 +157,7 @@ function vLegacy() {
 function legFilters(c) {
   const D = WNORM.DETAILS[c]; const f = []; const has = (k) => D.find((d) => d.key === k); const add = (k, l, a) => f.push({ k, l, a });
   if (has('comp')) add('comp', 'Competition', 'All competitions'); if (has('track')) add('track', 'Track', 'All tracks'); if (has('cat')) add('cat', 'Category', 'All categories'); add('orgType', 'University / school', 'All types'); if (has('stype')) add('stype', 'School type', 'All school types'); f.push({ k: 'org', l: 'Institution', a: 'Type a name', text: true });
-  add('year', 'Year', 'All years'); add('result', 'Result', 'All results'); add('gender', 'Boys / girls', 'Both'); add('role', 'Role', 'All roles'); add('gov', WNORM.AE_PROG.has(c) ? 'Emirate' : 'Governorate', WNORM.AE_PROG.has(c) ? 'All emirates' : 'All governorates'); add('country', 'Country', 'All countries'); if (has('ministry')) add('ministry', 'Ministry team', 'All teams'); f.push({ k: 'sup', l: 'Supervisor', a: 'Type a name', text: true });
+  add('year', 'Year', 'All years'); add('result', 'Result', 'All results'); add('gender', 'Boys / girls', 'Both'); add('role', 'Role', 'All roles'); add('gov', WNORM.AE_PROG.has(c) ? 'Emirate' : 'Governorate', WNORM.AE_PROG.has(c) ? 'All emirates' : 'All governorates'); add('country', 'Country', 'All countries'); if (has('ministry')) add('ministry', 'Ministry team', 'All teams');
   f.push({ k: 'st', l: 'Email status', a: 'Any status', fix: [['new', 'Not sent yet'], ['sent', 'Sent'], ['replied', 'Replied'], ['bounced', 'Email no longer works'], ['noemail', 'No email, phone only']], person: true }); f.push({ k: 'back', l: 'New or returning', a: 'Everyone', fix: [['y', 'Returning: joined two seasons or more'], ['n', 'Joined one season']], person: true });
   return f;
 }
