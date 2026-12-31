@@ -164,7 +164,7 @@ handle('settings:set', (patch) => { const s = { ...readSettings(), ...patch }; w
 handle('data:load', async () => {
   const { bridgeUrl } = settings();
   if (!bridgeUrl) throw new Error('NO_SHEET');
-  return google.bridge(bridgeUrl, { action: 'load' });
+  return google.bridge(bridgeUrl, { action: 'load', v: app.getVersion(), os: process.platform });
 });
 // Owner-only tools (the data bridge refuses anyone else).
 handle('data:reset', ({ tab, side, expect }) => google.bridge(settings().bridgeUrl, { action: 'reset', tab, side, expect }));
@@ -178,7 +178,7 @@ handle('data:export', async ({ tab, side, name }) => {
 });
 handle('data:setStatus', ({ tab, row, email, status, note, add, phone }) => google.bridge(settings().bridgeUrl, { action: 'setStatus', tab, row, email, status, note, add, phone }));
 // 0.1.45: Legacy (past participants), who sees what, and the Import. The data bridge checks every one of these again.
-const LEG_ACTIONS = new Set(['accessGet', 'accessSet', 'legacySync', 'legacyLoad', 'legacyAll', 'legacyNames', 'legacySubmit', 'legacyRows', 'legacyDecide', 'legacyUndo', 'legacyOption', 'legacyStats']);
+const LEG_ACTIONS = new Set(['accessGet', 'accessSet', 'accessSeen', 'legacySync', 'legacyLoad', 'legacyAll', 'legacyNames', 'legacySubmit', 'legacyRows', 'legacyDecide', 'legacyUndo', 'legacyOption', 'legacyStats']);
 handle('leg:call', (req) => { if (!req || !LEG_ACTIONS.has(req.action)) throw new Error('Unknown action'); return google.bridge(settings().bridgeUrl, { ...req }).then((d) => (/^legacy(Load|All)$/.test(req.action) ? legUnpack(d) : d)); });
 // 0.1.51: Legacy rows come packed. They are opened here, so the pages get plain rows as before.
 async function legUnpack(d) { const { promisify } = require('util'), un = promisify(require('zlib').gunzip); const one = async (z) => { if (z && z.gz) { z.rows = JSON.parse((await un(Buffer.from(z.gz, 'base64'))).toString()); delete z.gz; } return z; }; if (!d || d.gz || d.rows || d.same) return one(d); for (const k of Object.keys(d)) await one(d[k]); return d; }

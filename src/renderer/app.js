@@ -2194,7 +2194,7 @@ ${S.gsig ? `<p style="margin:0;font-size:13.5px;color:#4B5457">Wasel adds your G
 ${sigHtml() ? `<div style="border:1px solid #E3E6E7;border-radius:10px;padding:14px;background:#fff">${sigHtml()}</div>` : ''}`}
 <div style="display:flex;gap:8px">${S.gsig ? '' : '<button class="btn btn-p" data-action="savesig">Save signature</button>'}<button class="btn btn-s" data-action="refreshsig">Refresh from Gmail</button></div></div>
 ${oloCard()}
-${isOwner() ? accessLink() + projectDataCard() : ''}
+${isOwner() ? accessLink() + seenLink() + projectDataCard() : ''}
 <div class="card" style="padding:22px;display:flex;justify-content:space-between;align-items:center"><div><div class="label">Account</div><div style="margin-top:6px;font-size:14px">${esc(S.user?.email || '')}</div></div><button class="btn btn-s" data-action="signout">Sign out</button></div>
 <div class="card" style="padding:22px;display:flex;flex-direction:column;gap:12px"><div style="display:flex;justify-content:space-between;align-items:center;gap:20px"><div><div class="label">WhatsApp follow-ups</div><div style="margin-top:6px;font-size:13.5px;color:#4B5457;line-height:1.5">After the first WhatsApp message, a follow-up after ${WA_FU_DAYS} days and a reminder ${WA_RE_DAYS} days later, only to people who haven't replied on WhatsApp or email. Sent 10:00 to 17:00 Cairo time, not on Friday or Saturday, at most ${WA_DAILY} a day per number, and only while Wasel is open. Anything missed goes out when you open Wasel again.</div></div>
 <button class="btn ${S.settings.waAuto ? 'btn-p' : 'btn-s'}" data-action="waauto">${S.settings.waAuto ? 'On' : 'Off'}</button></div>

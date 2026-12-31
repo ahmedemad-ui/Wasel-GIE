@@ -22,6 +22,7 @@ function doPost(e) {
     var req = JSON.parse(e.postData.contents);
     var user = verify_(req.idToken);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+    if (req.action === 'load') seen_(user, req);
     if (req.action === 'load') return json_({ ok: true, data: loadAll_(ss, isOlo_(user) ? OLO_TAB : null, user) });
     if (req.action === 'setStatus') { if (isOlo_(user) && req.tab !== OLO_TAB) throw new Error('Access denied'); return json_({ ok: true, data: setStatus_(ss, req, user) }); }
     if (req.action === 'claim') { if (isOlo_(user) && req.tab !== OLO_TAB) throw new Error('Access denied'); return json_({ ok: true, data: claim_(ss, req, user) }); }
@@ -248,6 +249,19 @@ var LBASE = { org: 2, name: 3, role: 4, email: 5, phone: 6 };
 function prop_(k, d) { var v = PropertiesService.getScriptProperties().getProperty(k); if (!v) return d; try { return JSON.parse(v); } catch (e) { return v; } }
 function setProp_(k, v) { PropertiesService.getScriptProperties().setProperty(k, typeof v === 'string' ? v : JSON.stringify(v)); }
 function isOwner_(user) { return String(user).toLowerCase() === OWNER; }
+// 0.1.53: who opened Wasel, for the owner only. One small note per email: first day, last time, version, computer and how many days. Nothing about what they did.
+function seen_(user, req) {
+  try {
+    var k = 'SEEN_' + String(user).toLowerCase(), s = prop_(k, null) || {}, now = Date.now(), v = String(req.v || '').replace(/[^0-9.]/g, '').slice(0, 12), o = { win32: 'Windows', darwin: 'Mac' }[req.os] || '', day = Utilities.formatDate(new Date(now), 'Africa/Cairo', 'yyyy-MM-dd');
+    if (s.f && s.k === day && s.v === v && s.o === o && now - s.l < 240000) return; // the app syncs every 3 minutes: no need to write each time
+    setProp_(k, { f: s.f || now, l: now, v: v, o: o, d: (s.d || 0) + (s.k === day ? 0 : 1), k: day });
+  } catch (e) {} // a note that fails never stops the data
+}
+function seenList_() {
+  var all = PropertiesService.getScriptProperties().getProperties(), out = [];
+  Object.keys(all).forEach(function (k) { if (k.indexOf('SEEN_') !== 0) return; var s = {}; try { s = JSON.parse(all[k]); } catch (e) { return; } out.push({ e: k.slice(5), f: s.f, l: s.l, v: s.v, o: s.o, d: s.d }); });
+  return { now: Date.now(), list: out.sort(function (a, b) { return b.l - a.l; }) };
+}
 function isLeg_(tab) { return String(tab).indexOf('legacy:') === 0; }
 function legSS_() { var id = prop_('LEGACY_ID', ''); if (!id) throw new Error('LEGACY_NOT_READY'); return SpreadsheetApp.openById(id); }
 function legTab_(ls, p, make) { var n = LTABS[p]; if (!n) throw new Error('Program not found'); var sh = ls.getSheetByName(n); if (!sh && make) { sh = ls.insertSheet(n); sh.getRange(1, 1, 1, LHEAD.length).setValues([LHEAD]); sh.setFrozenRows(1); } return sh; }
@@ -281,6 +295,7 @@ function legacy_(req, user) {
   var a = req.action;
   if (a === 'accessGet') return { me: mine_(user), owner: isOwner_(user), access: isOwner_(user) ? access_() : null };
   if (a === 'accessSet') { ownerOnly_(user); return setAccess_(req); }
+  if (a === 'accessSeen') { ownerOnly_(user); return seenList_(); }
   if (isOlo_(user) || !sees_(user, 'L')) throw new Error('Access denied');
   var ls = legSS_();
   if (a === 'legacySync') return legSync_(ls, user);
