@@ -7,7 +7,7 @@
 Change **only** what Ahmed asked for. Never remove, alter, restyle or "tidy" anything else (code, text, sheet data, versions, settings) while applying a change. When he says «قولي قبل ما تنفذ», explain the plan and change nothing until he says go. Talk to him in Egyptian Arabic; button and tab names stay in English as on screen.
 
 ## 1. Live state right now
-- **Released: `0.1.54`** (Windows + Mac), Dec 31, 2026. The top menu is Home, Legacy, Participants, Partners, Judges. The Egypt / UAE switch and the Dashboard show only inside a group. Success stories: 43, each source opened again. The bridge did not change (Version 10).
+- **Released: `0.1.55`** (1 Jan 2027).
 - **Released: `0.1.53`** (Windows + Mac), Dec 31, 2026. Settings, owner only: "Who uses Wasel" (who opened the app, when, which version and computer). Every success card opens its people. Bridge: Version 10 on the same deployment (`accessSeen`, and `load` keeps who opened the app). Rollback: Version 9.
 - **Released: `0.1.52`** (Windows + Mac), Dec 31, 2026. Clearer program colours, current UAE Hackathon and SeaPerch West Asia logos, no "clubs", Pilot and Copilot are members, no Supervisor filter (the search finds them), English names before Arabic ones, a source opens on the name. The bridge did not change (Version 9).
 - **Released: `0.1.51`** (Windows + Mac), Dec 31, 2026. Legacy comes packed and all at once at sign-in, so the first opening does not wait; dashboard sentences follow the filters, right new/returning counts, weak questions hidden. Bridge: Version 9 on the same deployment (`legacyAll`, packed `legacyLoad`, hidden tab "Quick copy"). Rollback: Version 8.

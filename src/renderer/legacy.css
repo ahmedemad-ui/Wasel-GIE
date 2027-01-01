@@ -110,3 +110,4 @@ button.dhn1.dhn1{color:#fff}button.dk{display:flex;flex-direction:column;justify
 
 /* 0.1.52: Arabic names start from the left like the English ones; two groups in one list */
 .dmix{display:flex;flex-direction:column;flex:1;gap:4px;width:100%;align-self:stretch;min-width:0;align-items:stretch}.dmix .dh{width:100%;flex:1}.dmix h3{margin:0 0 2px;text-align:left;font:600 12px/1.4 Inter,sans-serif;color:#66727A}.dmix h3:not(:first-child){margin-top:10px}.dlgr b,.dlgr em{text-align:left}
+.dtp{table-layout:fixed;min-width:1060px}.dtp th,.dtp td{text-align:center;padding-left:6px;padding-right:6px}.dtp th{white-space:normal;line-height:1.3;vertical-align:bottom}.dtp th:first-child,.dtp td:first-child{text-align:left;white-space:normal}.dtp td button{text-align:center}.dtp .dtr{margin:0 auto;max-width:100%}

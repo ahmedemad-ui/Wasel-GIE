@@ -202,7 +202,23 @@ function logo(p, size) {
     : `<span class="sg" style="font-weight:700;font-size:${Math.max(8, Math.round(size * 0.15))}px;line-height:1.05;color:${c};text-align:center;padding:0 6%">${esc(p.name)}</span>`;
   return `<div title="${esc(p.name)}" style="width:${p.wide ? Math.round(size * 2) : size}px;height:${size}px;border-radius:${Math.round(size * 0.2)}px;background:#fff;border:1px solid #E3E6E7;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;position:relative;box-sizing:border-box">${inner}<span style="position:absolute;left:0;right:0;bottom:0;height:${Math.max(2, Math.round(size * 0.06))}px;background:${c}"></span></div>`;
 }
-function toast(msg, ms = 3500) { const t = document.getElementById('toast'); t.innerHTML = `<span style="display:flex;align-items:center;gap:10px"><span class="led" style="width:7px;height:7px;flex-shrink:0"></span><span></span></span>`; t.querySelector('span span:last-child').textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms); }
+// 0.1.55: a message about someone says where it is, and a click on it opens that place. The pointer on it keeps it open.
+function toast(msg, ms = 3500, go) { const t = document.getElementById('toast'); t.innerHTML = `<span style="display:flex;align-items:center;gap:10px"><span class="led" style="width:7px;height:7px;flex-shrink:0"></span><span></span></span>`; t.querySelector('span span:last-child').textContent = msg; const hide = (n) => { clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), n); };
+  if (go) { ms = Math.max(ms, 12000); const o = document.createElement('b'); o.className = 'tgo'; o.textContent = 'Open'; t.firstChild.append(o); }
+  t.classList.toggle('go', !!go); t.onclick = go ? () => { if (S.compose) return toast('Close the email you are writing first, then open it.', 5000); t.hidden = true; go(); } : null;
+  t.onmouseenter = go ? () => clearTimeout(toast.t) : null; t.onmouseleave = go ? () => hide(4000) : null;
+  t.hidden = false; hide(ms);
+}
+const placeOf = (x) => `${x.p.lg ? 'Legacy' : { sponsor: 'Potential partners', participant: 'Potential participants', judge: 'Potential judges' }[sideOf(x)]}, ${x.p.name}`;
+const whoAt = (x) => `${[x.name, x.org].filter(Boolean).join(', ') || x.email} · ${placeOf(x)}`;
+// One person: their name and place. Several: how many in each place, the biggest first.
+function sayWhere(l) { if (l.length === 1) return whoAt(l[0]); const m = new Map(); for (const x of l) m.set(placeOf(x), (m.get(placeOf(x)) || 0) + 1); const r = [...m].sort((a, b) => b[1] - a[1]); return (r.length === 1 ? r[0][0] : r.slice(0, 4).map(([k, n]) => `${k}: ${n}`).join(' · ')) + (r.length > 4 ? ` · and ${r.length - 4} more` : ''); }
+function openPlace(l, tab) {
+  const m = new Map(); for (const x of l) m.set(placeOf(x), [...(m.get(placeOf(x)) || []), x]); const g = [...m.values()].sort((a, b) => b.length - a.length)[0], x = g[0];
+  if (x.p.lg) { S.group = 'L'; return legOpenPerson(x.p.id, x.email); }
+  S.side = sideOf(x); if (!isOloUser()) S.group = S.side; S.pid = x.p.id; S.view = 'project'; S.country = x.p.c; S.sel.clear(); S.ptab = tab || 'contacts'; S.q = ''; S.pf = ''; S.onlyNew = false; S.lastF = ''; S.showAll = true;
+  S.active = g.length === 1 ? x.email : null; S.scrollTo = x.email; render();
+}
 const fmtNum = (n) => n.toLocaleString('en-US');
 const fmtDate = (d) => d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const firstName = (n) => (n || '').trim().split(/\s+/)[0] || '';
@@ -218,7 +234,7 @@ function lastDate(note) {
 function parseFit(v) {
   const m = String(v || '').trim().match(/^(\d{1,3})\s*[·|:-]?\s*(.*)$/s); if (!m) return null;
   const score = Math.min(100, +m[1]);
-  const reasons = m[2].split(/\s*\|\s*/).filter(Boolean).map((t) => { const u = t.match(/\((https?:\/\/[^)\s]+)\)\s*$/); return { text: (u ? t.slice(0, u.index) : t).trim(), url: u ? u[1] : '' }; }).filter((x) => x.text);
+  const reasons = m[2].split(/\s*\|\s*/).filter(Boolean).map((t) => { const u = t.match(/\((https?:\/\/[^)\s]+)\)\s*$/); const own = !u && /,?\s*from our records\.?\s*$/i.test(t); return { text: (u ? t.slice(0, u.index) : own ? t.replace(/,?\s*from our records\.?\s*$/i, '') : t).trim(), url: u ? u[1] : '', own }; }).filter((x) => x.text);
   return { score, reasons };
 }
 const fitColor = (n) => n >= 75 ? ['#E3F3E8', '#1F6B3A'] : n >= 50 ? ['#FBEED5', '#7A4B00'] : ['#EEF0F0', '#4B5457'];
@@ -442,9 +458,9 @@ async function checkReplies(silent) {
     const a1 = await inbox(mine.filter((x) => x.p.id !== 'olo')); const a2 = await inbox(mine.filter((x) => x.p.id === 'olo'), 'olo');
     const replies = [...a1.r, ...a2.r]; const bounced = [...a1.b, ...a2.b];
     const today = new Date().toISOString().slice(0, 10);
-    let real = 0, auto = 0;
+    let real = 0, auto = 0; const newR = [], newB = [];
     for (const x of mine) {
-      if (bounced.includes(x.email.toLowerCase()) && !/BOUNCED/.test(cn(x))) { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, base: x.note, note: `${x.note} | BOUNCED ${today}` }); continue; }
+      if (bounced.includes(x.email.toLowerCase()) && !/BOUNCED/.test(cn(x))) { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, base: x.note, note: `${x.note} | BOUNCED ${today}` }); newB.push(x); continue; }
       const since = (sentDate(x) || history(x).slice(-1)[0]?.date || new Date(0)).getTime();
       const iso = (t) => new Date(t).toISOString().slice(0, 10);
       const seen = lastReply(x) ? iso(lastReply(x).date) : '';
@@ -459,11 +475,14 @@ async function checkReplies(silent) {
       const note = `${x.note} | Reply (${tag}) on ${day}: ${rtxt}${rfrom}${tag === 'Auto-reply' ? '' : ` | Replied to ${to} on ${day}`}`;
       const status = tag !== 'Auto-reply' && x.status === 'اتبعت' ? 'رد' : x.status;
       await setRow({ tab: x.p.tab, row: x.row, email: x.email, status, base: x.note, note });
-      tag === 'Auto-reply' ? auto++ : real++;
+      if (tag === 'Auto-reply') auto++; else { real++; newR.push(x); }
       if (tag !== 'Auto-reply' && !x.p.lg) aiFresh.push({ y: x, id: pick.id, acct: x.p.id === 'olo' ? 'olo' : undefined });
     }
-    if (!silent || real || bounced.length) toast(real ? `${real} new repl${real === 1 ? 'y' : 'ies'} found${auto ? ` · ${auto} auto-repl${auto === 1 ? 'y' : 'ies'} ignored` : ''}.` : bounced.length ? `${bounced.length} bounced email${bounced.length > 1 ? 's' : ''} moved to Needs review.` : auto ? `Only auto-replies (out of office) so far — still waiting.` : 'No replies yet.', 5000);
-    if (real || auto || bounced.length) await sync(true);
+    if (real || auto || newB.length) await sync(true);
+    const bSay = newB.length ? `${newB.length === 1 ? 'An email bounced and moved to Needs review' : `${newB.length} emails bounced and moved to Needs review`}: ${sayWhere(newB)}` : '';
+    if (real) toast(`${real === 1 ? 'New reply from ' : `${real} new replies: `}${sayWhere(newR)}${auto ? ` (${auto} auto-repl${auto === 1 ? 'y' : 'ies'} ignored)` : ''}.${bSay ? ` ${bSay}.` : ''}`, 14000, () => openPlace(newR));
+    else if (bSay) toast(`${bSay}.`, 14000, () => openPlace(newB, 'review'));
+    else if (!silent) toast(auto ? 'Only auto-replies (out of office) so far — still waiting.' : 'No replies yet.', 5000);
   } catch (err) {
     // 0.1.37: an automatic check that fails says so (at most once every 30 minutes), instead of stopping without a word.
     if (!silent || !S.replyErrAt || Date.now() - S.replyErrAt > 30 * 60 * 1000) { S.replyErrAt = Date.now(); toast(`Checking replies failed: ${err.message}`, 8000); }
@@ -539,7 +558,7 @@ const rowAt = (y) => contactsOf(projById(y.p.id) || y.p).find((z) => z.row === y
 async function aiSweep(fresh) {
   for (const f of fresh || []) if (!aiQueue.some((q) => q.y.p.id === f.y.p.id && q.y.row === f.y.row)) aiQueue.push(f);
   if (aiBusy || !S.tabs || !S.user) return; aiBusy = true;
-  let done = 0;
+  const doneY = []; let done = 0;
   try {
     const st = await W.aiStatus().catch(() => ({ on: false }));
     if (st.on) {
@@ -562,7 +581,7 @@ async function aiSweep(fresh) {
         while (aiQueue.length) {
           const j = aiQueue.shift(); const y = rowAt(j.y) || j.y; aiTried.add(`${y.p.id}|${y.row}`);
           if ((await aiRead(y, j)) === null) { aiQueue.unshift(j); aiTried.delete(`${y.p.id}|${y.row}`); off = true; break; } // the AI is off for now (limit used up)
-          done++;
+          done++; doneY.push(y);
         }
         if (off) break;
       }
@@ -573,7 +592,7 @@ async function aiSweep(fresh) {
     await aiSendApproved();
   } catch (err) { console.warn('ai', err); }
   finally { aiBusy = false; }
-  if (done) { await sync(true); toast(`${done} suggested repl${done === 1 ? 'y is' : 'ies are'} ready. Open a reply to see ${done === 1 ? 'it' : 'them'}.`, 5000); }
+  if (done) { await sync(true); toast(`${done === 1 ? 'A suggested reply is' : `${done} suggested replies are`} ready: ${sayWhere(doneY)}.`, 12000, () => openPlace(doneY)); }
 }
 // 0.1.43: a reply that was already answered by hand (from Gmail) gets no suggested answer, and an approved answer
 // isn't sent on top of it. Checked in the Gmail that got the reply: the latest real reply, then anything we sent after it.
@@ -644,29 +663,29 @@ async function aiSend(y, edit, by) {
 const aiChecked = new Set();
 async function aiTidyPending() {
   const rows = PROJECTS.flatMap((p) => contactsOf(p)).filter((y) => !isTestRow(y) && isMine(y) && !aiChecked.has(`${y.p.id}|${y.row}`) && aiOf(y).approval);
-  let closed = 0;
+  const closed = [];
   for (const y of rows.slice(0, 40)) {
     aiChecked.add(`${y.p.id}|${y.row}`);
     const a = aiOf(y);
     try {
-      if (a.approval === AI_ST.wait && (await answeredByHand(y))) { await markAnswered(y); closed++; continue; }
+      if (a.approval === AI_ST.wait && (await answeredByHand(y))) { await markAnswered(y); closed.push(y); continue; }
       if (!a.replyAt && replyDay(y)) { await W.setAi({ tab: y.p.tab, row: y.row, email: y.email, fields: { replyAt: replyDay(y) } }); aiPut(y, 'replyAt', replyDay(y)); }
     } catch (err) { console.warn('ai tidy', err); if (isLimitErr(err.message)) break; }
   }
-  if (closed) toast(`${closed} suggested answer${closed === 1 ? ' was' : 's were'} closed: you had already answered in Gmail.`, 7000);
+  if (closed.length) toast(`${closed.length === 1 ? 'Suggested answer' : `${closed.length} suggested answers`} closed, you had already answered in Gmail: ${sayWhere(closed)}.`, 12000, () => openPlace(closed));
 }
 // Answers approved in the sheet (Orion writes موافق) go out from the Wasel whose Gmail got the reply.
 const aiFailedAt = {};
 async function aiSendApproved() {
   const rows = PROJECTS.flatMap((p) => contactsOf(p)).filter((y) => aiOf(y).approval === AI_ST.ok && isMine(y) && !(aiFailedAt[`${y.p.id}|${y.row}`] > Date.now() - 30 * 60 * 1000));
-  let n = 0, hand = 0;
+  const sentA = [], handA = [];
   for (const y of rows) {
-    try { await aiSend(y, null, 'orion'); n++; }
-    catch (err) { aiFailedAt[`${y.p.id}|${y.row}`] = Date.now(); if (err.message === 'ALREADY_ANSWERED') { hand++; continue; } if (!/^APPROVAL_CHANGED/.test(err.message)) toast(`Approved answer to ${y.name || y.org} not sent: ${err.message}`, 7000); if (isLimitErr(err.message)) break; }
+    try { await aiSend(y, null, 'orion'); sentA.push(y); }
+    catch (err) { aiFailedAt[`${y.p.id}|${y.row}`] = Date.now(); if (err.message === 'ALREADY_ANSWERED') { handA.push(y); continue; } if (!/^APPROVAL_CHANGED/.test(err.message)) toast(`Approved answer not sent to ${whoAt(y)}: ${err.message}`, 12000, () => openPlace([y])); if (isLimitErr(err.message)) break; }
   }
-  if (n) toast(`${n} approved answer${n === 1 ? '' : 's'} sent.`, 5000);
-  if (hand) toast(`${hand} approved answer${hand === 1 ? ' was' : 's were'} not sent: already answered by hand in Gmail.`, 7000);
-  if (n || hand) await sync(true);
+  if (sentA.length || handA.length) await sync(true);
+  const n = sentA.length, hand = handA.length;
+  if (n || hand) toast(`${n ? `${n === 1 ? 'Approved answer sent to ' : `${n} approved answers sent: `}${sayWhere(sentA)}.` : ''}${n && hand ? ' ' : ''}${hand ? `${hand === 1 ? 'Approved answer' : `${hand} approved answers`} not sent, already answered by hand in Gmail: ${sayWhere(handA)}.` : ''}`, 12000, () => openPlace(n ? sentA : handA));
 }
 // Status rules: "Sent" only comes from a real send in Wasel; reply/interest only after a recorded send;
 // a recorded send can't be undone (except the test row).
@@ -1091,7 +1110,7 @@ function vFitPop() {
   const reasons = (f ? f.reasons : []).map((r, i) => {
     const h = hashText(r.text); const used = ok && ok.h === h; const opened = S.opened.has(proofKey(x, i));
     const editing = S.fitPop.edit === i;
-    const btn = !r.url ? `<span class="muted" title="No proof link, so it can't go in an email">No proof link</span>`
+    const btn = !r.url ? (r.own ? '<span class="muted" title="From our own files, so there is no public link. It stays out of emails">From our records</span>' : `<span class="muted" title="No proof link, so it can't go in an email">No proof link</span>`)
       : used ? `<span class="chip" style="background:#E3F3E8;color:#1F6B3A">✓ In the email</span><button class="lnk" data-whyoff="1">Remove</button>`
       : `<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-whyuse="${i}" ${opened ? '' : 'disabled'} title="${opened ? 'Write the sentence that goes in the email' : 'Open the proof link first and check it'}">Use in email</button>`;
     return `<div class="fitr"><div style="display:flex;gap:8px;align-items:flex-start">${CHECK}<div style="flex:1;font-size:13px;line-height:1.5">${esc(r.text)}${r.url ? `<div><a href="${esc(r.url)}" target="_blank" data-proof="${esc(proofKey(x, i))}" style="color:#0E7C9B;font-size:12px">${opened ? '✓ Opened · ' : 'Open proof · '}${esc(hostOf(r.url))} ↗</a></div>` : ''}</div><div style="display:flex;gap:6px;align-items:center;flex-shrink:0">${btn}</div></div>
@@ -1244,11 +1263,13 @@ const REP_BODY = `<p>Dear ${chip('first')},</p><p>I'm checking in once more abou
 const SPNA_URL = '<a href="https://seaperchnorthafrica.org">https://seaperchnorthafrica.org</a>';
 // 0.1.40: a short video about the competition, in the participants' first email.
 const SPNA_VIDEO = 'https://www.instagram.com/reel/DhA9fw_gGWb/';
+// 0.1.55: a second one, about the questions people ask.
+const SPNA_VIDEO2 = 'https://www.instagram.com/reel/Dhk3riPHIDf/';
 const spnaTpl = () => {
   const early = Date.now() < Date.parse('2027-01-02T00:00:00+02:00');
   const hb = ' The participants guide (PDF) is attached.';
   const sOpen = early ? 'SeaPerch North Africa 2027 is open: early-bird pricing ends January 1' : 'SeaPerch North Africa 2027 is open for registration';
-  const facts = `<p>Students design, build and pilot their own underwater robots. The regional final takes place in Cairo in March, and the winning teams qualify for the International SeaPerch Challenge in the USA on June 5\u20136.</p>${early ? '<p>\uD83C\uDF81 Early-bird discount until January 1.</p>' : ''}<p>\uD83D\uDC49 ${SPNA_URL}</p><p>\uD83C\uDFA5 Watch a short video about the competition: ${SPNA_VIDEO}</p><p>${hb.trim() ? hb.trim() + ' ' : ''}Many schools enter more than one team, and I'm happy to help you plan that.</p><p>Best regards,</p>`;
+  const facts = `<p>Students design, build and pilot their own underwater robots. The regional final takes place in Cairo in March, and the winning teams qualify for the International SeaPerch Challenge in the USA on June 5\u20136.</p>${early ? '<p>\uD83C\uDF81 Early-bird discount until January 1.</p>' : ''}<p>\uD83D\uDC49 ${SPNA_URL}</p><p>\uD83C\uDFA5 Watch a short video about the competition: ${lnk(SPNA_VIDEO)}</p><p>\uD83C\uDFA5 Your questions about the competition, answered: ${lnk(SPNA_VIDEO2)}</p><p>${hb.trim() ? hb.trim() + ' ' : ''}Many schools enter more than one team, and I'm happy to help you plan that.</p><p>Best regards,</p>`;
   return {
     part: { s: sOpen, b: `<p>Dear SeaPerch Coach,</p><p><b>Registration for the 8th edition of SeaPerch North Africa is now open, and we'd love to see your students in the pool this year.</b></p>${facts}` },
     partprev: { s: sOpen, b: `<p>Dear SeaPerch Coach,</p><p>It was great having your team with us last season, and we'd love to have you back for the 8th edition.</p><p><b>Registration for SeaPerch North Africa 2027 is now open, and we'd love to see your students in the pool again.</b></p>${facts}` },
@@ -1304,10 +1325,7 @@ function oloMore() {
   return clips ? `You can check out ${clips}.` : '';
 }
 const OLO_TPL_V = 1; // bump when the 3olomngy emails change, so an old saved copy doesn't hide the new text
-const oloStale = (pids) => (pids || []).includes('olo') && S.settings.oloTplV !== OLO_TPL_V;
-// 0.1.40: a saved SeaPerch participants email from before the video line is set aside once, so the video shows.
-const SPNA_TPL_V = 1;
-const spnaStale = (k, pids) => (k === 'part' || k === 'partprev') && (pids || []).includes('spna') && S.settings.spnaTplV !== SPNA_TPL_V;
+const SPNA_TPL_V = 2; // bump when the SeaPerch participants' first email changes, so a saved copy doesn't hide the new text
 // 3olomngy Science Show: school decision-makers. Its own voice, no GIE wording, links or card.
 const oloTpl = () => {
   // 0.1.40: the first email is Mohammad Essam's own text (his Google Doc "Email 3olomngy"). The sentence about the
@@ -1465,8 +1483,9 @@ const IMPACT_URL = 'https://gie.xyz/gie-impact-report/';
 const lnk = (u) => `<a href="${u}" style="color:#0E7C9B">${u}</a>`;
 const PROFILE_PDF = 'GIE-Company-Profile-2026.pdf';
 const linksHtml = (sponsor, profileAttached) => `<p>${sponsor && profileAttached ? '' : `Company portfolio: ${lnk(PORTFOLIO_URL)}`}${sponsor ? `${profileAttached ? '' : '<br>'}Impact record: ${lnk(IMPACT_URL)}` : ''}</p>`;
-function addLinks(inner, sponsor, profileAttached) {
-  const h = String(inner); const block = linksHtml(sponsor, profileAttached);
+const addLinks = (inner, sponsor, profileAttached) => putLinks(inner, linksHtml(sponsor, profileAttached));
+function putLinks(inner, block) {
+  const h = String(inner);
   const so = h.match(/<p>\s*(?:Best regards|Kind regards|Warm regards|Regards|Many thanks|Thanks|Thank you)[^<]*<\/p>\s*$/i);
   const end = so ? so.index : h.length;
   // The meeting ask stays last: the links go just above the paragraph that asks for it.
@@ -1475,14 +1494,40 @@ function addLinks(inner, sponsor, profileAttached) {
   const at = last && /\?/.test(last[0]) && /(meeting|minutes|call|questions|let me know)/i.test(last[0]) ? last.index : end;
   return h.slice(0, at) + block + h.slice(at);
 }
+// 0.1.55: judges and potential participants: two links the sender may add to the first email, the competition's website and the
+// registration form. An empty box adds nothing. Kept per competition; the form apart for judges and for participants.
+const xlinkOn = (C) => !C.followup && !isLg(C) && !isOlo(C) && (C.to.every((x) => x.judge) || C.to.every((x) => !x.sponsor && !x.judge));
+const xlinkKey = (C) => [...C.pids].sort().join('+');
+const xlinkForm = (C) => (C.to[0] && C.to[0].judge ? 'judge' : 'part');
+function xlinkOf(C) { if (!C.xl) { const v = (S.settings.xlinks || {})[xlinkKey(C)] || {}; C.xl = { site: v.site || '', form: v[xlinkForm(C)] || '' }; } return C.xl; }
+function xlinkAdd(C, inner) {
+  if (!xlinkOn(C)) return inner; const v = xlinkOf(C); const l = [['Competition website', v.site], ['Registration form', v.form]].filter(([, u]) => lgLinkOk(u)).map(([t, u]) => `${t}: ${lnk(esc(u.trim()))}`);
+  return l.length ? putLinks(inner, `<p>${l.join('<br>')}</p>`) : inner;
+}
+const XL_BOX = [['site', 'c-xsite', 'Competition website'], ['form', 'c-xform', 'Registration form']];
+const xlinkBad = (u) => !!String(u || '').trim() && !lgLinkOk(u);
+// A badly written link stops the send; an empty one never does.
+function xlinkStop(C) {
+  if (!xlinkOn(C)) return false; const v = xlinkOf(C);
+  for (const [k, id, t] of XL_BOX) if (xlinkBad(v[k])) { toast(`The ${t.toLowerCase()} link is not complete. It should start with https://. Fix it or empty the box. Nothing was sent.`, 8000); const el = document.getElementById(id); if (el) el.focus(); return true; }
+  const key = xlinkKey(C), was = (S.settings.xlinks || {})[key] || {}, now = { ...was, site: v.site.trim(), [xlinkForm(C)]: v.form.trim() };
+  if (JSON.stringify(now) !== JSON.stringify(was)) { S.settings.xlinks = { ...(S.settings.xlinks || {}), [key]: now }; W.setSettings({ xlinks: S.settings.xlinks }); }
+  return false;
+}
+const xlinkBoxes = (C) => (xlinkOn(C) ? XL_BOX.map(([k, id, t]) => `<div style="display:flex;gap:8px;align-items:center"><label class="label" for="${id}" style="font-size:10px;width:140px">${t}</label><input id="${id}" class="input ${xlinkBad(xlinkOf(C)[k]) ? 'need' : ''}" style="flex:1;height:34px;font-size:13px" placeholder="Optional: paste the link here (https://…)" value="${esc(xlinkOf(C)[k])}"></div>`).join('') : '');
 // ---- templates per person ----
 const projTpl = (pids) => (pids && pids.length === 1 ? (pids[0] === 'spna' ? { ...spnaTpl(), ...spTpl('spna') } : pids[0] === 'afc' ? { ...afcTpl(), ...JUDGE_TPL.afc() } : pids[0] === 'olo' ? oloTpl() : spTpl(pids[0])) : {});
 const stdBody = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.b : (k === 'partprev' ? TPL.part : TPL[k] || TPL.csr); };
 const SUBJ = { fu: FU_SUBJECT, re: RE_SUBJECT, fu2: FU_SUBJECT, thxp: THXP_SUBJECT, fup: FUP_SUBJECT, rep: REP_SUBJECT, part: PART_SUBJECT, partprev: PART_SUBJECT, lghi: LG_TPL.lghi.s, lgform: LG_TPL.lgform.s, lgjoin: LG_TPL.lgjoin.s, lgother: LG_TPL.lgother.s, lgfu: LG_FU.s, lgre: LG_RE.s };
 const stdSubject = (k, pids) => { const o = projTpl(pids)[k]; return o ? o.s : SUBJ[k] || STD_SUBJECT; };
 const TPL_V = 9; // bump when the standard emails change, so old saved copies don't hide the new text
-const savedBody = (k, pids) => (S.settings.tplV === TPL_V && !oloStale(pids) && !spnaStale(k, pids) && (S.settings.tpl || {})[k]) || stdBody(k, pids);
-const savedSubject = (k, pids) => (S.settings.tplV === TPL_V && !oloStale(pids) && !spnaStale(k, pids) && (S.settings.tplS || {})[k]) || subjectRich(stdSubject(k, pids));
+// 0.1.55: an edit is kept for its own competition (combined emails apart), so it never shows in another one.
+// Edits saved by older versions did not say which competition they came from: they are left aside (settings tpl and tplS).
+const tplKey = (k, pids) => `${[...(pids || [])].sort().join('+')}|${k}`;
+const tplVer = (k, pids) => [TPL_V, (pids || []).includes('olo') ? OLO_TPL_V : 0, (pids || []).includes('spna') && (k === 'part' || k === 'partprev') ? SPNA_TPL_V : 0].join('.');
+const savedTpl = (k, pids) => { const t = (S.settings.tplBy || {})[tplKey(k, pids)]; return t && t.v === tplVer(k, pids) ? t : {}; };
+const savedBody = (k, pids) => savedTpl(k, pids).b || stdBody(k, pids);
+const savedSubject = (k, pids) => savedTpl(k, pids).s || subjectRich(stdSubject(k, pids));
 const prevYear = (x) => !x.sponsor && x.p.id === 'spna' && /\(2025\)/.test(x.role);
 const keyOf = (C, x) => { if (x.judge && JUDGE_TPL[x.p.id]) return C.stage === 'thx' ? 'thxj' : C.stage === 're' ? 'repj' : C.followup ? 'fuj' : 'judge'; if (x.p && x.p.lg && C.followup) return C.stage === 're' ? 'lgre' : 'lgfu'; if (C.stage === 'thx') return x.sponsor ? 're' : 'thxp'; if (C.stage === 're') return x.sponsor ? 'fu2' : 'rep'; if (C.followup) return x.sponsor ? 'fu' : 'fup'; if (C.tpl === 'auto') { if (x.p.lg) return 'lghi'; const k = sectorOf(x); return k === 'part' && prevYear(x) ? 'partprev' : k; } return C.tpl; };
 function bodyFor(C, k) { if (!(k in C.bodies)) C.bodies[k] = fillProject(stripSignoff(savedBody(k, C.pids)), C.pids); return C.bodies[k]; }
@@ -1510,7 +1555,7 @@ function emailFor(C, x, preview) {
   const sw = { bank: 'banking and finance', energy: 'energy and marine', tech: 'technology' }[sectorOf(x)];
   const inner = merge(body, x, false, isLg(C) ? LV : C.followup ? '' : whyOf(C, x), preview).replace('<!--SECTOR-->', sw ? ` given your work in ${sw}` : '').replace('<!--ATT-->', attLine(C, ps)).replace('<!--PACK-->', C.attachment ? (C.legacy ? ' The partner pack and legacy deck are attached again for convenience.' : ' The partner pack is attached again for convenience.') : (C.legacy ? ' The legacy deck is attached again for convenience.' : ''));
   const subject = oth && C.followup ? 'Re: ' + merge(swapProjectSpans(subjFor(C, 'lgother'), ps), x, true, LV) : merge(subj, x, true, isLg(C) ? LV : '');
-  return { k, pids: ps, doc: oth ? [oth.id] : ps, subject, inner: ps.includes('olo') ? inner.replace(/<p>Dear team,<\/p>/, '<p>Dear Team,</p>') : x.judge ? inner : addLinks(inner, !!x.sponsor, !!(x.sponsor && C.profile)) };
+  return { k, pids: ps, doc: oth ? [oth.id] : ps, subject, inner: ps.includes('olo') ? inner.replace(/<p>Dear team,<\/p>/, '<p>Dear Team,</p>') : x.judge || isLg(C) ? xlinkAdd(C, inner) : addLinks(xlinkAdd(C, inner), !!x.sponsor, !!(x.sponsor && C.profile)) };
 }
 const curKey = (C) => keyOf(C, C.to[C.cur] || C.to[0]);
 function openCompose(emails, pids, followup, fromPid) {
@@ -1572,7 +1617,7 @@ function setProjects(ids) {
   readEditors();
   for (const k of Object.keys(C.bodies)) C.bodies[k] = swapProjectSpans(C.bodies[k], ids);
   for (const k of Object.keys(C.subjects)) C.subjects[k] = swapProjectSpans(C.subjects[k], ids);
-  C.pids = ids; C.pickProj = false; render(); autoPack();
+  C.pids = ids; C.xl = null; C.pickProj = false; render(); autoPack();
 }
 // An email that needs a link never goes out without one.
 function lgNoLink(C) { if (!isLg(C) || C.followup) return false; const k = curKey(C);
@@ -1619,7 +1664,7 @@ ${tb('createLink', '🔗', 'Add link')}${tb('removeFormat', '⨯', 'Clear format
   const warn = `${prev.length ? `<div class="cwarn">${ic('info', 15, '#8A2A1F')}<div><b>Emailed before from another project:</b> ${prev.slice(0, 4).map((r) => `${esc(firstName(r.y.name) || r.y.org)} (${esc(r.o[0].t.who)}, ${fmtDate(r.o[0].t.date)}, ${esc(r.o[0].y.p.name)})`).join(' · ')}${prev.length > 4 ? ` · +${prev.length - 4} more` : ''}</div></div>` : ''}
 ${canMerge.length || (C.merge && C.mergeOff.size) ? `<div class="cmb">${ic('layers', 16, '#1F3F7A')}<div style="flex:1;min-width:0"><b>${canMerge.length} ${canMerge.length === 1 ? 'person is' : 'people are'} in more than one project</b><span>${C.to.length - canMerge.length} other${C.to.length - canMerge.length === 1 ? '' : 's'} get one email as usual${C.merge ? ' · tap +N on a person to leave a project out' : ''}</span></div><div class="seg"><button class="${C.merge ? 'on' : ''}" data-action="mergeon">Combine into one</button><button class="${C.merge ? '' : 'on'}" data-action="mergeoff">Separate emails</button></div></div>` : ''}`;
   const opt = (key, label, on, hint) => `<button class="optrow" data-action="${key}" title="${esc(hint)}"><span><b>${label}</b><span>${esc(hint)}</span></span><span class="sw ${on ? 'on' : ''}"><i></i></span></button>`;
-  const options = C.opts ? `<div class="omenu">
+  const options = C.opts ? `<div class="omenu scroll">
 ${isLg(C) ? '' : opt('togglecard', 'Numbers card', C.card !== false, 'GIE in numbers and what partners gain, under your message')}
 ${C.followup || isLg(C) ? '' : opt('togglewhy', 'Why you', C.why, 'On: approved reasons where they exist, role line for the rest. Off: role line for everyone')}
 ${canMerge.length ? opt('togglemerge', 'Combine projects', C.merge, 'One email per person for all their projects') : ''}
@@ -1627,7 +1672,7 @@ ${C.followup ? '' : opt('toggleauto', 'Auto follow-up', C.auto, C.auto ? `After 
 ${!C.followup && C.auto ? `<div class="optrow" style="cursor:default"><span><b>Follow-up after</b><span>Working days only (not Fri or Sat)</span></span><span style="display:flex;gap:6px;align-items:center"><input id="c-fud" type="number" min="1" max="60" class="input" style="width:60px;height:30px" value="${C.fuDays}"> days</span></div>
 <div class="optrow" style="cursor:default"><span><b>Then a second follow-up</b><span>After the first follow-up, only if there is still no reply</span></span><select id="c-red" class="input" style="height:30px;width:130px">${[[0, 'Off'], [7, 'After 7 days'], [14, 'After 14 days']].map(([v, l]) => `<option value="${v}" ${C.reDays === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
 ${isLg(C) ? '' : `<div class="optrow" style="cursor:default"><span><b>Then a thank-you</b><span>30 days after the first email, only if there is no reply</span></span><select id="c-thx" class="input" style="height:30px;width:130px">${[[0, 'Off'], [1, 'On']].map(([v, l]) => `<option value="${v}" ${(C.thx ? 1 : 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`}` : ''}
-${isOlo(C) && !C.followup ? `<div class="optrow" style="cursor:default"><span><b>Files</b><span>${(C.oloAtt || []).length ? esc((C.oloAtt || []).map((f) => f.name).join(' · ')) : 'No files'} · change them in Settings</span></span></div>` : ''}<div class="optrow" style="cursor:default${isOlo(C) && !C.followup ? ';display:none' : ''}"><span><b>${isLg(C) ? 'Attachment' : 'Partner pack'}</b><span>${C.attachment ? esc(C.attachment.name) + (C.autoPack ? ' · added automatically' : '') : isLg(C) ? 'Nothing attached. Add a PDF if you want to' : 'No attachment'}</span></span><span style="display:flex;gap:6px">${C.attachment ? `<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="attachment">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="attachment">Save</button>` : ''}<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="attach">${C.attachment ? 'Change' : 'Attach PDF'}</button>${C.attachment ? '<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unattach">Remove</button>' : ''}</span></div>${C.legacy ? `<div class="optrow" style="cursor:default"><span><b>Legacy deck</b><span>${esc(C.legacy.name)}${C.autoLegacy ? ' · added automatically' : ''}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="legacy">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="legacy">Save</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="changelegacy">Change</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unlegacy">Remove</button></span></div>` : ''}${C.profile ? `<div class="optrow" style="cursor:default"><span><b>Company profile</b><span>${esc(C.profile.name)}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="profile">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="profile">Save</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="changeprofile">Change</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unprofile">Remove</button></span></div>` : ''}
+${isOlo(C) && !C.followup ? `<div class="optrow" style="cursor:default"><span><b>Files</b><span>${(C.oloAtt || []).length ? esc((C.oloAtt || []).map((f) => f.name).join(' · ')) : 'No files'} · change them in Settings</span></span></div>` : ''}<div class="optrow ofile" style="cursor:default${isOlo(C) && !C.followup ? ';display:none' : ''}"><span><b>${isLg(C) ? 'Attachment' : 'Partner pack'}</b><span title="${esc((C.attachment || {}).name || '')}">${C.attachment ? esc(C.attachment.name) + (C.autoPack ? ' · added automatically' : '') : isLg(C) ? 'Nothing attached. Add a PDF if you want to' : 'No attachment'}</span></span><span style="display:flex;gap:6px">${C.attachment ? `<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="attachment">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="attachment">Save</button>` : ''}<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="attach">${C.attachment ? 'Change' : 'Attach PDF'}</button>${C.attachment ? '<button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unattach">Remove</button>' : ''}</span></div>${C.legacy ? `<div class="optrow ofile" style="cursor:default"><span><b>Legacy deck</b><span title="${esc(C.legacy.name)}">${esc(C.legacy.name)}${C.autoLegacy ? ' · added automatically' : ''}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="legacy">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="legacy">Save</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="changelegacy">Change</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unlegacy">Remove</button></span></div>` : ''}${C.profile ? `<div class="optrow ofile" style="cursor:default"><span><b>Company profile</b><span title="${esc(C.profile.name)}">${esc(C.profile.name)}</span></span><span style="display:flex;gap:6px"><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="viewatt" data-att="profile">View</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="saveatt" data-att="profile">Save</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="changeprofile">Change</button><button class="btn btn-s" style="height:28px;font-size:12px;padding:0 10px" data-action="unprofile">Remove</button></span></div>` : ''}
 <button class="optrow" data-action="schedopen"><span><b>Schedule</b><span>Pick a day and time; it goes out even if your computer is off</span></span>${ic('clock', 16)}</button></div>` : '';
   const xs = sentElsewhere(x);
   return `<div class="overlay" style="padding-top:24px"><div class="card compose" style="width:1180px;max-height:calc(100vh - 54px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.25)">
@@ -1641,6 +1686,7 @@ ${warn}
 ${isOlo(C) ? `<div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">From</span>${oloAlias() ? `<span style="font-size:13px">${esc(oloAlias().email)}${oloCc() ? ` · CC ${esc(oloCc())}` : ''}</span>` : '<span style="font-size:13px;color:#B3261E">Sign in with the 3olomngy Gmail in Settings before sending.</span>'}</div>` : fromList(C).length > 1 ? `<div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">From</span><select id="c-from" class="input tplsel" title="Which address the email is sent from"${C.sending ? ' disabled' : ''}>${fromList(C).map((a) => `<option value="${esc(a.email)}" ${(C.from || primaryFrom()) === a.email ? 'selected' : ''}>${esc(a.name ? a.name + ' · ' : '')}${esc(a.email)}</option>`).join('')}</select></div>` : ''}
 ${lgPick || ''}<div style="display:flex;gap:8px;align-items:center${lgPick ? ';justify-content:flex-end;margin-bottom:-4px' : ''}">${lgPick ? '' : `<span class="label" style="font-size:10px;width:64px">Template</span>${tplSel}`}${!C.followup && C.tpl === 'auto' ? `<span style="font-size:12px;color:#6B7477;white-space:nowrap">Editing: <b>${esc(TPL_NAME[k])}</b></span>` : ''}<button class="lnk" data-action="tplreset" title="Back to the standard text of this template">${lgPick ? 'Reset this email to its standard text' : 'Reset'}</button></div>
 <div style="display:flex;gap:8px;align-items:center"><span class="label" style="font-size:10px;width:64px">Subject</span><div id="c-subject" class="rte rte-line" style="flex:1" contenteditable="true" spellcheck="true">${C.pids.length > 1 ? C.subjMulti : subjFor(C, k)}</div></div>
+${xlinkBoxes(C)}
 <div class="rte-wrap">${toolbar}<div id="c-body" class="rte" contenteditable="true" spellcheck="true">${bodyFor(C, k)}</div></div>
 <div style="font-size:11.5px;color:#6B7477">${ic('info', 12, '#7A4B00')} Gold tags fill in by themselves for each person. ${C.followup ? '' : isLg(C) ? '<b>Their participation</b> = one sentence with the year, the team and the result we have for this person.' : '<b>Why you</b> = their role from LinkedIn, or a reason someone approved in the Fit window.'}</div>
 </div>
@@ -1654,7 +1700,7 @@ ${xs.length ? `<div style="font-size:12px;color:#8A2A1F">${ic('info', 12, '#8A2A
 ${C.followup ? `<div>${ic('mail', 12)} Follow-up to people the team already emailed</div>` : `<div>${CHECK} Nobody on the team has emailed ${C.to.length > 1 ? 'these people' : 'this person'} from this project yet</div>`}
 <div style="color:#6B7477">Each person gets their own email, one by one, from your Gmail.</div></div>
 </div></div>
-<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #EEF0F0;position:relative"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : `${isLg(C) ? '' : C.card !== false ? 'Numbers card on · ' : 'Numbers card off · '}${C.followup || isLg(C) ? '' : `Why you ${C.why ? `on (${C.to.filter((y) => hasReason(C, y)).length}/${C.to.length} reasons)` : 'off'} · `}${isOlo(C) && !C.followup ? ((n) => (n ? `${n} attachment${n === 1 ? '' : 's'}` : 'No attachment'))((C.oloAtt || []).length) : C.attachment ? '1 attachment' : 'No attachment'}${!C.followup && C.auto ? ` · Auto follow-up in ${C.fuDays}d${C.reDays ? ' + 2nd follow-up' : ''}${C.thx ? ' + thank-you at 30d' : ''}` : ''}`}</span>
+<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 20px;border-top:1px solid #EEF0F0;position:relative"><span class="mono" style="font-size:12px;color:#4B5457">${C.sending ? `Sending ${C.done}/${C.to.length}…` : `${isLg(C) ? '' : C.card !== false ? 'Numbers card on · ' : 'Numbers card off · '}${C.followup || isLg(C) ? '' : `Why you ${C.why ? `on (${C.to.filter((y) => hasReason(C, y)).length}/${C.to.length} reasons)` : 'off'} · `}${((n) => (n ? `${n} attachment${n === 1 ? '' : 's'}` : 'No attachment'))(Object.values(attsOf(C)).filter(Boolean).length)}${!C.followup && C.auto ? ` · Auto follow-up in ${C.fuDays}d${C.reDays ? ' + 2nd follow-up' : ''}${C.thx ? ' + thank-you at 30d' : ''}` : ''}`}</span>
 <div style="display:flex;gap:8px;align-items:center">${C.scheduling ? `<input id="c-when" type="datetime-local" class="input" style="height:38px;width:220px" value="${esc(C.when || defaultWhen())}" min="${esc(localNow())}"><button class="btn btn-s" data-action="schedcancel">Cancel</button><button class="btn btn-p" data-action="schedule" ${C.sending ? 'disabled' : ''}>${ic('clock', 15, '#fff')}Schedule ${Math.min(C.to.length, 40)}</button>` : `<span style="position:relative"><button class="btn btn-s" data-action="opts" ${C.sending ? 'disabled' : ''}>⚙ Options ▾</button>${options}</span><button class="btn btn-p" data-action="send" ${C.sending || left <= 0 || (S.bg && S.bg.running) ? 'disabled' : ''} ${S.bg && S.bg.running && !C.sending ? `title="Another send is running (${S.bg.done}/${S.bg.total})"` : ''}>${ic('send', 15, '#fff')}Send ${Math.min(C.to.length, Math.max(left, 0))} email${C.to.length > 1 ? 's' : ''}</button>`}</div></div>
 </div></div>`;
 }
@@ -1737,7 +1783,7 @@ function waCheck(p) { if (!WA_TPL[p.id]) return; W.waStatus({ pid: p.id, title: 
 // Sends one job at a time. Before each one the sheet is read again, so two computers never send the same message.
 async function waRun(jobs, label, auto) {
   if (S.waBusy) { toast('WhatsApp is already sending. Wait for it to finish.'); return; }
-  S.waBusy = true; let sent = 0, skipped = 0, stop = '';
+  S.waBusy = true; let sent = 0, skipped = 0, stop = ''; const sentX = [];
   try {
     for (let i = 0; i < jobs.length; i++) {
       const j = jobs[i];
@@ -1762,11 +1808,11 @@ async function waRun(jobs, label, auto) {
         : r.status === 'replied' ? `WhatsApp reply seen on ${day}${/^\s*(لا|لأ|لاء|no|stop)\s*[.!]*\s*$/i.test(r.last || '') ? ` | WhatsApp opt-out on ${day}` : ''}`
         : `WhatsApp: no account on this number (${day})`;
       try { await setRow({ tab: x.p.tab, row: x.row, email: x.email, status: x.status, base: x.note, note: `${x.note ? x.note + ' | ' : ''}${add}` }); } catch (e) { console.warn('WhatsApp note', e); }
-      if (r.status === 'sent') { sent++; if (i < jobs.length - 1) await new Promise((res) => setTimeout(res, 35000 + Math.random() * 40000)); } else skipped++;
+      if (r.status === 'sent') { sent++; sentX.push(x); if (i < jobs.length - 1) await new Promise((res) => setTimeout(res, 35000 + Math.random() * 40000)); } else skipped++;
     }
   } finally { S.waBusy = false; }
   await sync(true);
-  toast(stop || `${label}: ${sent} WhatsApp message${sent === 1 ? '' : 's'} sent${skipped ? `, ${skipped} skipped (replied, already sent or no WhatsApp)` : ''}.`, 9000);
+  toast(stop || `${label}: ${sent} WhatsApp message${sent === 1 ? '' : 's'} sent${skipped ? `, ${skipped} skipped (replied, already sent or no WhatsApp)` : ''} · Potential participants, ${(jobs[0] || {}).p ? jobs[0].p.name : ''}.`, 12000, jobs[0] && sentX.length ? () => openPlace(sentX) : undefined);
 }
 // Automatic follow-ups: only while Wasel is open, 10:00-17:00 Cairo time, not Friday or Saturday.
 // Anything that came due while the computer was off goes out the next time it runs.
@@ -1963,7 +2009,7 @@ function whyPanel(C, x) {
   if (!C.why) return `<div class="whyp">${head}<div style="font-size:12.5px;color:#6B7477">Everyone gets the line from their role. Turn Why you on under Options to use reasons.</div></div>`;
   const rs = x.fit && !x.fit.rejected ? x.fit.reasons : [];
   const sel = whyPicked(C, x); const ok = approvedWhy(x);
-  const rows = rs.map((r, i) => { const opened = S.opened.has(proofKey(x, i)); const on = sel.includes(i); return `<div class="whyr"><button class="wbox ${on ? 'on' : ''}" data-whypick="${i}" ${r.url && opened ? '' : 'disabled'} title="${!r.url ? 'No proof link, so it can\'t go in an email' : opened ? 'Use this reason' : 'Open the proof first'}">${on ? '✓' : ''}</button><div style="flex:1;min-width:0"><div style="font-size:12.5px;line-height:1.45">${esc(r.text)}</div>${r.url ? `<a href="${esc(r.url)}" target="_blank" data-proof="${esc(proofKey(x, i))}" style="font-size:11.5px;color:#0E7C9B">${opened ? '✓ Opened · ' : 'Open proof · '}${esc(hostOf(r.url))} ↗</a>` : '<span class="muted">No proof link</span>'}</div></div>`; }).join('');
+  const rows = rs.map((r, i) => { const opened = S.opened.has(proofKey(x, i)); const on = sel.includes(i); return `<div class="whyr"><button class="wbox ${on ? 'on' : ''}" data-whypick="${i}" ${r.url && opened ? '' : 'disabled'} title="${!r.url ? (r.own ? 'From our own files, so there is no public link. It stays out of emails' : 'No proof link, so it can\'t go in an email') : opened ? 'Use this reason' : 'Open the proof first'}">${on ? '✓' : ''}</button><div style="flex:1;min-width:0"><div style="font-size:12.5px;line-height:1.45">${esc(r.text)}</div>${r.url ? `<a href="${esc(r.url)}" target="_blank" data-proof="${esc(proofKey(x, i))}" style="font-size:11.5px;color:#0E7C9B">${opened ? '✓ Opened · ' : 'Open proof · '}${esc(hostOf(r.url))} ↗</a>` : `<span class="muted">${r.own ? 'From our records' : 'No proof link'}</span>`}</div></div>`; }).join('');
   return `<div class="whyp">${head}
 ${rs.length ? `<div style="font-size:11.5px;color:#6B7477">Open a proof, check it, then tick the reasons to use (one or more).</div>${rows}` : `<div style="font-size:12.5px;color:#6B7477">No Fit reasons for ${esc(firstName(x.name) || x.org)} yet, so the email uses their role.</div>`}
 ${sel.length ? `<label class="label" style="font-size:10px">Sentence in the email (edit freely)</label><textarea id="c-why" class="input" style="height:64px;padding:8px;resize:vertical;font-size:13px">${esc(C.whyText[x.email] || '')}</textarea>` : ok ? `<div style="font-size:12px;color:#1F6B3A;background:#EEF7F1;border-radius:8px;padding:8px 10px">✓ Approved earlier by ${esc(shortName(ok.by))}: “${esc(ok.text)}”</div>` : `<div style="font-size:12px;color:#6B7477">Nothing ticked: ${esc(firstName(x.name) || x.org)} gets the role line.</div>`}</div>`;
@@ -1974,11 +2020,14 @@ function whyNote(C, x) {
   if (!C.why || !sel.length || !t) return '';
   return `Why approved [${hashText(x.fit.reasons[sel[0]].text)}] by ${S.user?.email} on ${today10()}: ${t} | `;
 }
-// Save the templates the sender edited (per sector), so next time they start from their version.
+// Save the templates the sender edited (per competition and sector), so next time they start from their version.
 function saveTemplates(C) {
-  const old = S.settings.tplV !== TPL_V; const tpl = old ? {} : { ...(S.settings.tpl || {}) }, tplS = old ? {} : { ...(S.settings.tplS || {}) };
-  for (const k of C.dirty) { if (C.bodies[k]) tpl[k] = swapProjectSpans(C.bodies[k], C.pids, true); if (C.subjects[k]) tplS[k] = swapProjectSpans(C.subjects[k], C.pids, true); }
-  if (C.dirty.size) { const ov = { ...(isOlo(C) ? { oloTplV: OLO_TPL_V } : {}), ...((C.pids || []).includes('spna') ? { spnaTplV: SPNA_TPL_V } : {}) }; W.setSettings({ tpl, tplS, tplV: TPL_V, ...ov }); S.settings.tpl = tpl; S.settings.tplS = tplS; S.settings.tplV = TPL_V; Object.assign(S.settings, ov); }
+  if (!C.dirty.size) return; const by = { ...(S.settings.tplBy || {}) }, one = C.pids.length === 1;
+  for (const k of C.dirty) {
+    const key = tplKey(k, C.pids); if (C.std && C.std.has(k)) { delete by[key]; continue; } // back to the standard text: nothing to keep
+    by[key] = { v: tplVer(k, C.pids), ...(C.bodies[k] ? { b: swapProjectSpans(C.bodies[k], C.pids, true) } : {}), ...(one && C.subjects[k] ? { s: swapProjectSpans(C.subjects[k], C.pids, true) } : {}) };
+  }
+  S.settings.tplBy = by; W.setSettings({ tplBy: by });
 }
 // 0.1.44: right before each email, the server holds the row for this sender for 5 minutes, only if it is still "not sent"
 // (or, for a follow-up, still "sent" with no newer follow-up and no reply). A teammate sending to the same person then skips them.
@@ -2003,7 +2052,7 @@ function confirmElsewhere(C) {
 async function scheduleAll() {
   if (oloBlocked(S.compose)) return;
   if (isOlo(S.compose)) { toast('Scheduled sending is not ready for 3olomngy yet. Use Send now.', 6000); return; }
-  const C = S.compose; readEditors(); if (lgNoLink(C)) return;
+  const C = S.compose; readEditors(); if (lgNoLink(C)) return; if (xlinkStop(C)) return;
   const whenEl = document.getElementById('c-when'); C.when = whenEl ? whenEl.value : C.when;
   const at = new Date(C.when);
   if (!C.when || isNaN(at) || at.getTime() < Date.now() + 60000) return toast('Pick a time at least a minute from now.', 4000);
@@ -2036,7 +2085,7 @@ async function scheduleAll() {
   const opened0 = ids.length ? openPlan(plan, ids, at.getTime()) : false;
   if (opened0) await notePlanned(plannedRows);
   if (ids.length && !opened0) W.openExternal(`${S.settings.schedulerUrl}?ids=${encodeURIComponent(ids.join(','))}&at=${at.getTime()}`);
-  toast(ids.length ? `${ids.length} email${ids.length === 1 ? '' : 's'} scheduled for ${fmtDate(at)}, ${hm}${plan.fu.length ? `, with an automatic follow-up on ${fmtDate(new Date(plan.fuAt))}` : ''}. Confirm once in the browser tab that opened.${plan.err ? ' The automatic follow-up could not be set up: sign in again once and retry.' : ''}${skipped ? ` ${skipped} skipped: already emailed.` : ''}` : 'Nothing to schedule.', 10000);
+  toast(ids.length ? `${ids.length} email${ids.length === 1 ? '' : 's'} scheduled for ${fmtDate(at)}, ${hm}${plan.fu.length ? `, with an automatic follow-up on ${fmtDate(new Date(plan.fuAt))}` : ''}. Confirm once in the browser tab that opened.${plan.err ? ' The automatic follow-up could not be set up: sign in again once and retry.' : ''}${skipped ? ` ${skipped} skipped: already emailed.` : ''} ${sayWhere(fresh)}.` : 'Nothing to schedule.', 14000, ids.length ? () => openPlace(fresh) : undefined);
   S.compose = null; S.sel.clear();
   await sync(true);
 }
@@ -2049,7 +2098,7 @@ async function sendAll() {
   if (oloBlocked(S.compose)) return;
   if (S.bg && S.bg.running) return toast(`Another send is still running (${S.bg.done}/${S.bg.total}). Wait for it to finish.`, 5000);
   const C = S.compose; readEditors();
-  if (lgNoLink(C)) return;
+  if (lgNoLink(C) || xlinkStop(C)) return;
   if (!confirmElsewhere(C)) return;
   saveTemplates(C);
   C.sending = true; render();
@@ -2061,7 +2110,7 @@ async function sendAll() {
   const todo = fresh.filter((x) => C.followup || x.status === 'لسه متبعتلوش');
   const skipped = fresh.length - todo.length;
   const bg = S.bg = { running: true, total: todo.length, done: 0, failed: [], noSheet: [] };
-  const log = { startedAt: Date.now(), followup: !!C.followup, pids: C.pids, fromPid: (todo[0] || fresh[0] || C.to[0])?.p?.id, by: S.user?.email, people: todo.map((x) => ({ email: x.email, name: x.name || x.org, state: 'pending' })) };
+  const log = { startedAt: Date.now(), followup: !!C.followup, pids: C.pids, fromPid: (todo[0] || fresh[0] || C.to[0])?.p?.id, by: S.user?.email, place: (todo[0] || fresh[0]) ? placeOf(todo[0] || fresh[0]) : '', people: todo.map((x) => ({ email: x.email, name: x.name || x.org, state: 'pending' })) };
   try { await W.batchSave(log); } catch {}
   bgProgress(); bgTick(C);
   let streak = 0;
@@ -2094,10 +2143,10 @@ async function sendAll() {
   if (opened) await notePlanned(plannedRows);
   const left = log.people.filter((r) => r.state === 'pending');
   // Done: one notice with what was sent, what failed and who is left, until it is closed.
-  S.bgDone = { sent: bg.done, total: bg.total, failed: bg.failed, noSheet: bg.noSheet, left: left.map((r) => ({ name: r.name, email: r.email })), stop: log.stop || '', pids: log.pids, fromPid: log.fromPid, followup: log.followup, skipped: skipped + (bg.taken || 0),
+  S.bgDone = { sent: bg.done, total: bg.total, failed: bg.failed, noSheet: bg.noSheet, left: left.map((r) => ({ name: r.name, email: r.email })), stop: log.stop || '', pids: log.pids, fromPid: log.fromPid, place: log.place, followup: log.followup, skipped: skipped + (bg.taken || 0),
     extra: `${opened ? ` An automatic follow-up is set for ${fmtDate(new Date(plan.fuAt))}: confirm once in the browser tab that opened${isOlo(C) ? `, signed in as ${oloFrom() || 'the 3olomngy Gmail'}` : ''}.` : ''}${plan.err ? ' The automatic follow-up could not be set up: sign in again once and send the next batch.' : ''}` };
   try { await W.batchClear(); } catch {}
-  W.notify({ title: 'Wasel: Done', body: `Sent ${bg.done} of ${bg.total}.${bg.failed.length ? ` ${bg.failed.length} failed.` : ''}${left.length ? ` ${left.length} not sent yet.` : ''}` }).catch(() => {});
+  W.notify({ title: 'Wasel: Done', body: `Sent ${bg.done} of ${bg.total}${log.place ? ` · ${log.place}` : ''}.${bg.failed.length ? ` ${bg.failed.length} failed.` : ''}${left.length ? ` ${left.length} not sent yet.` : ''}` }).catch(() => {});
   if (S.compose === C) { S.compose = null; S.sel.clear(); }
   S.bg = null;
   await sync(true);
@@ -2119,7 +2168,7 @@ function vBgDone() {
   const why = d.report ? d.why : d.stop ? `It stopped: ${d.stop}` : '';
   return `<div class="overlay pop"><div class="card" style="width:520px;max-width:92vw;padding:22px 24px;display:flex;flex-direction:column;gap:12px">
 <div class="sg" style="font-size:18px;font-weight:700">${d.report ? 'Your last send did not finish' : 'Done'}</div>
-<div style="font-size:14px;line-height:1.55">Sent <b>${d.sent} of ${d.total}</b>.${d.failed.length ? ` <b>${d.failed.length}</b> failed.` : ''}${left ? ` <b>${left}</b> not sent yet.` : ''}${d.skipped ? ` ${d.skipped} skipped: a teammate already emailed them.` : ''}${d.lastAt ? ` Last email went out ${fmtDate(new Date(d.lastAt))}, ${new Date(d.lastAt).toTimeString().slice(0, 5)}.` : ''}${d.extra || ''}</div>
+<div style="font-size:14px;line-height:1.55">Sent <b>${d.sent} of ${d.total}</b>${d.followup ? ' follow-ups' : ''}${d.place ? ` · ${esc(d.place)}` : ''}.${d.failed.length ? ` <b>${d.failed.length}</b> failed.` : ''}${left ? ` <b>${left}</b> not sent yet.` : ''}${d.skipped ? ` ${d.skipped} skipped: a teammate already emailed them.` : ''}${d.lastAt ? ` Last email went out ${fmtDate(new Date(d.lastAt))}, ${new Date(d.lastAt).toTimeString().slice(0, 5)}.` : ''}${d.extra || ''}</div>
 ${why ? `<div style="font-size:13px;color:#7A4B00;background:#FFF7E6;border-radius:8px;padding:8px 12px">${esc(why)}</div>` : ''}
 ${d.noSheet && d.noSheet.length ? `<div style="font-size:13px;color:#A33">${d.noSheet.length} ${d.noSheet.length === 1 ? 'was' : 'were'} sent but not written to the sheet: ${esc(d.noSheet.join(', '))}. Mark them as Sent so nobody emails them twice.</div>` : ''}
 ${d.failed.length ? `<div><div class="label" style="font-size:10px">Failed</div><ul style="margin:4px 0 0 18px;font-size:13px">${nameList(d.failed)}</ul></div>` : ''}
@@ -2252,6 +2301,9 @@ function countUp() {
     requestAnimationFrame(step);
   });
 }
+// The Options menu stays inside the send window and scrolls with the wheel; it opens at its first row.
+function fitMenu() { const m = document.querySelector('.omenu'), c = m && m.closest('.compose'); if (m) m.style.maxHeight = `${Math.max(200, m.parentElement.getBoundingClientRect().bottom - 46 - c.getBoundingClientRect().top - 10)}px`; }
+window.addEventListener('resize', fitMenu);
 function render() {
   IDX = null; syncProjects();
   const focusId = document.activeElement?.id; const caret = document.activeElement?.selectionStart;
@@ -2270,7 +2322,7 @@ function render() {
   else if (S.warmPop) html += vWarmPop();
   const viewKey = (S.splash ? 's' : '') + (S.user ? S.view + ':' + (S.pid || '') + ':' + S.ptab + ':' + (S.view === 'list' ? S.list : '') + legKey() : 'login') + (S.loading && !S.tabs ? ':load' : '');
   const keep = viewKey === render.last ? [...$app.querySelectorAll('.scroll')].map((e) => e.scrollTop) : null, keepY = window.scrollY;
-  $app.innerHTML = html;
+  $app.innerHTML = html; fitMenu();
   if (keep) { [...$app.querySelectorAll('.scroll')].forEach((e, i) => { if (keep[i]) e.scrollTop = keep[i]; }); window.scrollTo(0, keepY); }
   if (viewKey !== render.last) { $app.classList.remove('enter'); void $app.offsetWidth; $app.classList.add('enter'); countUp(); render.last = viewKey; }
   if (S.scrollTo) { const r = [...document.querySelectorAll('[data-contact]')].find((e) => e.dataset.contact === S.scrollTo); if (r) r.scrollIntoView({ block: 'center' }); S.scrollTo = null; }
@@ -2311,8 +2363,9 @@ $app.addEventListener('input', (e) => {
   if (e.target.id === 'q') { S.q = e.target.value; render(); }
   if (e.target.id === 'c-why' && S.compose) { const C = S.compose; const x = C.to[C.cur] || C.to[0]; C.whyText[x.email] = e.target.value; refreshPreview(); document.querySelectorAll('[data-rcp]').forEach((b) => {}); return; }
   if (e.target.id === 'c-site' && S.compose) { S.compose.site = e.target.value; e.target.classList.toggle('need', !lgLinkOk(e.target.value)); refreshPreview(); return; }
+  if ((e.target.id === 'c-xsite' || e.target.id === 'c-xform') && S.compose) { xlinkOf(S.compose)[e.target.id === 'c-xsite' ? 'site' : 'form'] = e.target.value; e.target.classList.toggle('need', xlinkBad(e.target.value)); refreshPreview(); return; }
   if (e.target.id === 'c-link' && S.compose) { const C = S.compose, k = curKey(C); C.links[k] = e.target.value; e.target.classList.toggle('need', !lgLinkOk(e.target.value)); refreshPreview(); return; }
-  if (e.target.id === 'c-subject' || e.target.id === 'c-body') { readEditors(); if (S.compose) S.compose.dirty.add(curKey(S.compose)); refreshPreview(); }
+  if (e.target.id === 'c-subject' || e.target.id === 'c-body') { readEditors(); if (S.compose) { const k = curKey(S.compose); S.compose.dirty.add(k); if (S.compose.std) S.compose.std.delete(k); } refreshPreview(); }
   if (e.target.dataset && e.target.dataset.cmd === 'foreColor') { document.execCommand('foreColor', false, e.target.value); readEditors(); refreshPreview(); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.fitPop || S.warmPop)) { S.fitPop = null; S.warmPop = null; render(); } });
@@ -2408,7 +2461,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'selnext') { const rows = filtered(projById(S.pid)).filter(notSentYet); const cap = batchCap(); S.sel.clear(); if (cap <= 0) { toast(capMsg(cap), 6000); return render(); } if (!rows.length) { toast('Everyone in this list has been emailed already.'); return render(); } rows.slice(0, cap).forEach((x) => S.sel.add(x.email)); toast(`Selected the next ${S.sel.size} people nobody has emailed yet${rows.length > cap ? ` · ${rows.length - cap} still waiting after them` : ''}.`, 5000); render(); }
   if (a === 'compose') openCompose([...S.sel]);
   if (a === 'morerows') { S.pageN = (S.pageN || 150) + 150; render(); return; }
-  if (a === 'waopen') { const p = projById(d.pid || S.pid); if (!p) return; await W.waOpen({ pid: p.id, title: p.name }); if (!waReady(p.id)) toast(`On the ${p.name} phone: WhatsApp → Linked devices → Link a device, then scan the code. Then close the window; it keeps working in the background.`, 15000); [30, 60, 120].forEach((t) => setTimeout(() => waCheck(p), t * 1000)); }
+  if (a === 'waopen') { const p = projById(d.pid || S.pid); if (!p) return; await W.waOpen({ pid: p.id, title: p.name }); if (!waReady(p.id)) toast(`On the ${p.name} phone: WhatsApp → Linked devices → Link a device, then scan the code. Then press "Back to Wasel"; it keeps working in the background.`, 15000); [30, 60, 120].forEach((t) => setTimeout(() => waCheck(p), t * 1000)); }
   if (a === 'waunlink') { const p = projById(d.pid); if (!p || !confirm(`Unlink WhatsApp for ${p.name} on this computer?`)) return; await W.waUnlink({ pid: p.id }); S.wa = { ...(S.wa || {}), [p.id]: 'qr' }; render(); toast('Unlinked on this computer.'); }
   if (a === 'olotoggle') { await W.setSettings({ showOlo: !S.settings.showOlo }); S.settings = await W.getSettings(); render(); toast(S.settings.showOlo ? '3olomngy is on. Its section is on the home screen.' : '3olomngy is hidden.'); }
   if (a === 'olosave') { const cc = (document.getElementById('olo-cc')?.value || '').trim(); if (cc && !OLO_EMAIL_RE.test(cc)) { toast('The CC address looks wrong.'); return; } await W.setSettings({ oloCc: cc }); S.settings = await W.getSettings(); render(); toast(cc ? `Every 3olomngy email will copy ${cc}.` : 'No CC on 3olomngy emails.'); }
@@ -2479,7 +2532,7 @@ $app.addEventListener('click', async (e) => {
   if (a === 'unprofile' && S.compose) { S.compose.profile = null; S.compose.noProfile = true; render(); }
   if (a === 'unlegacy' && S.compose) { S.compose.legacy = null; S.compose.autoLegacy = false; S.compose.noLegacy = true; render(); }
   if (a === 'unattach' && S.compose) { S.compose.attachment = null; S.compose.autoPack = false; S.compose.noAuto = true; render(); }
-  if (a === 'tplreset' && S.compose) { const C = S.compose; const k = curKey(C); C.bodies[k] = fillProject(stripSignoff(stdBody(k, C.pids)), C.pids); C.subjects[k] = fillProject(subjectRich(stdSubject(k, C.pids)), C.pids); C.dirty.add(k); render(); toast('Back to the standard text.'); }
+  if (a === 'tplreset' && S.compose) { const C = S.compose; const k = curKey(C); C.bodies[k] = fillProject(stripSignoff(stdBody(k, C.pids)), C.pids); C.subjects[k] = fillProject(subjectRich(stdSubject(k, C.pids)), C.pids); C.dirty.add(k); (C.std = C.std || new Set()).add(k); render(); toast('Back to the standard text.'); }
   if (a === 'attach') { try { const f = await W.pickFile(); if (f && f.warn) toast(f.warn, 9000); if (f) { S.compose.attachment = f; S.compose.autoPack = false; render(); } } catch (err) { toast(err.message); } }
   if (a === 'send') sendAll();
   if (a === 'schedopen' && S.compose) { readEditors(); S.compose.scheduling = true; S.compose.opts = false; render(); }

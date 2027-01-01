@@ -4,7 +4,7 @@ const sentMB = (bytes) => Math.ceil(bytes / 3) * 4 * 1.03 / (1024 * 1024);
 const path = require('path');
 const fs = require('fs');
 const google = require('./google');
-const wa = require('./whatsapp');
+const wa = require('./whatsapp'); wa.setMain(() => win);
 const ai = require('./ai');
 
 // Data bridge: Apps Script web app inside the owner's data sheet. Teammates never get access to the sheet itself.

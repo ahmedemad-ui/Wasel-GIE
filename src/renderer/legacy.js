@@ -225,7 +225,7 @@ function vLegPeople() {
     [tl, 'minmax(96px,.95fr)', ({ r }) => cut(p.lg === 'FN' ? r.project : r.team || r.project)],
     any('org') && [p.lg === 'FN' ? 'School' : 'University or school', 'minmax(120px,1.1fr)', ({ r }) => (r.q ? `<span class="nm tx" style="color:#5B6568" title="${QL[r.q]}">${QL[r.q]}</span>` : cut(orgL(r)))],
     any(k2[1]) && [k2[0], 'minmax(104px,.8fr)', ({ r }) => (r[k2[1]] && r[k2[1]] !== NRT ? `<span class="chip pcs" style="white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:inline-block;box-sizing:border-box" title="${esc(r[k2[1]])}">${esc(trackL(r[k2[1]]))}</span>` : '—')],
-    ['Year', '54px', ({ r }) => `<span class="mono yr" style="font-size:12px">${r.est ? `<span title="The list has no season. This is the closest one.">≈ ${esc(r.est)}</span>` : esc(r.year === NRT ? '—' : r.year === 'Before 2023' ? '< 2023' : r.year)}</span>`],
+    ['Year', '54px', ({ r }) => `<span class="mono yr" style="font-size:12px">${r.est ? esc(r.est) : esc(r.year === NRT ? '—' : r.year === 'Before 2023' ? '< 2023' : r.year)}</span>`],
     many('result') && ['Result', '96px', ({ r }) => `<span>${r.result && r.result !== NRT ? resChip(r.result) : '—'}</span>`]].filter(Boolean);
   const G = `grid-template-columns:20px ${COL.map((c) => c[1]).join(' ')}`;
   const body = res.slice(0, S.lg.pageN).map((q) => { const x = q.x; return `<div class="lgt row ${S.lg.sel.has(x.key) ? 'sel' : ''}" style="${G}" data-l="open" data-v="${esc(x.key)}"><input type="checkbox" data-l="pick" data-v="${esc(x.key)}" aria-label="Select ${esc(x.name)}" ${S.lg.sel.has(x.key) ? 'checked' : ''} ${x.noEmail ? 'disabled title="No email"' : ''}>${COL.map((c) => c[2](q)).join('')}</div>`; }).join('');

@@ -3,12 +3,12 @@
 // Sending: open web.whatsapp.com/send?phone=…&text=…, wait for the chat, press Send, and wait until the message
 // shows as sent. Before a follow-up, the chat is checked for any message from the other person; if there is one,
 // nothing is sent. Messages go out one at a time per project.
-const { BrowserWindow, shell, session } = require('electron');
+const { BrowserWindow, WebContentsView, screen, shell, session } = require('electron');
 
 const UA = process.platform === 'darwin'
   ? 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
   : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-const HOME = 'https://web.whatsapp.com/';
+const HOME = process.env.WASEL_TEST_WA || 'https://web.whatsapp.com/';
 const wins = new Map();
 const chains = new Map();
 let quitting = false;
@@ -16,25 +16,43 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const safeId = (pid) => String(pid).replace(/[^\w-]/g, '');
 const part = (pid) => `persist:wa-${safeId(pid)}`;
 
+// 0.1.55: a small window over Wasel, never full screen, with a bar that always has the way back. WhatsApp sits under the bar.
+// What the rest of this file calls "w" is WhatsApp's own page inside that window.
+const BAR = 52; let main = () => null;
+const escT = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const barHtml = (t) => `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>body{margin:0;height:${BAR}px;display:flex;align-items:center;gap:14px;padding:0 14px;box-sizing:border-box;background:#151B1D;color:#fff;font:14px 'Segoe UI',-apple-system,Arial,sans-serif;overflow:hidden}a{display:inline-flex;align-items:center;height:34px;padding:0 16px;border-radius:9px;background:#fff;color:#151B1D;font-weight:600;text-decoration:none;white-space:nowrap}a:hover{background:#DCE7E8}span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}</style><a href="https://back.wasel/">&#8592;&nbsp; Back to Wasel</a><span>WhatsApp &middot; ${escT(t)}</span>`)}`;
+function back(box) { box.hide(); const m = main(); if (m && !m.isDestroyed()) { if (m.isMinimized()) m.restore(); m.show(); m.focus(); } }
+function place(box) {
+  const m = main(), on = m && !m.isDestroyed() && m.isVisible(); const a = (on ? screen.getDisplayMatching(m.getBounds()) : screen.getPrimaryDisplay()).workArea, b = on ? m.getBounds() : a;
+  const w = Math.min(920, a.width - 60), h = Math.min(700, a.height - 60); const fit = (v, lo, hi) => Math.round(Math.max(lo, Math.min(hi, v)));
+  box.setBounds({ x: fit(b.x + (b.width - w) / 2, a.x, a.x + a.width - w), y: fit(b.y + (b.height - h) / 2, a.y, a.y + a.height - h), width: w, height: h });
+}
 function win(pid, title, show) {
   let w = wins.get(pid);
   if (!w || w.isDestroyed()) {
     const ses = session.fromPartition(part(pid));
     ses.setPermissionRequestHandler((_wc, perm, cb) => cb(perm === 'notifications' ? false : perm === 'clipboard-sanitized-write'));
-    w = new BrowserWindow({
-      width: 1100, height: 820, show: false, title: `WhatsApp · ${title || pid}`, backgroundColor: '#111B21',
-      webPreferences: { partition: part(pid), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+    const box = new BrowserWindow({
+      width: 920, height: 700, minWidth: 700, minHeight: 480, show: false, fullscreenable: false, maximizable: false, title: `WhatsApp · ${title || pid}`, backgroundColor: '#111B21',
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
     });
-    w.removeMenu();
+    const view = new WebContentsView({ webPreferences: { partition: part(pid), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
+    box.removeMenu(); box.contentView.addChildView(view);
+    const lay = () => { const [cw, ch] = box.getContentSize(); view.setBounds({ x: 0, y: BAR, width: cw, height: Math.max(0, ch - BAR) }); };
+    lay(); box.on('resize', lay); box.on('show', lay);
+    w = { box, webContents: view.webContents, loadURL: (u, o) => view.webContents.loadURL(u, o), isDestroyed: () => box.isDestroyed() || view.webContents.isDestroyed() };
     w.webContents.setUserAgent(UA);
     w.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+    box.webContents.on('will-navigate', (e) => { e.preventDefault(); back(box); });
+    box.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     // Closing only hides it, so the session keeps running in the background.
-    w.on('close', (e) => { if (!quitting) { e.preventDefault(); w.hide(); } });
-    w.on('page-title-updated', (e) => e.preventDefault());
-    w.loadURL(HOME, { userAgent: UA });
+    box.on('close', (e) => { if (!quitting) { e.preventDefault(); back(box); } });
+    box.on('page-title-updated', (e) => e.preventDefault());
+    box.loadURL(barHtml(title || pid));
+    w.loadURL(HOME, { userAgent: UA }).catch(() => {});
     wins.set(pid, w);
   }
-  if (show) { w.show(); w.focus(); }
+  if (show) { const m = main(); if (!w.box.isVisible()) { place(w.box); if (m && !m.isDestroyed()) w.box.setParentWindow(m); } w.box.show(); w.webContents.focus(); }
   return w;
 }
 
@@ -100,11 +118,13 @@ async function status(pid, title) { return stateOf(win(pid, title, false), 25000
 function open(pid, title) { win(pid, title, true); return true; }
 async function unlink(pid) {
   const w = wins.get(pid);
-  if (w && !w.isDestroyed()) { w.removeAllListeners('close'); w.destroy(); }
+  if (w && !w.box.isDestroyed()) { w.box.removeAllListeners('close'); w.webContents.close(); w.box.destroy(); }
   wins.delete(pid);
   await session.fromPartition(part(pid)).clearStorageData();
   return true;
 }
 function setQuitting() { quitting = true; }
 
-module.exports = { send, status, open, unlink, setQuitting };
+const setMain = (fn) => { main = fn; };
+
+module.exports = { send, status, open, unlink, setQuitting, setMain };
